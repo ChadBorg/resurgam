@@ -117,7 +117,7 @@ export function side({jaw = 0, tip = 0, look = 0, lid = 0, ear = 0, low = 0, big
 }
 
 // From the elbow on: the sleeve once more, this time in front of the book, and its cuff, a ring round the wrist
-function cuff(s, elbow, wrist, what, way) {          // way: on his feet. The sleeve is a drawing of its own then, and only the cuff comes here, pointing that way
+export function cuff(s, elbow, wrist, what, way) {          // way: on his feet. The sleeve is a drawing of its own then, and only the cuff comes here, pointing that way
   if (!way) sleeve(s, elbow, wrist, {front: true, towards: what === "lie"})
   const v = way || [wrist[0] - elbow[0], wrist[1] - elbow[1]], l = Math.hypot(...v), a = [v[0] / l, v[1] / l], n = [-a[1], a[0]], at = (u, w) => [wrist[0] + a[0] * u + n[0] * w, wrist[1] + a[1] * u + n[1] * w]
   if (what === "lie") {                                    // we look into it from the front: an open ring, 18 wide and 7 high
@@ -143,7 +143,7 @@ function cuff(s, elbow, wrist, what, way) {          // way: on his feet. The sl
 // His hands. Each one is built the same way: a wrist narrower than the hand, one palm, four knuckles in a row, a thumb that goes its own way and four fingers with two bends,
 // none as long as the next. A finger is five points thick, the little one four, and the claw is what it ends in. Everything is measured from the end of the cuff, right and down.
 // over: this arm is drawn turned over, so the hand has to be as well.
-function hand(s, X, Y, over, roll = 0) {          // roll: how many degrees it's turned at the wrist, upwards
+export function hand(s, X, Y, over, roll = 0) {          // roll: how many degrees it's turned at the wrist, upwards
   const C = Math.cos(roll * Math.PI / 180), S = Math.sin(roll * Math.PI / 180), R = p => roll ? p.map(([x, y]) => [x * C - y * S, x * S + y * C]) : p, z = s.z, X0 = Math.round(X * z), Y0 = Math.round(Y * z), T = p => R(p).map(([x, y]) => [over ? X - x : X + x, Y + y]), put = (x, y, m, l) => s.put((over ? X0 - x - 1 : X0 + x) + s.ox, Y0 + y + s.oy, m, 0, 0, l)
   return {spot: (u, v, m, l) => { const [[a, b]] = R([[u, v]]); put(Math.round(a * z), Math.round(b * z), m, l) }, plane: (p, lift = 0) => s.poly(T(p), M.pelt, {flat: true, lift}), knuckle: (u, v) => { let [[x, y]] = R([[u, v]]); x *= z; y *= z; for (let i = 0; i < 6; i++) put(Math.round(x) - 2 + i % 3, Math.round(y) + (i > 2 ? 1 : 0), M.pelt, 2) }, seam: p => s.line(T(p), 1, M.pelt, {lift: -5}),
     // way: knuckle, bends, the last one is where the claw begins, then its tip. Set row by row (or across: column by column), so that it keeps its thickness
@@ -344,7 +344,7 @@ function pushes(s, [x, y], press = 0) {
   }, {up: true})
 }
 // A hand in one piece, with a thin light line around it. Between two fingers there's no such line, only the deepest black, as far down as the knuckles. up: also between fingers that lie one over the other
-function solid(s, right, draw, {rim = -1.8, floor = 1e9, up = false, hard = false, open = false, gap = 8} = {}) {          // gap: how near two fingers have to be for it
+export function solid(s, right, draw, {rim = -1.8, floor = 1e9, up = false, hard = false, open = false, gap = 8} = {}) {          // gap: how near two fingers have to be for it
   const was = s.mask, mine = s.mask = new Uint8Array(s.w * s.h), W = s.w; draw(); s.mask = null
   for (let y = 4; y < s.h - 4; y++) for (let x = 2; x < W - 2; x++) { const k = y * W + x, near = mine[k - 1] || mine[k + 1] || mine[k - W] || mine[k + W]; if (mine[k] || y <= floor && !near) continue
     let l = 0, r = 0; for (let i = 1; i < gap; i++) { l = l || mine[k - i]; r = r || mine[k + i] } const over = up && (mine[k - W] || mine[k - 2 * W]) && (mine[k + W] || mine[k + 2 * W])
