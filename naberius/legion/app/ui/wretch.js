@@ -111,7 +111,7 @@ export function splat(fall = 0, drip = 0, gone = 0) { const s = new Sheet(64, 11
   for (let y = 77; y < 134; y++) { const [l, r] = beam(y); for (let x = l; x <= r; x++) { const c = x - l, up = [81, 83, 80, 82, 84, 82, 83, 87, 90, 92][c], end = [100, 104, 103, 106, 104, 105, 103, 101, 99, 98][c] + fall * [8, 21, 12, 27, 14, 5, 19, 9, 13, 3][c]; if (y < up || y > end || y < 105 && bare(c, y)) continue; const edge = c < 1 || x === r && y > 93 && y < 101 || y < up + 5 || c === 1 && y > 90 && y < 101; dot(x, y, y < 105 ? edge ? "B1" : "B0" : y > end - 2 || c === 1 || c === 3 && y > 112 || c === 6 ? "B1" : "B0") } }
   for (const [y, x] of [[82, 2], [83, 2], [84, 2], [84, 3], [85, 3], [86, 1], [87, 1], [94, 0], [95, 0], [102, 2]]) dot(beam(y)[0] + x, y, "B2"); run(34, 108, 20, .1, .8, "B1"); run(38, 112, 22, .3, 1)
   // the post: only its edge was struck
-  for (let y = 84; y < 111; y++) for (let x = 12; x < 17; x++) { const up = [95, 91, 88, 85, 84][x - 12], end = [99, 103, 100, 107, 104][x - 12] + 3 * fall; if (y >= up && y <= end) dot(x, y, x === 16 || y < up + 2 ? "B1" : "B0") } for (const y of [88, 89, 96]) dot(16, y, "B2")
+  for (let y = 84; y < 111; y++) for (let x = 12; x < 17; x++) { const up = [98, 95, 94, 92, 91][x - 12], end = [100, 103, 101, 106, 102][x - 12] + 2 * fall; if (y >= up && y <= end) dot(x, y, x === 16 || y < up + 2 ? "B1" : "B0") } for (const y of [94, 95]) dot(16, y, "B2")
   // the boards: it lies on their edges in two puddles, and hangs down from them
   for (const [y, l, r] of [[79, 18, 24], [111, 22, 31]]) { const n = Math.round((r - l) * (y === 79 ? 1 : .5 + .5 * clamp(drip * 2))); for (let x = r - n; x < r; x++) { dot(x, y, "B1"); if ((x + y) % 7 > 1 && x > r - n && x < r - 1) dot(x, y + 1, "B0") } } dot(19, 79, "B2"); dot(20, 79, "B2"); dot(29, 111, "B2")
   dot(21, 81, "B1"); run(20, 81, 20, 0, .9, "B1"); run(23, 80, 6, .2, .6)
@@ -171,7 +171,7 @@ export function burnt(s, k, [fx, fy], gone = 0) {
     const [R_, G_, B_] = [d[i + 1], d[i + 2], d[i + 3]], thin = R_ - G_ > 8 && R_ < 70 && G_ < 40, wet = R_ - G_ > 60, light = (R_ + G_ + B_) / 3
     if (thin && u > .09 + .1 * n) { d[i + 3] = 0; continue }
     if (u < .5 && (tops[x] == null || y < tops[x][0])) tops[x] = [y, u]
-    const spark = !gone && grain(x * 3 + (step >> 2), y * 5) > (k < 1 ? .988 : .994), c = u < .022 ? HEAT[0] : u < .05 ? HEAT[1] : u < .085 ? HEAT[2] : u < .13 && n > .3 ? HEAT[3] : spark ? HEAT[k < 1 ? 1 : 2] : HUSK[Math.min(3, (light > 120 ? 3 : light > 55 ? 2 : light > 24 && !wet ? 1 : 0) + (gone > .1 + .5 * n ? 1 : 0))]
+    const breath = Math.sin(step * .62 + 9 * grain(x >> 3, y >> 2)), spark = !gone && u > .13 && grain(x >> 1, y * 5) > .9 && breath > .1 + .9 * Math.max(0, u - .55), c = u < .022 ? HEAT[0] : u < .05 ? HEAT[1] : u < .085 ? HEAT[2] : u < .13 && n > .3 ? HEAT[3] : spark ? HEAT[breath > .86 ? 1 : breath > .5 ? 2 : 3] : HUSK[Math.min(3, (light > 120 ? 3 : light > 55 ? 2 : light > 24 && !wet ? 1 : 0) + (gone > .1 + .5 * n ? 1 : 0))]
     d[i] = M.picture; d[i + 1] = c[0]; d[i + 2] = c[1]; d[i + 3] = c[2]
   }
   // it falls in on itself: every column gets lower, grey from above, and thins out until only the boards are there
