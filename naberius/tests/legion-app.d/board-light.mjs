@@ -19,7 +19,7 @@ function look(keys, gap, down, secs = 3) {
 }
 let worst = [0], ways = 0; const bad = [], tries = []
 for (const w of ["h", "e", "asasasas", "qw", "were", "waswassawwsad", "theretherewerewhere", "thequickbrownfoxjumps", "@#$", "lol", "minimum"]) for (const [gap, down] of [[100, 70], [140, 90], [180, 80], [240, 100], [300, 120]]) tries.push([[...w], gap, down]); for (const gap of [450, 530, 620, 800]) tries.push([["e"], gap, 60], [["e", "r"], gap, 60]); for (const gap of [150, 330]) tries.push([["alt", "f4", "f3"], gap, 100], [["back"], gap, 60], [["n", "space", "b"], gap, 120], [["shift", "z", "a"], gap, gap * 1.4])
-// found among 700 strings without any sense: a key that's only tapped just after a large letter lay over it, and one pressed again under it
-for (const [w, gap, down] of [["xssdczf", 150, 45], ["ghfythrrg", 150, 105], ["wymiamwqj", 150, 150], ["jhmbjmnbnhjgg", 340, 340], ["aqwsqdqaddaqeq", 310, 186]]) tries.push([[...w], gap, down])
+// found among some thousand strings without any sense: a key that's only tapped just after a large letter lay over it, and one pressed again under it
+for (const [w, gap, down] of [["xssdczf", 150, 45], ["ghfythrrg", 150, 105], ["wymiamwqj", 150, 150], ["jhmbjmnbnhjgg", 340, 340], ["aqwsqdqaddaqeq", 310, 186], ["sqdsqwddesa", 400, 160], ["bdywxewccwld", 170, 136], ["dd", 400, 160]]) tries.push([[...w], gap, down])
 for (const [keys, gap, down] of tries) { const n = look(keys, gap, down), how = `${keys.join(" ")}, one every ${gap} ms, held for ${down}: ${n[0]} at ${n.slice(1).join(",")}`; ways++; if (process.env.TELL) console.log(how); if (n[0] > worst[0]) worst = [n[0], how]; if (n[0] > 3) bad.push(how) }
 console.log(bad.length ? `WRONG: more than three flashes a second\n  ${bad.join("\n  ")}` : `the whole keyboard's light: ${ways} ways of typing, at most ${worst[0]} flashes a second (${worst[1]})`); process.exit(bad.length ? 1 : 0)

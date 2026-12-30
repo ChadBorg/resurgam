@@ -39,7 +39,7 @@ export const at = (l, x, y, had) => { if (had) { const k = l.keys.find(q => q.id
 // ---- what it looks like
 const SIDE = 3, TYPES = k => k.id === "space" || k.id.length === 1          // what types something is a warm stone, what does something a cold one
 // Which stone of the many: a calm one, so none looks as if it were meant. Only here and there a corner is gone, and never where the letter is. No hollow in its face either: beside a letter that's a point, and on an empty stone it's dirt
-const chosen = new Map(), calm = (w, h, seed, base) => { const name = [w, h, seed, base].join(); if (chosen.has(name)) return chosen.get(name); let id = seed; for (let n = 0; n < 90; n++) { id = seed + n * 41; const s = stone(w, h, id, {base}), more = s.reduce((a, v, i) => a + (i > 2 * w && i % w > 1 && i % w < w - 2 && i < s.length - w && v >= 0 && v !== Math.round(base)), 0) / s.length, gone = s.reduce((a, v) => a + (v < 0), 0); if (more < .06 && gone < (seed % 6 ? 9 : 15) && !s.some((v, i) => v >= 0 && v < base - 1.5 && i % w > 2 && i % w < w - 3 && i > 2 * w && i < s.length - 2 * w)) break } chosen.set(name, id); return id }
+const chosen = new Map(), calm = (w, h, seed, base) => { const name = [w, h, seed, base].join(); if (chosen.has(name)) return chosen.get(name); let id = seed; for (let n = 0; n < 90; n++) { id = seed + n * 41; const s = stone(w, h, id, {base}), more = s.reduce((a, v, i) => a + (i > 2 * w && i % w > 1 && i % w < w - 2 && i < s.length - w && v >= 0 && v !== Math.round(base)), 0) / s.length, gone = s.reduce((a, v) => a + (v < 0), 0); if (more < .004 && gone < (seed % 6 ? 9 : 15) && !s.some((v, i) => v >= 0 && v < base - 1.5 && i % w > 2 && i % w < w - 3 && i > 2 * w && i < s.length - 2 * w)) break } chosen.set(name, id); return id }
 export class Picture {
   constructor(w, h) { this.w = w; this.h = h; this.d = new Uint32Array(w * h); this.is = new Uint8Array(w * h) }          // is: 0 joint, 1 face, 2 letter, 3 the edge of a stone
   put(x, y, c, is = 1) { if (x >= 0 && y >= 0 && x < this.w && y < this.h) { this.d[y * this.w + x] = c; this.is[y * this.w + x] = is } }
@@ -104,24 +104,42 @@ export function picture({plan = "eleven", page = "abc", head = "box", signs = {}
   for (const k of l.keys) if (k.x === 0 && k.sx > 6) key(p, {id: "wall", n: k.n, sx: 0, sy: k.sy, sw: k.sx, sh: k.sh, base: 2.9})
   for (const k of l.keys) key(p, k, signs[k.id] || at_rest(k, head)); for (const k of l.keys) if (signs[k.id]) shine(p, k, head, signs[k.id].heat); for (const id of large) { const k = l.keys.find(q => q.id === id); if (LARGE(k)) shows(p, k, signs[id], head) } if (slab) covers(p, l, slab); return p
 }
+// ---- the lid on all light. Nothing bright may flash more than three times a second in one place, that can hurt people (tests/legion-app.d/board-light.mjs counts it the same way). A flash is once up and once down by more than a tenth of white,
+// in any window of 5 by 5 dots. So before a picture is shown it's looked at: would a seventh change come within a second in one of its windows, then that piece stays as it is a moment longer. It's rare, but it holds whatever is typed
+const LIN = Float32Array.from({length: 256}, (_, v) => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4), CHANGES = 6, SECOND = 1040
+class Lid {
+  // far: how bright each window was at its farthest, way: whether it went up or down last, at: when its last six changes were
+  constructor(w, h) { this.w = w; this.h = h; this.far = new Float32Array(w * h).fill(-1); this.way = new Int8Array(w * h); this.at = new Float64Array(w * h * CHANGES).fill(-1e9); this.next = new Uint8Array(w * h) }
+  // d: the picture as it would be, [x0, y0, x1, y1]: the piece of it that's new. free: it's shown in any case and only written down. Gives whether it's shown
+  lets([x0, y0, x1, y1], d, t, free) {
+    x0 = Math.max(0, x0 - 4); y0 = Math.max(0, y0 - 4); x1 = Math.min(this.w, x1 + 4); y1 = Math.min(this.h, y1 + 4); const {far, way, at, next} = this, w = x1 - x0 + 1, S = new Float32Array(w * (y1 - y0 + 1)), new_ = []
+    for (let y = y0; y < y1; y++) for (let x = x0, r = 0, i = (y - y0 + 1) * w + 1; x < x1; x++, i++) { const c = d[y * this.w + x]; r += .2126 * LIN[c & 255] + .7152 * LIN[c >> 8 & 255] + .0722 * LIN[c >> 16 & 255]; S[i] = S[i - w] + r }
+    for (let y = y0; y < y1 - 4; y++) for (let x = x0; x < x1 - 4; x++) {
+      const i = y * this.w + x, a = (y - y0) * w + x - x0, b = a + 5 * w, q = (S[b + 5] - S[a + 5] - S[b] + S[a]) / 25; if (far[i] < 0 || (way[i] < 0 ? q < far[i] : q > far[i])) new_.push(i, q, 0)
+      else if (Math.abs(q - far[i]) > .1) { if (!free && t - at[i * CHANGES + next[i]] < SECOND) return false; new_.push(i, q, 1) }
+    }
+    for (let n = 0; n < new_.length; n += 3) { const i = new_[n], q = new_[n + 1]; if (new_[n + 2]) { way[i] = q > far[i] ? 1 : -1; at[i * CHANGES + next[i]] = t; next[i] = (next[i] + 1) % CHANGES } far[i] = q } return true
+  }
+}
 // ---- the board in the page. It's told what is pressed, the signs' own clock (key.js) says how each looks just now, and only those pieces of the canvas are written again
 const name = id => "k:" + id
 export class Board {
   constructor(host, {plan = "eleven", head = "box"} = {}) { this.plan = plan; this.head = head; this.now = new Set(); this.on = {}; this.signs = new Map(); this.up_ = new Set(); this.lit = []; this.left = {}; this.gone = false; this.c = el("canvas", {class: "pt"}); this.box = el("div", {class: "board"}, this.c); host.append(this.box); this.unwatch = watch(all => this.steps(all)); burns(head); this.page("abc") }
   // Nobody needs it any more: it lets go of everything and hears of nothing from then on
-  ends() { this.clear(); this.unwatch(); this.box.remove() }
+  ends() { this.clear(); this.unwatch(); clearTimeout(this.again); this.box.remove() }
   // The key at this point, in CSS pixels of the page. had: the one this finger is on already
   at(x, y, had) { const r = this.box.getBoundingClientRect(), u = r.width / W; return at(this.l, (x - r.left) / u, (y - r.bottom) / u + this.l.h, had) }
   key(id) { return this.l.keys.find(k => k.id === id) }
   down(id) { if (this.gone || this.now.has(id)) return; this.now.add(id); pressed(name(id), true, 0, this.raises(id)) }
   // The large letter above the thumb. The next key takes away those that no finger is on any more, or they'd hide just the keys one wants next; the newest lies on top.
   // Nothing bright may flash more than three times a second in one place (tests/legion-app.d/board-light.mjs counts), and neighbours typed quickly put theirs into the same one. A key that's pressed flashes twice by itself,
-  // a large letter over it once more. So for every key it would cover it's counted what was there within the last second, and if it's too much there's none, only the key burns. Nor is there for whoever types more than six a second: nobody looks at it then
+  // a large letter over it once more. So for every key it would cover it's counted what was there within the last second, and if it's too much there's none, only the key burns. Nor is there for whoever types more than six a second: nobody looks at it then.
+  // Gives whether the key had better burn evenly this time, without flaring up and going out: it does when a large letter has just lain over it
   raises(id) {
-    const t = performance.now(), k = this.key(id), covered = this.lit.some(q => t - q.t < 1200 && q.under?.includes(id)), had = this.up_.has(id); this.lit = this.lit.filter(q => t - q.t < 1200); for (const n of [...this.up_]) if (!this.now.has(n)) this.up_.delete(n)
+    const t = performance.now(), k = this.key(id), had = this.up_.has(id); this.lit = this.lit.filter(q => t - q.t < 1200); const even = this.lit.some(q => q.under?.includes(id)); for (const n of [...this.up_]) if (!this.now.has(n)) this.up_.delete(n)
     if (LARGE(k)) { const {x, y, w, h} = plate(k), under = this.l.keys.filter(q => q.sy < y + h && y < q.sy + q.sh && q.sx + 5 < x + w && x < q.sx + q.sw - 5).map(q => q.id), been = n => this.lit.reduce((a, q) => a + (q.id === n ? 2 : q.under?.includes(n) ? 1 : 0), 0)
       this.up_.delete(id); if (had || under.every(n => been(n) < 2) && this.lit.filter(q => q.id && t - q.t < 1000).length < 6) { this.up_.add(id); if (!had) this.lit.push({t, under}) } }
-    this.lit.push({t, id}); return covered
+    this.lit.push({t, id}); return even
   }
   up(id) { if (this.now.delete(id)) { this.left[id] = performance.now(); let_go(name(id)) } }
   // {shift, ctrl, alt, win}: "" off, "once", "held", "stays"
@@ -129,18 +147,23 @@ export class Board {
   page(n) { for (const id of [...this.now]) this.up(id); this.is = n; this.l = lay(this.plan, n); this.fresh() }
   // A sentence is to be read over the keys: one stone lies over the row of Q, or over that of A as well, n rows. 0 takes it away. Gives where it lies, in CSS pixels from the board's upper edge
   slab(n) { if ((this.over || 0) !== n) { this.over = n; this.fresh() } const s = slabOf(this.l, n || 1), u = this.box.getBoundingClientRect().width / W; return {top: (s.y - this.l.top) * u, height: (s.h - SIDE) * u} }
-  fresh() { this.rest = picture({plan: this.plan, page: this.is, head: this.head, slab: this.over}); this.c.width = this.rest.w; this.c.height = this.rest.h; this.g = this.c.getContext("2d"); this.img = new ImageData(this.rest.w, this.rest.h); this.p = new Picture(this.rest.w, this.rest.h); this.was = [[0, 0, this.rest.w, this.rest.h]]; this.paint() }
+  fresh() { this.rest = picture({plan: this.plan, page: this.is, head: this.head, slab: this.over}); this.c.width = this.rest.w; this.c.height = this.rest.h; this.g = this.c.getContext("2d"); this.img = new ImageData(this.rest.w, this.rest.h); this.p = new Picture(this.rest.w, this.rest.h); this.was = [[0, 0, this.rest.w, this.rest.h]]; if (this.lid?.h !== this.rest.h) this.lid = new Lid(this.rest.w, this.rest.h); this.paint(true) }
   // The line broke: dull, and nothing burns
   dead(yes) { if (this.gone === yes) return; this.clear(); this.gone = yes; this.box.classList.toggle("dead", yes) }
   clear() { for (const id of [...this.now]) this.up(id); this.holds({shift: "", ctrl: "", alt: "", win: ""}) }
   burns(head) { burns(head); if (head !== this.head) { this.head = head; this.fresh() } }
   steps(all) { let mine = false; for (const [n, q] of all) if (n.startsWith("k:")) { const id = n.slice(2); mine = true; if (q.rest) this.signs.delete(id); else this.signs.set(id, q) } if (mine) this.paint() }
   // What is pressed is shown above the thumb for as long as it's down, and then until it has cooled, for half a second at most, or the next key comes: put away with the finger it would flash with every quick press
-  paint() {
+  // free: the page is another one, that's shown in any case
+  paint(free) {
     const {p, rest, l, signs} = this, hot = this.over ? [] : l.keys.filter(k => signs.has(k.id)), box = k => [Math.max(0, k.sx - 14), Math.max(0, k.sy - 41), Math.min(p.w, k.sx + k.sw + 14), Math.min(p.h, k.sy + k.sh + 4)], next = hot.map(box), all = [...this.was, ...next], out = new Uint32Array(this.img.data.buffer); this.was = next
     for (const [x0, y0, x1, y1] of all) for (let y = y0; y < y1; y++) { const i = y * p.w; p.d.set(rest.d.subarray(i + x0, i + x1), i + x0); p.is.set(rest.is.subarray(i + x0, i + x1), i + x0) }
     for (const id of [...this.up_]) if (!this.now.has(id) && !(signs.get(id)?.heat > .35 && performance.now() - this.left[id] < 450)) this.up_.delete(id)
     for (const k of hot) key(p, k, signs.get(k.id)); for (const k of hot) shine(p, k, this.head, signs.get(k.id).heat); for (const id of this.up_) { const k = hot.find(q => q.id === id); if (k) shows(p, k, signs.get(id), this.head) }
-    for (const [x0, y0, x1, y1] of all) { for (let y = y0; y < y1; y++) { const i = y * p.w; out.set(p.d.subarray(i + x0, i + x1), i + x0) } this.g.putImageData(this.img, 0, 0, x0, y0, x1 - x0, y1 - y0) }
+    // pieces that lie so close that one window sees both are one piece
+    const parts = []; for (let b of all) { for (let i; (i = parts.findIndex(q => q[0] < b[2] + 5 && b[0] < q[2] + 5 && q[1] < b[3] + 5 && b[1] < q[3] + 5)) >= 0;) { const [q] = parts.splice(i, 1); b = [Math.min(b[0], q[0]), Math.min(b[1], q[1]), Math.max(b[2], q[2]), Math.max(b[3], q[3])] } parts.push(b) }
+    clearTimeout(this.again); let held = false
+    for (const b of parts) { const [x0, y0, x1, y1] = b, shown = this.lid.lets(b, p.d, performance.now(), free === true), from = shown ? p.d : out, to = shown ? out : p.d; for (let y = y0; y < y1; y++) { const i = y * p.w; to.set(from.subarray(i + x0, i + x1), i + x0) } if (shown) this.g.putImageData(this.img, 0, 0, x0, y0, x1 - x0, y1 - y0); else { held = true; this.was.push(b) } }
+    if (held) this.again = setTimeout(() => this.paint(), 40)
   }
 }
