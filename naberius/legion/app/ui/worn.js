@@ -47,7 +47,7 @@ const wound = (s, x, y, ways, h, falls = []) => {
   for (const [a, b] of falls) { dot(s, x + a, y + b, "drop"); dot(s, x + a, y + b + 1, "blood3") }
 }
 // Now and then a tendril comes out from under the plates, stands up like the tail of a scorpion, whips over and drives its sting through the cloth into his upper arm. k: up to .5 it rises and leans back, at 1 it's in, its bow wide open and the pale sting to be seen down to the hole; from there to 2 it's out again and sinks back, the sting is red, and the hole bleeds
-const RISEN = [[9, -4], [18, -9], [19, -19], [12, -23]], STRUCK = [[9, -4], [31, -13], [18, -52], [-5, -18.6]]
+const RISEN = [[9, -4], [18, -9], [19, -19], [12, -23]], STRUCK = [[9, -4], [35, -10], [27, -50], [2.6, -14.6]]
 const digs = (s, [X, Y], k) => {
   const up = k <= 1 ? min(1, k * 2) : min(1, (2 - k) * 2), into = k <= 1 ? max(0, k * 2 - 1) : max(0, 1 - (k - 1) * 2), at = ([x, y]) => [X + x, Y + y], W = RISEN.map((p, i) => over(over(RISEN[0], p, up), STRUCK[i], into)), H = at(STRUCK[3])
   const go = q => { const a = over(over(W[0], W[1], q), over(W[1], W[2], q), q), b = over(over(W[1], W[2], q), over(W[2], W[3], q), q); return at(over(a, b, q)) }, p = Array.from({length: 19}, (_, i) => go(i / 18)), hit = into > .9, root = into > .3 ? mix(.84, .87, into) : 14 / 18
@@ -61,7 +61,8 @@ const hole = (s, [x, y], late) => {
   for (const [dx, dy, n] of [[-.95, -.35, 8], [.8, .6, 8], [-.5, .85, 6]]) for (let i = 3; i <= n; i++) { onto(s, x + dx * i, y + dy * i, "fold"); if (i < n) onto(s, x + dx * i, y + dy * i - 1, "pull") }
   for (const [a, b, t] of [[-2, 0, "blood3"], [-1, 0, "drop"], [0, 0, "drop"], [1, 0, "drop"], [2, 0, "blood3"], [-2, 1, "drop"], [-1, 1, "drop"], [0, 1, "drop"], [1, 1, "drop"], [-1, 2, "blood3"], [0, 2, "drop"], [1, 2, "blood3"], [0, -1, "blood3"], [-1, -1, "blood3"]]) onto(s, x + a, y + b, t)
   const run = round(6 + 7 * late); for (let i = 2; i <= run; i++) { const a = x + i * .92, b = y + 1 + i * .62; onto(s, a, b, i > run - 2 ? "drop" : "blood3"); if (i < run * .7) onto(s, a, b + 1, "blood2") }          // down along his sleeve
-  if (!late) for (const [a, b] of [[-5, -3], [-8, -5], [-7, 0], [-10, -1], [-4, -7], [5, 1], [7, 4]]) { onto(s, x + a, y + b, "drop"); onto(s, x + a + (a < 0 ? 1 : -1), y + b, "blood3") }
+  if (!late) for (const [a, b] of [[-5, -4], [-8, -6], [-3, -7], [6, 2]]) { onto(s, x + a, y + b, "drop"); onto(s, x + a + (a < 0 ? 1 : -1), y + b, "blood3") }
+  if (!late) for (const [a, b] of [[10, -3], [13, 2]]) { onto(s, x + a, y + b, "blood3"); onto(s, x + a, y + b + 1, "drop"); onto(s, x + a, y + b + 2, "drop"); if (a < 12) onto(s, x + a + 1, y + b + 1, "drop"), onto(s, x + a + 1, y + b + 2, "drop") }          // two fly out over the dark
 }
 //   his hand in it, for each way he holds it: the plate over its back, the fingers (knuckle, two bends, where the claw begins, where it bends, its point), the thumb, the stone, the cracks
 //   a finger from its knuckle: which way it goes (180 to the left, 90 down), how long its two pieces are, by how much each joint bends it, how long its claw is and by how much that hooks
