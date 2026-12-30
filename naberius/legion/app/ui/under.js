@@ -2,6 +2,7 @@
 // The sleeve is a drawing of its own here, with its weight at the shoulder, one dent above the elbow, and a forearm that gets slimmer and rises towards the hand. Measured as in body.js: the arm on the right of the picture, x outwards, 0,0 on the floor between his feet
 import {MAT as M, Sheet} from "./paint.js"
 import {elbow as solved} from "./sleeve.js"
+import {WRIST} from "./wrist.js"
 export const RESTING = {on: true}                           // off: everything is drawn as it was before
 const {hypot, acos, atan2, cos, sin, max, min, PI} = Math, S = [41, -75.6], UPPER = 36, FORE = 27
 const unit = (x, y) => { const l = hypot(x, y) || 1; return [x / l, y / l] }, go = (p, d, k, e = [0, 0], j = 0) => [p[0] + d[0] * k + e[0] * j, p[1] + d[1] * k + e[1] * j]
@@ -11,9 +12,9 @@ function shape([ex, ey], [wx, wy], b = 0) {
   return {s, E, W, u, n, f, m}
 }
 // Where a forearm lies before its own upper arm it has an edge of its own, from the cuff to just before the elbow, and behind it its shadow lies on the sleeve. side: 1 the shadow lies to the left of the way from top to low, -1 to the right
-function before(t, top, low, side) {
+function before(t, top, low, side, short = false) {          // short: so little of the forearm looks out below the cuff that its light edge would only be a tick. Then the shadow does it
   const way = unit(low[0] - top[0], low[1] - top[1]), out = [-way[1] * side, way[0] * side], far = hypot(low[0] - top[0], low[1] - top[1]) * t.z, seen = new Set()
-  for (const [from, m, lift, end] of [[3, M.coat, -3.4, .55], [2, M.coat, -4, .8], [1, M.coat, -4.4, .94], [0, M.rim, 0, 1]]) for (let k = 0; k <= far * 2 * end; k++) { const v = k / far / 2, [x, y] = go(top, way, v * far / t.z, out, from / t.z), X = Math.floor(x * t.z + t.ox), Y = Math.floor(y * t.z + t.oy), id = `${from} ${X} ${Y}`; if (seen.has(id) || !t.has(X, Y) || side < 0 && m === M.coat && t.data[(Y * t.w + X) * 4] === M.rim) continue; seen.add(id); t.put(X, Y, m, m === M.rim ? out[0] : 0, m === M.rim ? out[1] : 0, lift) }
+  for (const [from, m, lift, end] of [[3, M.coat, -3.4, .55], [2, M.coat, -4, .8], [1, M.coat, -4.4, .94], ...(short ? [[0, M.coat, -4.4, 1]] : [[0, M.rim, 0, 1]])]) for (let k = 0; k <= far * 2 * end; k++) { const v = k / far / 2, [x, y] = go(top, way, v * far / t.z, out, from / t.z), X = Math.floor(x * t.z + t.ox), Y = Math.floor(y * t.z + t.oy), id = `${from} ${X} ${Y}`; if (seen.has(id) || !t.has(X, Y) || side < 0 && m === M.coat && t.data[(Y * t.w + X) * 4] === M.rim) continue; seen.add(id); t.put(X, Y, m, m === M.rim ? out[0] : 0, m === M.rim ? out[1] : 0, lift) }
 }
 // Round the elbow, from the outside of the upper arm to the underside of the forearm, in even steps. Bent as far as it goes the two are nearly opposite, and halving between them would cut the elbow off square
 const turning = (n, m) => { const from = atan2(n[1], n[0]), by = ((atan2(m[1], m[0]) - from) % (2 * PI) + 2 * PI) % (2 * PI); return [.12, .28, .44, .6, .76, .9].map(k => [cos(from + by * k), sin(from + by * k)]) }
@@ -37,7 +38,7 @@ export function sleeve({elbow, wrist, b = 0, gives = b, wood = false, edge = fal
     t.line([[30, -88 - b], [32.6, -81 - b], [31.6, -73 - b], [30, -65 - b]], 1, M.coat, {lift: -2})
   })
   for (let y = 0; y < t.h; y++) for (let x = 0; x < t.w; x++) { const i = (y * t.w + x) * 4; if (t.data[i] !== M.rim || !t.data[i + 3]) continue; const X = (x - t.ox + .5) / t.z, Y = (y - t.oy + .5) / t.z; if (X < 33 && Y < -66 - b) t.data.fill(0, i, i + 4); else if (Y > -68 - b && Y < E[1] && X < crook[0] + (whole ? 4 : 1) && X > crook[0] - 13) t.put(x, y, M.coat, 0, 0, -5) }          // no edge where it grows out of the coat, and a dark one inside
-  if (edge) before(t, go(W, m, -7, f, -4), go(E, m, -3.6, f, long * .16), -1)
+  if (edge) before(t, go(W, m, -7, f, -4), go(E, m, -3.6, f, long * .16), -1, WRIST.on && long < 26)
   return t
 }
 // From the elbow on, once more, for what lies over his lap
@@ -121,7 +122,7 @@ export function raised({elbow, wrist, b = 0, edge = false}) {
     }
     t.line([[30, -88 - b], [32.6, -81 - b], [31.6, -73 - b], [30, -65 - b]], 1, M.coat, {lift: -2})
   })
-  if (edge && u[0] * f[0] + u[1] * f[1] <= -.25) before(t, go(W, l, -7.6, f, -4), go(E, l, -3.4, f, long * .14), 1)          // a hand held out from close to his shoulder, as for a letter: the cuff lies on the upper arm
+  if (edge && u[0] * f[0] + u[1] * f[1] <= -.25) before(t, go(W, l, -7.6, f, -4), go(E, l, -3.4, f, long * .14), 1, WRIST.on && long < 26)          // a hand held out from close to his shoulder, as for a letter: the cuff lies on the upper arm
   for (let y = 0; y < t.h; y++) for (let x = 0; x < t.w; x++) { const i = (y * t.w + x) * 4; if (t.data[i] !== M.rim || !t.data[i + 3]) continue; const X = (x - t.ox + .5) / t.z, Y = (y - t.oy + .5) / t.z; if (X < 33 && Y < -66 - b) t.data.fill(0, i, i + 4) }          // no edge where it grows out of the coat
   return t
 }
