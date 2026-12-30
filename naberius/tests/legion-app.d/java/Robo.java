@@ -1209,6 +1209,7 @@ public class Robo {
         main.newIntent(new Intent(Intent.ACTION_SEND_MULTIPLE).setType("*/*").putParcelableArrayListExtra(Intent.EXTRA_STREAM, some));
         o = offer(p);
         want("only what may be read, under a clean name", o.optJSONArray("files").length() + " " + o.optJSONArray("files").optJSONObject(0).optString("name") + " " + o.optJSONArray("files").optJSONObject(0).optString("kind"), "1 x gpj.exe program");
+        want("and that the others are missing stands on the page", until(() -> heard(p).stream().anyMatch(m -> m.optString("on").equals("words") && m.optJSONObject("with").optString("words").equals("Legion can't read 6 of the 7 files, so they're left out.")), 3));
 
         clear(p);
         main.newIntent(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "https://example.com/a?b").putExtra(Intent.EXTRA_SUBJECT, "A page/with\na name"));
