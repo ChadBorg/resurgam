@@ -360,6 +360,14 @@ class Guard:
             raise Refused("that names something they have hidden on this PC")
         return "ask", t, " ".join(say for look, say in WARNINGS if (re.search(look, bare, re.M) if look else self.blind(bare, alone)))
 
+    def about(self, text, kind=""):
+        """What the person should know about something of their own. It is never refused: they could start it themselves at any time."""
+        text = "\n".join(re.findall(r"(?im)^[ \t]*url[ \t]*=.*", text)) if kind == "url" else text           # of a bookmark only that line does something
+        bare = re.sub(r"['\"]\s*\+\s*['\"]|['\"`^]", "", text).casefold().replace("/", "\\"); bare = "\n".join(filter(None, map(str.strip, bare.split("\n"))))         # with thousands of empty lines the rest would take a minute
+        said = ["It " + re.sub(r", and only.*", "", why.removeprefix("that ")).replace("their ", "your ").replace(" them", " you") + "." for look, why in FORBIDDEN if re.search(look, bare, re.M)]
+        said += ["It names something you have hidden on this PC."] if self.eyes and self.eyes.mentions(bare) else []
+        return " ".join(said + [say for look, say in WARNINGS if (re.search(look, bare, re.M) if look else self.blind(bare, True))] + (["There are signs in it that can't be seen."] if UNSEEN.search(re.sub(r"[\r\n\t]", " ", text)) else []))
+
     STARTERS = re.compile(r"(start-process|saps|start|invoke-item|ii|call|import-module|ipmo|forfiles|xargs|mshta|msiexec|regsvr32|rundll32|node|bash|sh|java|perl|ruby|[cw]script|pythonw?[\d.]*|pyw?|cmd|powershell|pwsh)(\.exe)?")
     INNER = re.compile(r"(cmd|powershell|pwsh|forfiles|xargs)(\.exe)?")          # these take a whole command
 
@@ -388,7 +396,9 @@ class Guard:
                 return not re.match(r"[a-z]:\\(program files|windows)", target)
             return (away or alone) and last in SEEN
 
-        def starts(said, piped=False):
+        def starts(said, piped=False, deep=0):
+            if deep > 9:                        # nobody means that
+                return True
             words = re.findall(r"\S+", re.sub(r"^\s*(?:(?:do|else|then|if errorlevel \d+|@(?!f|path|ext))\s*)*", "", said))
             called = bool(words) and words[0] in ("&", ".") or bool(words) and re.match(r"&\S", words[0])
             words = [words[0][1:], *words[1:]] if words and re.match(r"&\S", words[0]) else words[1:] if called else words
@@ -399,7 +409,7 @@ class Guard:
                 return hidden(path[0] if path else words[0]) if called or "\\" in words[0] or ending(words[0]) in RUNS or words[0] in ("@file", "@path") or re.match(r"[$%]", words[0]) and len(words) == 1 and piped else False
             inner, rest = bool(self.INNER.fullmatch(words[0])), words[1:]
             if inner and (at := next((n for n, w in enumerate(rest) if re.fullmatch(r"[\\-](c|k|command|r)", w)), None)) is not None:
-                return starts(" ".join(rest[at + 1:]), piped)
+                return starts(" ".join(rest[at + 1:]), piped, deep + 1)
             if any(re.match(r"-(m|c|e|encodedcommand|version|v)$", w) for w in rest[:1]):
                 return False
             named = [n for n, w in enumerate(rest) if re.fullmatch(r"-(file|filepath|f|path|literalpath|name)", w)]
@@ -487,6 +497,7 @@ def may_send(path, folder):
 
 KINDS = {"pictures": {"jpg", "jpeg", "png", "gif", "webp", "heic", "heif", "bmp", "tif", "tiff", "dng", "cr2", "arw", "nef", "avif"}, "videos": {"mp4", "mkv", "mov", "avi", "webm", "m4v", "wmv", "mpg", "mpeg", "ts", "flv", "3gp"},
          "music": {"mp3", "flac", "m4a", "ogg", "opus", "wav", "wma", "aac", "mid"}, "documents": {"pdf", "doc", "docx", "odt", "rtf", "txt", "md", "xls", "xlsx", "ods", "csv", "ppt", "pptx", "odp", "epub", "pages", "numbers", "html", "htm"}, "archives": {"zip", "7z", "rar", "tar", "gz", "iso"}}
+MUCH = 1 << 20                                  # so much of a script of theirs is read before it is shown
 SEEN = {"bat", "cmd", "ps1", "psm1", "psd1", "ps1xml", "vbs", "js", "wsf", "wsh", "hta", "sct", "wsc", "reg", "inf", "url", "py", "pyw", "pth", "sh", "mof"}       # those of RUNS a person can read
 DULL = {"node_modules", "__pycache__", "$recycle.bin", "system volume information", "steamapps", "shadercache", "windowsapps"}
 OFFICE = {"docx", "docm", "xlsx", "xlsm", "pptx", "pptm", "odt", "ods", "odp", "epub"}
@@ -841,6 +852,7 @@ class Errand:
             self.session = str(uuid.uuid4())
         self.resume = bool(self.job.get("again"))
         self.chosen, self.files, self.made, self.last, self.saved = [], [], [], [], set()
+        self.wrote, self.ran = set(), False     # what it has written or moved outside its folder, and whether a command of it has run
         self.stopping, self.over, self.mine = threading.Event(), threading.Event(), threading.local()
         self.pen, self.one_question, self.counting, self.one_hand = threading.Lock(), threading.Lock(), threading.Lock(), threading.Lock()
         self.waiting, self.at_work, self.asked, self.kept, self.noted, self.said_no = 0, 0, 0, 0, [], set()
@@ -1350,6 +1362,7 @@ class Errand:
         return old
 
     def _write(self, full, text, how="w", old=""):
+        self.wrote.add(full)
         os.makedirs(os.path.dirname(full), exist_ok=True)
         code = "utf-8-sig" if ending(full) == "csv" and WIN and how != "a" and not text.startswith("\ufeff") else "utf-8"         # Excel needs the mark, once
         text = text.encode(code)                # may fail, and opening empties the file
@@ -1458,6 +1471,7 @@ class Errand:
                     shutil.copytree(src, target, ignore=lambda d, names: [n for unseen in [self.guard.unseen(d)] for n in names if unseen(n, os.path.isdir(os.path.join(d, n))) or os.path.islink(os.path.join(d, n))])
                 else:
                     shutil.copy2(src, target)
+                self.wrote.add(target)
                 if self.guard.ours(target) and os.path.isfile(target):
                     self.made.append(target)
                 done += 1
@@ -1548,7 +1562,7 @@ class Errand:
         self._yes(f"Run a command on the PC? It is meant to: {plain(a.get('why') or 'not said', 160)}.", "\n".join([command, *beside[1]]), hint)
         if self._beside(command) != beside:
             raise ValueError("something in the errand's folder has changed while the question stood, so nothing was run. Look at it, then ask again")
-        self.guard.private = True
+        self.guard.private = self.ran = True
         self._doing(plain(a.get("why") or "Running a command", 80))
         line = [system("WindowsPowerShell", "v1.0", "powershell.exe"), "-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand",
                 base64.b64encode(("[Console]::OutputEncoding=[Text.Encoding]::UTF8;$ProgressPreference='SilentlyContinue'\n" + command).encode("utf-16-le")).decode()] if WIN else ["bash", "-c", command]
@@ -1567,11 +1581,23 @@ class Errand:
             text = out.read().decode("utf-8", "replace").strip()
         return INSIDE + (text[-20000:] or "(it said nothing)") + ("\nIt took too long and was ended." if late else f"\nEnded with {p.returncode}.") + ("\nWhat it has started still runs. That is ended before the next question, and with the errand. What the person wants to have open is opened with open_on_pc." if left else "")
 
+    def _touched(self, full):
+        """Whether this errand, or one before it, could have had its hands on that. After a command, and after a restart, nobody knows any more."""
+        top = os.path.dirname(self.folder)      # the folders of all errands lie there, and what the devices have sent
+        if self.guard.under(full, top) and not os.path.relpath(full, top).casefold().startswith("from your ") and (self.guard.own(full) or not self.guard.ours(full)):
+            return True
+        return self.ran or self.resume or any(self.guard.under(full, w) for w in self.wrote)
+
     def _inside(self, full):
         """What a person has to read before that is opened, or None, and what to say about it."""
         if not os.path.isfile(full):
             return None, ""
-        if ending(full) in SEEN:                # a script is a command, whoever wrote it: it is read, and held to the same rules
+        if ending(full) in SEEN and not self._touched(full):
+            with open(full, "rb") as f:
+                data = f.read(MUCH + 1)
+            text = data[:MUCH].decode("utf-16" if data[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8-sig", "replace").replace("\r\n", "\n"); long = "" if len(data) <= MUCH else f"It has {size(os.path.getsize(full))}, and this is only the beginning:\n"
+            return long + text, self.guard.about(text, ending(full))
+        if ending(full) in SEEN:                # a script an errand could have written is a command: it is read, and held to the same rules
             with open(full, encoding="utf-8-sig", errors="replace") as f:
                 text = f.read(20001)
             return text, self.guard.command(text or "#", 20000, alone=True)[2]
@@ -1581,12 +1607,14 @@ class Errand:
         if not goals:
             return "It can't be told from it where it leads.", ""
         text, last = (f"It leads to {goals[0]}" if len(goals) == 1 else "It isn't clear where it leads. It names\n" + "\nand ".join(goals)) + (f"\nand gives it this: {gives}" if gives else ""), goals[0].replace("/", "\\").rpartition("\\")[2]
-        hint = " ".join(say for look, say in WARNINGS if look and re.search(look, f"{last} {gives}".casefold(), re.M))
+        words = gives if ending(last) in SEEN else f"{last} {gives}"
+        hint = self.guard.command(words or "#", 20000, alone=True)[2] if self._touched(full) else self.guard.about(words)
         if len(goals) == 1 and ending(goals[0]) in SEEN:
             try:
-                more, also = self._inside(self.guard.read(goals[0])[1])
+                there = self.guard.read(goals[0])[1]
             except Refused:
-                more, also = None, ""
+                there = ""
+            more, also = self._inside(there) if there else (None, "")         # one the errand could have written is refused here, too
             text, hint = text + (f"\n--- {plain(last, 80)}\n{more}" if more is not None else "\nWhat stands in that can't be shown here."), hint or also
         return text, hint
 
