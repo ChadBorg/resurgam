@@ -60,7 +60,7 @@ export const barrel = ({over, part}, x0, x1, y0, y1) => part(() => over([x0, y0,
 export const mouth = ({part, steel, line}, x, y0, y1) => part(() => { const cy = (y0 + y1) / 2, round = (rx, ry) => Array.from({length: 12}, (_, i) => [x + 2.8 + rx * Math.cos(i * Math.PI / 6), cy + ry * Math.sin(i * Math.PI / 6)]); steel(box(x, y0, x + 2.6, y1), .8, M.bat); line([[x + .5, y0 + 2.5], [x + 1.5, y0 + 2.5]], 1.4); steel(round(2, (y1 - y0) / 2), 2.6); steel(round(1.1, (y1 - y0) / 2 - 1.4), -4, M.dark) })          // turned a little to us, so one sees into it
 
 // What every one of them has in the middle: frame, drum, trigger and guard
-export function works(s, k, {spin = 0, hot, glow, lit = 0, fire = false, air = false, gem = false, claw = 0}) {
+export function works(s, k, {spin = 0, hot, glow, lit = 0, fire = false, air = false, gem = false}) {
   const {part, steel, line} = k
   // the frame
   part(() => {
@@ -70,13 +70,10 @@ export function works(s, k, {spin = 0, hot, glow, lit = 0, fire = false, air = f
   })
   part(() => { steel(box(-1, -2, 13, -1), air ? 0 : -1, air ? HOLE : M.dark); if (air) { steel(box(-1, -2, 0, 12), 0, HOLE); steel(box(-1, 11, 13, 12), 0, HOLE) } steel(box(12, -2, 14, 12), air ? 0 : -2, air ? HOLE : M.dark); drum(s, k, air ? [0, -1, 12, 11] : [-.6, -.8, 12.8, 11.4], {spin, hot, glow, lit, fire}) }, 0)
   // trigger and guard: what's inside the ring is dark, or the room behind it muddles the finger
-  if (claw > .5) { part(() => steel(curve([[3.6, 12.6], [6.4, 12.6], [5, 14.4], [5, 16], [6.6, 18.4], [4.8, 18], [3.4, 16.2], [3, 14.4]]), -3, M.iron), 0); return claws(s, k, claw) }
   if (!air) steel(arc([[9.6, 13], [10, 15.4], [8.6, 18.2], [5.2, 19.4], [1.8, 18.6], [-.6, 16.4], [-.8, 14]]), 0, M.dark)
   trigger(s, k); guard(s, k)
 }
 export const trigger = (s, {part, steel}) => part(() => steel(curve([[3.6, 12.6], [6.4, 12.6], [5, 14.4], [5, 16], [6.6, 18.4], [4.8, 18], [3.4, 16.2], [3, 14.4]]), .2, SILVER))
-// On the long gun it's no ring any more: a finger of the other one is bent round the trigger, with its claw, and open behind
-const claws = (s, {part, line}, u) => { const hook = arc([[10.8, 11.6], [14.2, 15], [13.6, 19.6], [8.6, 22.6], [2, 22.6], [-4.6, 18.6]].map(([x, y]) => [x + (1 - u) * (x > 11 ? -2 : 0), y]), 3); part(() => { s.line(hook, [3.4, 3.4, 3.2, 3, 2.6, 2.2, 1.8, 1.2, .8], SILVER, {flat: true, lift: -.8}); line(hook.slice(2, 9).map(([x, y]) => [x + .4, y + .3]), 1, SILVER) }) }
 // The ring round the trigger. When a finger is in it, it's drawn once more over the finger
 export const guard = (s, {part}) => part(() => s.line(arc([[10.4, 13], [11, 15.6], [9.4, 18.8], [5.4, 20.4], [1.4, 19.4], [-1.2, 17], [-1.8, 15]]), 1.5, M.iron, {lift: .8}))
 // The grip, in one curve, and a claw at its heel
