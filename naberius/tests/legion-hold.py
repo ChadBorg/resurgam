@@ -1,0 +1,492 @@
+"""Tries what the PC does when something isn't as it should be: it goes off in the middle, its disk or its clock is wrong, a file is held by another program, a device says nonsense. Runs on Linux and on Windows."""
+import contextlib, errno, hashlib, http.client, importlib.util, json, os, random, re, shutil, socket, sys, tempfile, threading, time, traceback, types, urllib.parse
+here = os.path.dirname(os.path.realpath(__file__)); path = os.path.join(here, "..", "tools", "legion.py")
+def ports():
+    """Those of a Legion that really runs on this computer: the usual one, and the one in its settings."""
+    base = [os.environ.get("LOCALAPPDATA") or os.path.expanduser(r"~\AppData\Local"), "Naberius", "Legion"] if os.name == "nt" else [os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"), "naberius", "legion"]
+    with contextlib.suppress(OSError, ValueError, AttributeError), open(os.path.join(*base, "settings.json"), encoding="utf-8") as f:
+        what = json.load(f); return {47632, what.get("port"), *(int(p) for p in re.findall(r":(\d+)$", str(what.get("box"))))}
+    return {47632}
+
+
+def stays_off(event, args, never=ports()):
+    """No test may knock there or listen there. Whoever tries ends all of them at once."""
+    if event in ("socket.connect", "socket.connect_ex", "socket.bind", "socket.sendto") and isinstance(args[1], tuple) and len(args[1]) > 1 and args[1][1] in never:
+        print(f"STOPPED: something in here went for port {args[1][1]}, which belongs to the Legion that really runs on this computer.", flush=True); os._exit(3)
+
+
+sys.addaudithook(stays_off)
+top = os.path.realpath(tempfile.mkdtemp(prefix="legion-hold-"))
+for n in [n for n in os.environ if n.startswith(("NABERIUS", "CLAUDE"))]:
+    del os.environ[n]
+os.environ.update({"NABERIUS_LEGION_ALONE": "1", "NABERIUS_TAILSCALE": "/nowhere", "NABERIUS_APOLLO": "1", **{n: os.path.join(top, "home") for n in ("HOME", "USERPROFILE", "LOCALAPPDATA", "APPDATA", "XDG_STATE_HOME", "XDG_CONFIG_HOME")}})     # never the real ones of whoever runs this
+os.makedirs(os.path.join(top, "home")); sys.dont_write_bytecode = True
+made = importlib.util.spec_from_file_location("legion", path); L = importlib.util.module_from_spec(made); made.loader.exec_module(L); L.PORT = 1             # where nobody listens
+bad, only = 0, sys.argv[1:]
+
+
+def want(name, got, right=True):
+    global bad
+    ok = got == right
+    bad += not ok
+    if not ok or "-v" in only:
+        print("ok   " if ok else "WRONG", name, "" if ok else f"\n      got  {repr(got)[:900]}\n      not  {repr(right)[:900]}", flush=True)
+
+
+def until(what, seconds=10):
+    end = time.monotonic() + seconds
+    while not (got := what()) and time.monotonic() < end:
+        time.sleep(.01)
+    return got
+
+
+@contextlib.contextmanager
+def instead(where, name, what):
+    """Something else in its place, for a moment."""
+    was = getattr(where, name); setattr(where, name, what)
+    try:
+        yield was
+    finally:
+        setattr(where, name, was)
+
+
+class PC:
+    """The PC's service with a folder of its own, and what a device asks it."""
+    def __init__(self, name, *devices):
+        self.at, self.folder, self.keys, self.answers = os.path.join(top, name, "state"), os.path.join(top, name, "Legion"), {}, {}
+        os.makedirs(os.path.join(top, name, "home")); os.makedirs(self.at); L.keep(os.path.join(self.at, "settings.json"), {"look_at": os.path.join(top, name, "home"), "look_disks": {}})
+        self.mind = types.SimpleNamespace(Errand=lambda *_: types.SimpleNamespace(run=lambda: {"ok": True, "words": "x"}, stop=lambda: None))
+        self.on()
+        for d in devices:
+            self.keys[d] = self.box.join({"code": self.box.pair()["code"], "head": d, "once": "x" * 16})["key"]
+
+    def on(self):
+        self.box = L.Box(self.at, port=0, mind=self.mind, folder=self.folder, alone=True).start(); self.of = self.box.of
+        return self.box
+
+    def off(self):
+        self.box.close()
+
+    def raw(self, who, method, where, body=b""):
+        when, number, sha = self.box.clock(), os.urandom(12).hex(), hashlib.sha256(body).hexdigest()
+        c = http.client.HTTPConnection("127.0.0.1", self.box.port, timeout=70)
+        try:
+            c.request(method, where, body or None, {"Legion": f"{who} {when} {number} {sha} {L.sign(self.keys[who], method, where, when, number, sha)}"})
+            r = c.getresponse(); return r.status, r.read(), r.headers
+        finally:
+            c.close()
+
+    def ask(self, who, method, where, body=b""):
+        status, data, _ = self.raw(who, method, where, json.dumps(body).encode() if isinstance(body, dict) else body)
+        return status, json.loads(data)
+
+    def piece(self, who, id_, name, at, size, block, to="box"):
+        return self.ask(who, "POST", "/file?" + urllib.parse.urlencode({"id": id_, "name": name, "to": to, "at": at, "size": size}), block)
+
+    def up(self, who, id_, name, data, to="box"):
+        """As a device sends a file: it goes on where the PC says."""
+        at = 0
+        for _ in range(50):
+            status, r = self.piece(who, id_, name, at, len(data), data[at:at + L.PIECE], to)
+            if r.get("done") or status not in (200, 409):
+                return status, r
+            at = r["have"]
+        return status, r
+
+    def serve(self, who, answer):
+        """This device can be looked into: answer(question) gives a dict, or (bytes, what it says about them)."""
+        had, self.answers[who], box, line = self.answers.get((who, self.box.of)), answer, self.box, []
+        if had:
+            return
+        def on(what):
+            while not box.bye.is_set():
+                with contextlib.suppress(OSError, ValueError, http.client.HTTPException):
+                    what()
+        def wait():
+            status, r = self.ask(who, "GET", f"/wait?v=1&after={line[0] if line else 0}&of={box.of}&look=1"); line[:] = [r["now"]] if status == 200 else line
+        def next_():
+            for a in self.ask(who, "GET", "/look/next")[1].get("asks", []):
+                threading.Thread(target=one, args=(a,), daemon=True).start()
+        def one(a):
+            r = self.answers[who](a)
+            with contextlib.suppress(OSError, http.client.HTTPException):
+                self.raw(who, "POST", f"/look/piece?id={a['id']}&facts={urllib.parse.quote(r[1])}", r[0]) if isinstance(r, tuple) else self.ask(who, "POST", f"/look/answer?id={a['id']}", r)
+        self.answers[who, box.of] = True
+        for what in (wait, next_):
+            threading.Thread(target=on, args=(what,), daemon=True).start()
+        until(lambda: box.desk.state(who)[0] == "on")
+
+    def copy(self, who, at, seconds=20):
+        """Has the PC fetch that, and gives the copy when it is over."""
+        id_ = os.urandom(8).hex(); r = self.ask(who, "POST", "/look/copy", {"id": id_, "from": [at], "to": "box:"}); assert r[0] == 200, r
+        until(lambda: self.box.desk.jobs[id_]["state"] not in self.box.desk.OPEN, seconds)
+        return self.box.desk.jobs[id_]
+
+    def files(self, folder=None):
+        """{name: content}"""
+        out, folder = {}, folder or self.folder
+        for r, _, names in os.walk(folder):
+            for n in names:
+                with contextlib.suppress(FileNotFoundError), open(os.path.join(r, n), "rb") as f:          # it may go just now
+                    out[os.path.relpath(os.path.join(r, n), folder).replace(os.sep, "/")] = f.read()
+        return out
+
+    def log(self):
+        with open(os.path.join(self.at, "log.txt"), encoding="utf-8") as f:
+            return f.read()
+
+
+def one_name():
+    """A file that has come whole gets its name, and never is there half."""
+    p, data = PC("name", "go", "thor"), random.Random(1).randbytes(300_000); real, copy = os.rename, shutil.copyfileobj
+    def windows(old, new, **more):              # there it doesn't write over anything
+        if os.path.lexists(new):
+            raise FileExistsError(errno.EEXIST, "taken")
+        return real(old, new, **more)
+    seen = []
+    def watched(*what, **more):
+        seen.append(sorted(p.files())); return copy(*what, **more)
+    with instead(os, "rename", windows), instead(shutil, "copyfileobj", watched), instead(shutil, "copyfile", lambda *_: 1 / 0), instead(shutil, "copy2", lambda *_, **__: 1 / 0), instead(shutil, "move", lambda *_: 1 / 0):
+        want("to the PC", p.up("go", "a" * 16, "clip.mp4", data)[0], 200); want("nothing is copied for that", seen, [])
+        want("the same name again", p.up("go", "b" * 16, "clip.mp4", b"other")[0], 200); want("both are there", p.files(), {"From your Go/clip.mp4": data, "From your Go/clip (2).mp4": b"other"})
+        want("an empty one", (p.up("go", "c" * 16, "none", b"")[0], p.files().get("From your Go/none")), (200, b""))
+        want("to the PC and the Thor", p.up("go", "d" * 16, "both.mp4", data, "box,thor")[0], 200)
+        want("a copy is made beside it, under another name", (len(seen), [n for n in seen[0] if "both" in n], [n for n in seen[0] if n.endswith(".part")]), (1, [], [f"From your Go/.legion-{'d' * 16}.part"]))
+        want("both have it", (p.files().get("From your Go/both.mp4") == data, p.raw("thor", "GET", "/file/" + "d" * 16)[1] == data), (True, True))
+        with instead(L, "apart", lambda *_: True):
+            want("the folder is on another drive", (p.up("go", "e" * 16, "far.mp4", data)[0], len(seen), [n for n in seen[1] if "far" in n]), (200, 2, []))
+        want("whole, and nothing is left over", (p.files().get("From your Go/far.mp4") == data, [n for n in p.files() if ".legion" in n], [n for n in os.listdir(os.path.join(p.at, "files")) if n.endswith(".part")]), (True, [], []))
+        with instead(shutil, "copyfileobj", lambda *_: 1 / 0):
+            want("the copy breaks off", (p.up("go", "f" * 16, "cut.mp4", data, "box,thor")[0], [n for n in p.files() if "cut" in n or ".legion" in n]), (500, []))
+        want("and works the next time", (p.up("go", "f" * 16, "cut.mp4", data, "box,thor")[0], p.files().get("From your Go/cut.mp4") == data), (200, True))
+    p.off()
+
+
+def held_open():
+    """Another program has the file open for a moment, as only Windows minds."""
+    p, data, left = PC("open", "go"), b"x" * 5000, [3]; real = os.rename
+    def busy(old, new, **more):
+        if left[0] and str(new).endswith("note.txt"):
+            left[0] -= 1; raise PermissionError(errno.EACCES, "in use")
+        return real(old, new, **more)
+    with instead(os, "rename", busy), instead(L, "WINDOWS", True):
+        want("held for a moment: it waits", (p.up("go", "a" * 16, "note.txt", data)[0], left, p.files()), (200, [0], {"From your Go/note.txt": data}))
+        left[0] = 10 ** 9
+        with instead(L.Box, "HELD", .3):
+            status, r = p.up("go", "b" * 16, "second note.txt", data)
+        want("held for good: said, and nothing is there under its name", (status, r["problem"], r["words"], list(p.files())), (503, "held", "Another program on the mother box has that file open just now. It is whole and safe there, and gets its place as soon as that one lets go.", ["From your Go/note.txt"]))
+        left[0] = 0; p.up("go", "9" * 16, "second note.txt", b"y" * 5000); left[0] = 10 ** 9
+        want("the log says it, too", "second note.txt" in p.log())
+        if os.name == "nt":                     # and once for real
+            p.piece("go", "c" * 16, "third.txt", 0, 9, b"12345678")
+            with open(os.path.join(p.at, "files", "c" * 16 + ".part"), "rb"), instead(L.Box, "HELD", .3):
+                want("held in earnest", (p.piece("go", "c" * 16, "third.txt", 8, 9, b"9")[1]["problem"], len(p.files())), ("held", 2))
+        left[0] = 0; want("let go: it goes on without being sent again", (p.piece("go", "b" * 16, "second note.txt", len(data), len(data), b"")[0], p.files().get("From your Go/second note (2).txt") == data), (200, True))
+    p.off()
+
+
+class Cut(BaseException):
+    """The power goes: nothing that was meant to follow happens."""
+
+
+def once():
+    """A file that has its place isn't sent or put there a second time, whatever goes wrong right after that."""
+    p, data = PC("once", "go", "thor"), random.Random(4).randbytes(200_000); whole, name_it, move = L.keep, L.rename_new, os.replace
+    def full(at, *what, **more):
+        if os.sep + "files" + os.sep in at:
+            raise OSError(errno.ENOSPC, "No space left on device")
+        return whole(at, *what, **more)
+    with instead(L, "keep", full):
+        want("the disk is full: said, and it isn't there yet", ([p.up("go", c * 16, "note.txt", b"hello", to)[1].get("problem") for c, to in (("a", "box"), ("a", "box"), ("b", "box,thor"))], p.files()), (["full"] * 3, {}))
+    want("room again: once", (p.up("go", "a" * 16, "note.txt", b"hello")[0], p.files()), (200, {"From your Go/note.txt": b"hello"}))
+    def cut(when, id_, name, to):
+        """The PC goes off right before or right after it gets its name, or just before the end, and starts again."""
+        def rename(old, new):
+            if when == "after": name_it(old, new)
+            raise Cut()
+        def replace(old, new):
+            if str(new).endswith(id_ + ".json"): raise Cut()
+            return move(old, new)
+        def no_room(at, *what, **more):
+            if os.sep + "files" + os.sep in at and at.endswith(".json"): raise OSError(errno.ENOSPC, "No space left on device")
+            return whole(at, *what, **more)
+        def moved(*_, **__): raise Cut()
+        if when == "full":
+            with instead(L, "keep", no_room):
+                want("the disk is full right after it got its name: it's there", p.up("go", id_, name, data, to)[0], 200)
+            p.off(); p.on(); return p.up("go", id_, name, data, to)[0]
+        with contextlib.suppress(Exception), instead(L, "gone", lambda at: None), instead(*{"end": (os, "replace", replace), "entry": (L.Box, "moved", moved)}.get(when, (L, "rename_new", rename))), instead(threading, "excepthook", lambda *_: None):
+            p.up("go", id_, name, data, to)
+        p.off(); p.on(); return p.up("go", id_, name, data, to)[0]
+    for n, (when, to) in enumerate((w, t) for w in ("before", "after", "end", "entry", "full") for t in ("box", "box,thor")):
+        id_, name = f"{n:x}" * 16, f"{when}-{n}.bin"
+        want(f"off {when} it gets its name, for {to}: there once, and whole", (cut(when, id_, name, to), [k for k in sorted(p.files()) if f"{when}-{n}" in k or ".legion" in k], p.files().get(f"From your Go/{name}") == data), (200, [f"From your Go/{name}"], True))
+        if "thor" in to:
+            want("and the Thor gets it", p.raw("thor", "GET", "/file/" + id_)[1] == data)
+            p.ask("thor", "POST", "/took/" + id_, {}); p.off(); p.on(); want("and that it has it is still known after a start", p.box.files[id_]["took"].count("thor"), 1)
+    want("nothing half or noted is left behind", [n for n in os.listdir(os.path.join(p.at, "files")) if not n.endswith((".json", ".bin", ".new")) and not n.startswith("b" * 16)], [])
+    p.off()
+
+
+class Film:
+    """A device with one file in it. piece(first, asked, data) may answer something else."""
+    def __init__(self, data, piece=None, **about):
+        self.data, self.piece, self.asked = data, piece or self.right, []
+        self.about = {"name": "x", "kind": "other", "size": len(data), "time": 1.7e9, "stamp": "s-1", **about}
+
+    def right(self, first, asked, data):
+        return data, f"{first} {len(data)} {len(self.data)} s-1"
+
+    def __call__(self, a):
+        if a["do"] != "read":
+            return {**self.about, "at": a["at"], "name": a["at"].rpartition("/")[2]}
+        first, asked = a.get("first", 0), a["size"]; self.asked.append((first, asked))
+        return self.piece(first, asked, self.data[first:first + asked])
+
+
+def odd_pieces():
+    """What comes from another device is a piece of that file, and the one that was asked for, or it isn't taken."""
+    p, data = PC("pieces", "go"), random.Random(2).randbytes(2_500_000)
+    def once(wrong):
+        """The second piece is wrong once."""
+        def piece(first, asked, block):
+            if first == 1 << 18 and not done:
+                done.append(first); return wrong(first, block)
+            return film.right(first, asked, block)
+        done = []; film = Film(data, piece); return film
+    for n, (name, wrong) in enumerate({"too short": lambda first, b: (b[:-1000], f"{first} {len(b) - 1000} {len(data)} s-1"), "from another spot": lambda first, b: (data[first + 500:first + 500 + len(b)], f"{first + 500} {len(b)} {len(data)} s-1"),
+                                       "shorter than it says": lambda first, b: (b[:-1], f"{first} {len(b)} {len(data)} s-1"), "empty": lambda first, b: (b"", f"{first} 0 {len(data)} s-1"), "with words that mean nothing": lambda first, b: (b, "what?")}.items()):
+        p.serve("go", once(wrong)); j = p.copy("go", f"go:/{n}.bin"); want(f"a piece {name}: fetched again, and the file is right", (j["state"], p.files().get(f"{n}.bin") == data), ("done", True))
+    p.serve("go", Film(data, lambda first, asked, b: (b[:-1], f"{first} {len(b) - 1} {len(data)} s-1"))); j = p.copy("go", "go:/never.bin", 4); want("always wrong: never called done", (j["state"] == "done", [n for n in p.files() if "never" in n]), (False, []))
+    p.off()
+
+
+def other_size():
+    """A file is only as large as was said before, when the room for it was looked at."""
+    p, huge = PC("size", "go"), 1 << 50
+    def endless(first, asked, b):
+        wrote[0] = max([wrote[0]] + [os.path.getsize(os.path.join(p.folder, n)) for n in os.listdir(p.folder) if n.endswith(".part")]) if os.path.isdir(p.folder) else 0
+        return (bytes(asked), f"{first} {asked} {huge} s-1") if wrote[0] < 30_000_000 else (b"", "")
+    wrote = [0]; p.serve("go", Film(b"x" * 9_000, endless)); j = p.copy("go", "go:/a.bin", 6)
+    want("more comes than was said: nothing of it is kept coming", (wrote[0] <= 1 << 18, [n for n in p.files() if n == "a.bin"]), (True, [])); p.box.desk.stop(j["id"])          # or it goes on in the middle of the next ones
+    data = random.Random(3).randbytes(1_500_000)
+    p.serve("go", Film(data, lambda first, asked, b: (b[:len(b) // 2], f"{first} {len(b) // 2} {first + len(b) // 2} s-1") if first else (b, f"0 {len(b)} {len(data)} s-1"))); j = p.copy("go", "go:/b.bin", 4)
+    want("a size that shrinks on the way: never called done", (j["state"] == "done", "b.bin" in p.files()), (False, False)); p.box.desk.stop(j["id"]); until(lambda: (p.box.desk.porter.take([]), not p.files())[1])
+    def folder(a):
+        if a["do"] == "list":
+            return {"items": [{"name": "c.bin", "kind": "other", "size": 3, "time": 1.7e9}], "total": 1, "odd": 0}
+        return {"name": "Set", "at": a["at"], "kind": "folder", "size": -1, "time": 0, "stamp": "s-1"} if a["do"] == "about" else (bytes(a["size"]), f"{a.get('first', 0)} {a['size']} {huge} s-1")
+    p.serve("go", folder); j = p.copy("go", "go:/Set", 6); want("the same in a folder: there is no room for that", (j["state"], j["problem"]), ("failed", "full")); want("nothing is left of it", p.files(), {})
+    p.off()
+
+
+def delivered():
+    """What the PC keeps for a device goes when it is there for sure. If the PC can't know that, it believes the device, and keeps it for a while all the same."""
+    p, data = PC("delivered", "go", "thor"), random.Random(5).randbytes(50_000); p.serve("go", lambda a: {}); desk = p.box.desk; real = time.time
+    def give(name):
+        id_ = os.urandom(8).hex(); r = p.ask("thor", "POST", "/look/give?" + urllib.parse.urlencode({"id": id_, "name": name, "to": "go:", "at": 0, "size": len(data)}), data); assert r[0] == 200, r
+        return id_, p.box.desk.jobs[id_]["store"]
+    read = lambda id_: p.raw("go", "GET", f"/look/read?at=store:/{id_}&first=0&size={len(data)}")[1] == data
+    says = lambda id_, **more: p.ask("go", "POST", f"/look/copy/{id_}", {"state": "done", "at": "go:/x", **more})[1]
+    due = lambda: [j["id"] for j in p.box.desk.fetch("go")]
+    id_, at = give("whole.bin"); want("read to its end and told: it goes at once", (read(id_), says(id_, done=len(data), size=len(data))["state"], os.path.exists(at)), (True, "done", False))
+    id_, at = give("part.bin"); read(id_); r = says(id_, done=2, size=2); want("only a part of it is there: not called done, and it stays", (r["state"], r["words"], os.path.exists(at), due()), ("failed", "Your Go has only a part of it. \"Again\" sends it once more.", True, []))
+    want("again", (p.ask("go", "POST", f"/look/copy/{id_}/again", {})[1]["state"], read(id_)), ("waiting", True)); says(id_, done=len(data), size=len(data)); want("and then it goes", os.path.exists(at), False)
+    id_, at = give("before.bin"); read(id_); p.off(); p.on(); p.serve("go", lambda a: {})
+    want("the PC began anew in between: believed, not sent again, and kept", (says(id_)["state"], due(), os.path.exists(at)), ("done", [], True))
+    want("so \"again\" can still send it", (p.ask("go", "POST", f"/look/copy/{id_}/again", {})[1]["state"], due()), ("waiting", [id_])); p.off(); p.on(); p.serve("go", lambda a: {}); says(id_)
+    with instead(time, "time", lambda: real() + 7.5 * 86400): p.box.sweep()
+    want("until the sweep", os.path.exists(at), False)
+    # The other way: sent with Naberius
+    where = lambda c: os.path.join(p.at, "files", c * 16 + ".bin"); took = lambda c: p.ask("thor", "POST", "/took/" + c * 16, {})[0]
+    offered = lambda: [f["name"] for f in p.ask("thor", "GET", "/wait?v=1&after=0&quick=1")[1]["files"]]
+    p.up("go", "a" * 16, "a.bin", data, "thor"); want("fetched and taken: it goes at once", (p.raw("thor", "GET", "/file/" + "a" * 16)[1] == data, took("a"), os.path.exists(where("a")), offered()), (True, 200, False, []))
+    p.up("go", "b" * 16, "b.bin", data, "thor"); want("taken, but never seen to be fetched: believed, not offered again, and kept", (took("b"), offered(), os.path.exists(where("b"))), (200, [], True))
+    want("whoever it was for can still have it", p.raw("thor", "GET", "/file/" + "b" * 16)[1] == data)
+    with instead(time, "time", lambda: real() + 9 * 86400): p.box.sweep()
+    want("until the sweep", os.path.exists(where("b")), False)
+    # It takes no room from anything new
+    p.up("go", "c" * 16, "c.bin", data, "thor"); took("c"); id_, at = give("kept.bin"); says(id_); p.up("go", "d" * 16, "d.bin", data, "thor"); there = lambda: [os.path.exists(x) for x in (where("c"), at, where("d"))]; want("kept", there(), [True] * 3)
+    with instead(L, "room", lambda folder: 0 if os.path.exists(where("c")) or os.path.exists(at) else 1 << 40):
+        want("no room: what is kept to be on the safe side goes first, and nothing else", (p.up("go", "e" * 16, "e.bin", data, "thor")[0], there()), (200, [False, False, True]))
+    p.off()
+
+
+def wrong_clock():
+    """A PC whose clock jumps throws nothing away because of it. From then on everything has its full time again, in the new time."""
+    data, real, day = random.Random(6).randbytes(30_000), time.time, 86400; off = [0]
+    with instead(time, "time", lambda: real() + off[0] * day):
+        for n, (before, after) in enumerate(((0, 400), (400, 0), (-400, 0))):
+            off[0] = before; p = PC(f"clock{n}", "go", "thor")
+            p.up("go", "a" * 16, "a.bin", data, "thor"); j = p.copy("go", "go:/a.bin", 0)["id"]; e = {**L.Box.ERRAND, "id": "e" * 16, "from": "go", "to": ["go"], "words": "x", "state": "done", "made": time.time(), "ended": time.time()}
+            p.box.errands[e["id"]] = e; p.box.save(e); half = os.path.join(p.at, "files", "b" * 16 + ".part"); L.keep(half, 1); os.utime(half, (time.time(),) * 2)
+            there = lambda: ([f["gone"] for f in p.box.files.values()], p.box.desk.jobs[j]["state"] in p.box.desk.OPEN if j in p.box.desk.jobs else None, list(p.box.errands), os.path.exists(half))
+            all_ = ([False], True, [e["id"]], True); off[0] = after; p.off(); p.on()
+            want(f"the clock goes from {before} to {after} days: nothing is thrown away", there(), all_)
+            off[0] += .3; p.box.sweep(); want("nor at the second sweep", there(), all_)
+            p.off(); p.on(); off[0] += .3; p.box.sweep(); want("nor after a start", there(), all_)
+            for _ in range(9): off[0] += 1; p.box.sweep()
+            want("half files go after their two days in the new time, the others stay", there(), (*all_[:3], False))
+            for _ in range(6): off[0] += 1; p.box.sweep()
+            want("a copy after its two weeks", there()[:3], ([False], False, [e["id"]]))
+            for _ in range(46): off[0] += 1; p.box.sweep()
+            want("and the rest after its own time", there()[:3], ([True], None, []))
+            p.off()
+        off[0] = 0; p = PC("clock", "go"); p.box.work = lambda e: None
+        for n, days in enumerate((400, 5)):
+            e = {**L.Box.ERRAND, "id": f"{n}" * 16, "from": "go", "to": ["go"], "words": "x", "state": "waiting", "made": time.time(), "until": time.time() + days * day}; p.box.errands[e["id"]] = e
+        p.box.next(); want("an errand that waits for more than a week by a wrong clock goes on, another one waits", [e["state"] for e in p.box.errands.values()], ["working", "waiting"])
+        p.off()
+
+
+def room_for_all():
+    """Whether there is room for all of it is said with the first piece, not when everything has been sent."""
+    p, size, spare = PC("room", "go", "thor"), 10 << 20, 1 << 28; n = iter(range(16, 99))
+    def first(to, here, there, two=False):
+        """here, there: how often it fits beside Legion's own folder and in the owner's."""
+        with instead(L, "room", lambda at: int(size * (there if at == p.folder else here)) + spare), instead(L, "apart", lambda *_: two):
+            return p.piece("go", f"{next(n):x}" * 8, "a.bin", 0, size, b"x" * 100, to)[1].get("problem")
+    want("for the PC and the Thor it needs two rooms", [first("box,thor", *[k] * 2) for k in (.5, 1.5, 2)], ["full", "full", None])
+    want("for one of them only one", [first(to, k, k) for to in ("box", "thor") for k in (.5, 1)], ["full", None] * 2)
+    want("the owner's folder on another drive: room on both", [first("box", *k, True) for k in ((1, .5), (.5, 1), (1, 1))], ["full", "full", None])
+    want("for the Thor alone that drive doesn't matter", first("thor", 1, 0, True), None)
+    p.off()
+
+
+def says_why():
+    """A copy that gets nowhere because of what the device sends says so, and tries less and less often."""
+    p, asked = PC("why", "go"), []; about = Film(b"x" * 9_000)
+    p.serve("go", lambda a: (asked.append(1), (b"", "0 0 9000 s-1"))[1] if a["do"] == "read" else about(a)); j = p.copy("go", "go:/a.bin", 0)
+    want("only empty pieces: it waits and says why", until(lambda: j["state"] == "waiting" and j["words"]), "What came from your Go wasn't the piece of the file I asked for. It goes on by itself when that works again.")
+    time.sleep(3); want("and doesn't ask all the time", len(asked) <= 2); p.serve("go", about); want("then it goes on", until(lambda: j["state"] == "done", 15))
+    p.off()
+
+
+def odd_entries():
+    """One entry in a folder that makes no sense doesn't keep the others there."""
+    p = PC("entries", "go"); one = lambda name, **more: {"name": name, "kind": "other", "size": 3, "time": 1.7e9, **more}
+    odd = [one(".."), one("."), one(""), one("a/b"), one(None), one(["x"]), one("text", size="3"), one("less", size=-1), one("endless", size=float("inf")), one("half", size=2.5), one("yes", size=True), one("..", kind="folder"), "x", None, {}]
+    times = [one("when.bin", time="now"), one("late.bin", time=1e300), one("far.bin", time=1e15), one("none.bin", time=None), one("never.bin", time=float("nan"))]
+    items = [one("first.bin"), *odd, *times, {"name": "sub", "kind": "folder"}, one("last.bin")]
+    def folder(a):
+        name = a["at"].rpartition("/")[2]
+        if a["do"] == "list":
+            all_ = [one("in.bin")] if name == "sub" else items; return {"items": all_, "total": len(all_), "odd": 0}
+        return {"name": name, "at": a["at"], "kind": "folder" if name == "Set" else "other", "size": -1 if name == "Set" else 3, "time": 0, "stamp": "s-1"} if a["do"] == "about" else (b"abc"[a.get("first", 0):], "0 3 3 s-1")
+    p.serve("go", folder); j = p.copy("go", "go:/Set"); all_ = ["first.bin", "last.bin", "sub/in.bin", *(t["name"] for t in times)]
+    want("the others arrive, and it says how many didn't", (j["state"], j["words"], sorted(p.files())), ("done", f"{len(odd)} files couldn't be copied, or have to stay where they are.", sorted("Set/" + n for n in all_)))
+    p.serve("go", Film(b"abc", time=1e300)); want("a file by itself whose time makes no sense", (p.copy("go", "go:/late.bin")["state"], p.files().get("late.bin")), ("done", b"abc"))
+    p.off()
+
+
+def damaged():
+    """One damaged line or file of Legion's own costs only itself: the PC starts all the same."""
+    p = PC("damaged", "go", "thor"); book = lambda: [e["name"] for e in p.box.desk.book.all.values()]
+    for c in "abc": p.up("go", c * 16, f"{c}.bin", b"abc")
+    want("three in the book", book(), ["a.bin", "b.bin", "c.bin"])
+    def start(at, change):
+        """Starts it again with something else in that file."""
+        p.off(); at = os.path.join(p.at, at)
+        with open(at, encoding="utf-8") as f: text = f.read()
+        with open(at, "w", encoding="utf-8") as f: f.write(change(text))
+        try:
+            p.on(); return True
+        except Exception as problem:
+            with open(at, "w", encoding="utf-8") as f: f.write(text)
+            p.on(); return repr(problem)
+    ledger = os.path.relpath(p.box.desk.book.path, p.at)
+    for line in ('{"of": "x", "next": 1e999}', '{"first": 1e999}', '{"first": 999999999}', '{"first": NaN}', '{"n": 1e999, "id": "eeeeeeee"}'):
+        want(f"the book with {line}", (start(ledger, lambda t: t + line + "\n"), book()), (True, ["a.bin", "b.bin", "c.bin"]))
+    want("what really was taken out stays out", (start(ledger, lambda t: t + '{"first": 2}\n'), book()), (True, ["b.bin", "c.bin"]))
+    for folder, k, v in (("files", "made", "x"), ("files", "mtime", None), ("files", "size", [1]), ("errands", "got", "x"), ("errands", "ended", "x"), ("errands", "made", {}), ("errands", "until", "x"), ("copies", "made", "x"), ("copies", "ended", []), ("copies", "size", "x")):
+        names = [n for n in os.listdir(os.path.join(p.at, folder)) if n.endswith(".json")]
+        if not names:
+            what = {"errands": p.box.errands, "copies": p.box.desk.jobs}[folder]; id_ = "d" * 16
+            what[id_] = {**(L.Box.ERRAND if folder == "errands" else L.Desk.JOB), "id": id_, "from": "go" if folder == "errands" else "go:/x", "to": ["go"] if folder == "errands" else "thor:", "state": "done" if folder == "errands" else "waiting", "made": time.time(), "ended": None, "words": "x", "asked": "go"}
+            L.keep(p.box.path(folder, id_), what[id_]); names = [id_ + ".json"]
+        want(f"{folder} with {k} = {v!r}", start(os.path.join(folder, names[0]), lambda t: json.dumps({**json.loads(t), k: v})), True)
+        want("and the others go on", (p.ask("go", "GET", "/wait?v=1&after=0&quick=1&look=1")[0], p.ask("go", "GET", "/look/copies")[0]), (200, 200))
+    p.off()
+
+
+def there_again():
+    """A device that says all the time that it is there again keeps nobody else busy."""
+    p = PC("again", "go", "thor"); jobs = p.box.desk.jobs; wrote, real = [], L.keep
+    for n in range(40): p.ask("thor", "POST", "/look/copy", {"id": f"{n:016x}", "from": [f"go:/{n}.bin"], "to": "thor:"}) if p.box.desk.state("go")[0] == "on" else jobs.update({f"{n:016x}": {**L.Desk.JOB, "id": f"{n:016x}", "from": f"go:/{n}.bin", "to": "thor:", "name": f"{n}.bin", "asked": "thor", "made": time.time(), "turn": 1, "loud": 1}})
+    calls = lambda: {j["call"] for j in jobs.values()}; quick = lambda: p.ask("go", "GET", "/wait?v=1&after=0&quick=1&look=1")
+    with instead(L, "keep", lambda at, *a, **k: (wrote.append(at), real(at, *a, **k))[1]):
+        quick(); turn = p.box.turn; want("once it counts, for all its copies", calls(), {1})
+        for _ in range(20): quick()
+        want("not twenty times in a moment", (calls(), p.box.turn - turn), ({1}, 0)); want("and nothing is written for it", [w for w in wrote if "copies" in w], [])
+        time.sleep(L.Desk.AGAIN + .1); quick(); want("a little later it counts again", calls(), {2})
+    p.off()
+
+
+def odd_numbers():
+    """A battery that can't be is left out, and so is free space nobody has."""
+    p = PC("numbers", "go")
+    def says(**more):
+        h = next(h for h in p.ask("go", "GET", "/wait?" + urllib.parse.urlencode({"v": 1, "after": 0, "quick": 1, **more}))[1]["heads"] if h["head"] == "go"); return h["battery"], h["free"]
+    want("real ones", [says(battery=b, free=f) for b, f in ((0, 0), (71, 512), (100, 20_000))], [(0, 0), (71, 512), (100, 20_000)])
+    want("others", [says(battery=b, free=f) for b, f in ((101, 1), (999999999999999, 999999999999999), ("-5", "x"))], [(None, 1), (None, None), (None, None)])
+    p.off()
+
+
+def always_heard():
+    """The linked devices are heard, however many lines are open."""
+    p = PC("heard", "go", "thor"); lines = []; quick = lambda who: p.ask(who, "GET", "/wait?v=1&after=0&quick=1")[0]
+    def line(first=b""):
+        s = socket.create_connection(("127.0.0.1", p.box.port), 5); lines.append(s); s.sendall(first) if first else None; return s
+    def over(s):
+        try:
+            s.settimeout(.01); return s.recv(1) == b""
+        except TimeoutError:
+            return False
+        except OSError:
+            return True
+    now = p.ask("thor", "GET", "/wait?v=1&after=0&quick=1")[1]; held = []; t = threading.Thread(target=lambda: held.append(p.ask("thor", "GET", f"/wait?v=1&after={now['now']}&of={now['of']}")[0]), daemon=True); t.start(); until(lambda: p.box.polls["thor"])
+    for _ in range(L.Ears.MANY + 10): line(b"GET /")
+    try:
+        got = quick("go")
+    except (OSError, http.client.HTTPException) as problem:
+        got = type(problem).__name__
+    want("a new question", got, 200)
+    want("a line that was open before stays", (p.box.polls["thor"] != [], t.is_alive()), (True, True))
+    p.box.change(p.box.errands.setdefault("e" * 16, {**L.Box.ERRAND, "id": "e" * 16, "from": "thor", "to": ["thor"], "words": "x", "state": "done", "made": time.time(), "ended": time.time()})); t.join(5); want("and is answered", held, [200])
+    [s.close() for s in lines]; lines.clear(); time.sleep(.3)
+    with instead(L.Ear, "timeout", 1):
+        s = line(); begun, n = time.monotonic(), 0
+        while not over(s) and time.monotonic() - begun < 6:
+            with contextlib.suppress(OSError): s.sendall(b"GET / HTTP/1.1\r\nHost: x\r\nA: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"[n:n + 1]); n += 1
+            time.sleep(.1)
+        want("a question comes in one go", time.monotonic() - begun < 2.5)
+        data = random.Random(8).randbytes(60_000); when, number, sha = p.box.clock(), os.urandom(12).hex(), hashlib.sha256(data).hexdigest(); where = "/file?" + urllib.parse.urlencode({"id": "a" * 16, "name": "slow.bin", "to": "box", "at": 0, "size": len(data)})
+        s = line(f"POST {where} HTTP/1.1\r\nHost: 127.0.0.1:{p.box.port}\r\nContent-Length: {len(data)}\r\nLegion: go {when} {number} {sha} {L.sign(p.keys['go'], 'POST', where, when, number, sha)}\r\n\r\n".encode())
+        for n in range(0, len(data), 3000): s.sendall(data[n:n + 3000]); time.sleep(.1)
+        s.settimeout(5); want("a linked device on a slow line gets its time", (s.recv(12), p.files().get("From your Go/slow.bin") == data), (b"HTTP/1.1 200", True))
+    [s.close() for s in lines]; p.off()
+
+
+def plain_facts():
+    """What a device says about a piece is passed on if it is what it should be: three numbers and a version."""
+    p = PC("facts", "go", "thor"); says = [""]; p.serve("go", Film(b"abc", lambda first, asked, b: (b, says[0])))
+    def got():
+        status, data, headers = p.raw("thor", "GET", "/look/read?at=go:/a.bin&first=0&size=3"); return status, data if status == 200 else json.loads(data)["problem"], headers.get("Legion-File")
+    for says[0] in ("0 3 3 18a3f-3-18a40", "0 3 3 18a3f-3", "0 3 3 -5-3-18a40", "0 3 3 s_1.x"):
+        want(f"right: {says[0]}", got(), (200, b"abc", says[0]))
+    for says[0] in ("", "0", "0 3 3", "0 3 3 a b", "0 3 3 a\tb", "0 3 3 \u00e9", "x 3 3 a", "\u0663 3 3 a", "0 3 3 " + "a" * 190):
+        want(f"not right: {says[0][:12]!r}", got()[2], "")
+    p.off()
+
+
+begun = time.monotonic()
+for test in (one_name, held_open, once, odd_pieces, other_size, delivered, wrong_clock, room_for_all, says_why, odd_entries, damaged, there_again, odd_numbers, always_heard, plain_facts):
+    if not [o for o in only if o[0] != "-"] or test.__name__ in only:
+        try:
+            test()
+        except Exception:
+            want(f"{test.__name__} broke off", traceback.format_exc(), "")
+shutil.rmtree(top, ignore_errors=True)
+if not bad:
+    print(f"Legion: the PC holds, whatever happens, {time.monotonic() - begun:.0f} seconds.")
+sys.stdout.flush(); os._exit(bool(bad))

@@ -38,6 +38,7 @@ import hashlib
 import hmac
 import http.client
 import http.server
+import io
 import json
 import logging
 import os
@@ -89,7 +90,7 @@ class No(Exception):
 
 
 class Away(Exception):
-    """The PC can't be reached. why: tailscale (off on this device), silent, or slept."""
+    """The PC can't be reached. why: tailscale (off on this device), silent, slept, or odd (what came isn't what was asked for)."""
     def __init__(self, why="silent"):
         super().__init__(why)
         self.why = why
@@ -196,6 +197,17 @@ def read(path, other=None, must=False):
                 os.replace(path, path + ".broken")
             return other
     return other
+
+
+def number(v):
+    """Whether that is a number one can count with. NaN and endless ones aren't."""
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and abs(v) < 1e18
+
+
+def filled(blank, e):
+    """An entry with everything in it, and numbers where numbers belong: a damaged one doesn't stop the others."""
+    e = {k: v for k, v in e.items() if number(v) or v is None and blank.get(k, 0) is None or not (number(blank.get(k)) or k in ("begun", "ended", "until"))}
+    return {**blank, "made": time.time(), **e, "turn": 1, "loud": 1}
 
 
 def gone(path):
@@ -1333,11 +1345,13 @@ class Book:
         with contextlib.suppress(OSError), open(path, encoding="utf-8", errors="replace") as f:
             for line in f:
                 self.lines += 1
-                with contextlib.suppress(ValueError, TypeError, AttributeError, RecursionError):
+                with contextlib.suppress(ValueError, TypeError, AttributeError, RecursionError, OverflowError):
                     e = json.loads(line)
                     if "of" in e:
                         self.of, self.fresh, self.next, self.turn = str(e["of"]), False, int(e.get("next", 1)), int(e.get("turn", 0))
                     elif "first" in e:
+                        if int(e["first"]) > self.next:         # there never was such a one
+                            continue
                         self.cut(int(e["first"])); self.turn = max(self.turn, int(e.get("turn", 0)))
                     elif e := self.fit(e if "names" in e or e.get("id") not in self.all else {**e, "names": self.all[e["id"]]["names"]}):
                         self.all[e["id"]] = e
@@ -1719,8 +1733,12 @@ class Look:
     # reading
     def read(self, at, first=0, size=1 << 20, stamp=""):
         data, facts = self.get("read", at, first=first, size=size, stamp=stamp)
-        first, length, whole, stamp = facts.split(" ")
-        return data, {"first": int(first), "length": int(length), "size": int(whole), "stamp": stamp}
+        with contextlib.suppress(ValueError):
+            begun, length, whole, stamp = facts.split(" ")
+            f = {"first": int(begun), "length": int(length), "size": int(whole), "stamp": stamp}
+            if f["first"] == first and f["length"] == len(data) == min(size, BIG, f["size"] - first):
+                return data, f
+        raise Away("odd")                       # not the piece that was asked for: the rest of the file would slip
 
     def stream(self, at, first=0, last=None, stamp="", facts=None, halt=None):
         """The bytes from first to last, in order, some pieces ahead. facts: a dict that gets the size and the stamp. halt: an event that ends it, also while a piece is slow to come."""
@@ -1732,7 +1750,10 @@ class Look:
                     return None
                 begun = time.monotonic()
                 try:
-                    return *self.read(at, first, size, stamp), time.monotonic() - begun + (not left)        # after a hiccup the next ones don't get bigger
+                    data, f = self.read(at, first, size, stamp)
+                    if whole is not None and f["size"] != whole:
+                        raise Away("odd")
+                    return data, f, time.monotonic() - begun + (not left)       # after a hiccup the next ones don't get bigger
                 except Away:                    # a hiccup, or a line that has become too slow for pieces of this size
                     if not left or time.monotonic() - begun > self.HICCUP:
                         raise
@@ -1864,6 +1885,13 @@ def rename_new(old, new):
     return os.rename(old, new)
 
 
+def apart(path, folder):
+    """Whether they lie on two drives, where nothing can be renamed from one to the other. The folder may not be there yet."""
+    while not os.path.isdir(folder) and folder != os.path.dirname(folder):
+        folder = os.path.dirname(folder)
+    return os.path.exists(folder) and os.stat(path).st_dev != os.stat(folder).st_dev
+
+
 def slim():
     """Gives memory back that is free again. Without the first call the C library keeps every large piece it ever had, on the chance that it is needed once more."""
     with contextlib.suppress(Exception):
@@ -1978,8 +2006,11 @@ class Porter:
                 pause = 5
             else:
                 self.over(j, n.what if n.what in ("full", "gone", "stays", "many") else "gone" if n.what == "nothing" else "broken", {"nothing": "It isn't there any more.", "changed": "Something still writes to that file. Copy it again when that's over."}.get(n.what, n.words))
-        except Away:
+        except Away as a:
             pause = 2                           # the PC is off, or the line broke
+            if a.why == "odd":
+                self.say(j, state="waiting", words=f"What came from {YOUR.get(split(j['from'])[0], YOUR['box'])} wasn't the piece of the file I asked for. It goes on by itself when that works again.")
+                pause = 5
         except OSError as problem:
             full = problem.errno in (errno.ENOSPC, errno.EDQUOT)
             self.over(j, "full" if full else "broken", f"There is no room for it on {YOUR[self.eyes.head]}." if full else "This card can't hold files over 4 GB." if problem.errno == errno.EFBIG else f"{cap(YOUR[self.eyes.head])} couldn't write it there.")
@@ -2126,9 +2157,11 @@ class Porter:
                 keep(at, half, safe=False)
             try:
                 if have < what["size"] or not have:
-                    blocks = self.look.stream(source, have, stamp=what["stamp"], halt=halt)
+                    facts = {}; blocks = self.look.stream(source, have, stamp=what["stamp"], facts=facts, halt=halt)
                     with contextlib.closing(blocks):
                         for block in blocks:
+                            if facts["size"] != what["size"]:           # the room was looked at for that one
+                                raise No(409, "changed", "That file has just changed.")
                             out.write(block); meter.add(len(block))
                             if halt.is_set():
                                 break
@@ -2145,8 +2178,14 @@ class Porter:
         if half.get("anew") and self.look.about(source).get("stamp") != what["stamp"]:
             raise No(409, "changed", "That file has just changed.")
         meter.here = 1
-        with contextlib.suppress(OSError):
+        with contextlib.suppress(OSError, OverflowError, TypeError, ValueError):
             os.utime(part, (time.time(), what["time"]))
+
+    @staticmethod
+    def sound(i):
+        """Whether an entry of another device's list is one at all."""
+        name, size = (i.get("name"), i.get("size", 0)) if isinstance(i, dict) else (None, 0)
+        return isinstance(name, str) and name not in ("", ".", "..") and "/" not in name and (i.get("kind") == "folder" or number(size) and isinstance(size, int) and size >= 0)
 
     def whole(self, at, halt):
         """Everything in a folder: (place, path below, size or -1 for a folder, time). And how much has to stay."""
@@ -2162,7 +2201,9 @@ class Porter:
                         raise
                     left += 1; break            # one folder that can't be read, among the others
                 for i in r["items"]:
-                    name, folder = fits_there(i["name"]), i["kind"] == "folder"
+                    if not self.sound(i):
+                        left += 1; continue
+                    name, folder = fits_there(i["name"]), i.get("kind") == "folder"
                     if i.get("link") or secret(name, folder) or hides.named([name]) or self.eyes.head == "box" and (_TRAPS.match(name.casefold()) or name.casefold() in PROFILES) or "size" not in i and not folder:
                         left += 1; continue
                     stem, dot, end = name.rpartition(".")
@@ -2171,7 +2212,7 @@ class Porter:
                         n += 1; new = f"{stem} ({n}){dot}{end}" if stem and not folder else f"{name} ({n})"
                     used.add(new.casefold())
                     path = os.path.join(below, new)
-                    out.append((join(at, i["name"]), path, -1 if folder else i["size"], i.get("time") or 0))
+                    out.append((join(at, i["name"]), path, -1 if folder else i["size"], i["time"] if number(i.get("time")) else 0))
                     if folder:
                         todo.append((join(at, i["name"]), path))
                 first += len(r["items"]); left += r["odd"] + r.get("private", 0) if first >= r["total"] else 0           # what stays is told, never swallowed
@@ -2215,6 +2256,8 @@ class Porter:
                             for block in blocks:
                                 if halt.is_set():
                                     raise Away("stopped")
+                                if not done and facts["size"] > size:       # it has grown since the room was looked at
+                                    self.space(part, facts["size"])
                                 out.write(block); done += len(block); meter.add(len(block))
                         if done >= self.SURE:
                             out.flush(); os.fsync(out.fileno())
@@ -2222,7 +2265,7 @@ class Porter:
                         raise Away()
                     if size and not done or again < 2 and self.look.about(at).get("stamp") != facts["stamp"]:
                         raise No(409, "changed", "That file has just changed.")
-                    with contextlib.suppress(OSError):
+                    with contextlib.suppress(OSError, OverflowError):
                         os.utime(path, (time.time(), when))
                     meter.add(0, True)
                     return
@@ -2289,12 +2332,13 @@ def bytes_of(n):
 class Desk:
     """The PC's side of looking: passes questions on to the devices and answers back, keeps the copies going and the book."""
     PICK, QUIET, SLOW = 3, 10, 8                # seconds until a question has to be taken, until its answer moves, and as long as "still at it" counts (whoever asks hangs up after 20)
+    AGAIN = 3                                   # seconds at least between two times that one is there again
     SMALL, LARGE, EACH, MOST = 6, 4, 14, 24     # questions a device works on at once, small and large. Requests of one device at once. Pieces held here at once
 
     def __init__(self, box):
         self.box, self.lock = box, threading.Condition()
         self.asks, self.busy, self.sight, self.missed, self.lines = [], collections.Counter(), {}, {}, collections.defaultdict(int)
-        self.line, self.called, self.coming, self.cut, self.kept = {}, {}, {}, {}, {}
+        self.line, self.called, self.coming, self.cut, self.kept, self.again_ = {}, {}, {}, {}, {}, {}
         for d in ("copies", "store"):
             os.makedirs(os.path.join(box.at, d), mode=0o700, exist_ok=True)
         self.eyes, self.book = Eyes("box", box.at, box.folder), Book(os.path.join(box.at, "ledger.txt"))
@@ -2302,7 +2346,7 @@ class Desk:
         for n in listed(os.path.join(box.at, "copies")):
             j = read(os.path.join(box.at, "copies", n))
             if isinstance(j, dict) and j.get("id") == n[:-5] and {"from", "to", "name", "state", "made"} <= set(j):
-                self.jobs[j["id"]] = {**self.JOB, **j, "turn": 1, "loud": 1}
+                self.jobs[j["id"]] = filled(self.JOB, j)
         self.jobs = {j["id"]: j for j in sorted(self.jobs.values(), key=lambda j: j["made"])}
         self.porter = Porter(self.eyes, Within(self), os.path.join(box.at, "fetch"), lambda id_, what: self.progress("box", id_, what), self.closed)
         for f in box.files.values() if self.book.fresh else ():        # what went through before there was a book
@@ -2561,7 +2605,7 @@ class Desk:
             a = next((a for a in self.asks if a.id == id_ and a.head == who and a.answer is None), None)
             if a:                               # else nobody waits for it any more
                 if facts is not None:
-                    a.answer = (200, (body, facts))
+                    a.answer = (200, (body, facts if re.fullmatch(r"([0-9]{1,18} ){3}[0-9A-Za-z_.-]{1,99}", facts) else ""))       # without them it isn't taken, and asked for again
                 elif "problem" in body:
                     status = body.get("status")
                     a.answer = (status if status in (400, 403, 404, 409, 410, 416, 422, 429, 502, 507) else 502, body)
@@ -2739,8 +2783,10 @@ class Desk:
                 if not when or now - when > .4:
                     new = max(0, what["done"] - done) / (now - when) if when else 0
                     self.speeds[id_] = now, what["done"], new if not speed else speed * .7 + new * .3
-            words = tidy(body.get("words"), 300)
-            if state == "done":
+            words, there = tidy(body.get("words"), 300), os.path.getsize(j["store"]) if j["store"] and os.path.exists(j["store"]) else None
+            if state == "done" and there is not None and what.get("done", there) != there:
+                self.change(j, state="failed", ended=time.time(), problem="broken", words=f"{cap(YOUR['thor' if who == 'app' else who])} has only a part of it. \"Again\" sends it once more.")
+            elif state == "done":
                 at = body.get("at") if isinstance(body.get("at"), str) else ""
                 with contextlib.suppress(No):
                     at = at if len(at) < 2000 and split(at)[0] == ("thor" if who == "app" else who) else ""
@@ -2761,8 +2807,8 @@ class Desk:
                 row_ = [o for o in self.jobs.values() if o["group"] == j["group"]] if j["group"] else [j]       # many that began together tear the air once, when the last one is over
                 if before != "done" and not j["part"] and any(o["state"] == "done" for o in row_) and not any(o["state"] in self.OPEN for o in row_):
                     self.box.one.went(split(j["from"])[0], split(j["to"])[0])
-                if j["state"] == "done":
-                    self.unstore(j)
+                if j["state"] == "done" and (id_, who) in self.box.served:          # else it is believed, but kept until the sweep
+                    self.box.served.discard((id_, who)); self.unstore(j)
             return self.view(j)
 
     def stop(self, id_, whole=False):
@@ -2784,7 +2830,7 @@ class Desk:
         with self.box.news:
             if not (j := self.jobs.get(id_)):
                 raise No(404, "nothing", "I don't know that copy any more.")
-            if j["state"] in ("failed", "stopped"):
+            if j["state"] in ("failed", "stopped") or j["state"] == "done" and j["store"]:
                 if j["store"] and not os.path.exists(j["store"]):
                     raise No(410, "gone", "The mother box doesn't have it any more. Send it once more.")
                 self.change(j, state="waiting", ended=None, problem="", words="", done=0, here=0, call=j["call"] + 1)
@@ -2800,9 +2846,14 @@ class Desk:
                     a.taken, a.got, a.moved, a.made = 0, False, 0, time.monotonic()
         self.called.pop(who, None)
         with self.box.news:
-            for j in self.jobs.values():
-                if j["state"] in self.OPEN and split(j["from"])[0] == who:
-                    self.change(j, call=j["call"] + 1)
+            now, more = time.monotonic(), [j for j in self.jobs.values() if j["state"] in self.OPEN and split(j["from"])[0] == who]
+            if not more or now - self.again_.get(who, -1e9) < self.AGAIN:
+                return
+            self.again_[who] = now; self.box.turn += 1
+            for j in more:                      # only for whoever fetches them. It needn't be on disk
+                j.update(call=j["call"] + 1, turn=self.box.turn, loud=self.box.turn)
+            self.box.news.notify_all()
+        self.porter.take(self.fetch("box"))
 
     def unstore(self, j):
         if j["store"]:
@@ -2829,7 +2880,7 @@ class Desk:
                 raise No(409, "at", have=have)
             if have + len(body) > size:
                 raise No(400, "size")
-            if room(self.box.at) < size - have + (1 << 28):
+            if not self.box.fits(size - have):
                 raise No(507, "full", "The mother box has no room for that.")
             with open(part, "ab") as f:
                 f.write(body)
@@ -2852,6 +2903,8 @@ class Desk:
                     return {"at": a["at"], "name": j["name"], "kind": j["kind"], "size": s.st_size, "time": s.st_mtime, "stamp": stamp}
                 first = a.get("first", 0); f.seek(first)
                 data = f.read(min(BIG, a.get("size", BIG)))
+                if first + len(data) >= s.st_size:
+                    self.box.served.add((j["id"], who))
                 return data, f"{first} {len(data)} {s.st_size} {stamp}"
         except OSError:
             raise nothing() from None
@@ -2914,17 +2967,20 @@ class Desk:
 
     def sweep(self):
         self.book.trim()
-        now = time.time()
+        now, age = time.time(), self.box.age
         with self.box.news:
-            for j in [j for j in self.jobs.values() if j["state"] in self.OPEN and now - j["made"] > 14 * 86400]:
+            for j in list(self.jobs.values()):
+                if late := {k: now for k in ("made", "ended") if (j[k] or 0) > now + 3600}:
+                    self.change(j, **late)
+            for j in [j for j in self.jobs.values() if j["state"] in self.OPEN and age(j["made"]) > 14 * 86400]:
                 self.change(j, state="failed", ended=now, problem="gone", words="It couldn't go on for two weeks, so I stopped it.")
             over = [j for j in self.jobs.values() if j["state"] not in self.OPEN]
-            for j in [j for n, j in enumerate(reversed(over)) if n >= 100 or now - (j["ended"] or now) > 7 * 86400]:
+            for j in [j for n, j in enumerate(reversed(over)) if n >= 100 or age(j["ended"] or now) > 7 * 86400]:
                 self.unstore(j); del self.jobs[j["id"]]; gone(self.box.path("copies", j["id"]))
         with contextlib.suppress(OSError):
             for n in os.listdir(os.path.join(self.box.at, "store")):
                 at = os.path.join(self.box.at, "store", n)
-                if n not in self.jobs and now - os.path.getmtime(at) > 2 * 86400:
+                if n not in self.jobs and age(os.path.getmtime(at), at) > 2 * 86400:
                     gone(at)
 
 
@@ -3124,6 +3180,7 @@ class Box:
     """The one on the PC: takes errands, has them done, keeps files for the devices until they come for them."""
     ASK = 12 * 3600                             # a question waits this long
     WIDER = 180                                 # after this it is shown on every device
+    HELD = 5                                    # seconds a finished file waits for another program to let go of it
     ATONCE, ALIVE = 2, 6                        # errands being worked on, and with those that wait for an answer
     ERRAND = {"words": "", "to": [], "sure": False, "state": "failed", "made": 0, "got": 0, "begun": None, "ended": None, "by": "owner", "doing": "", "question": None, "answer": "", "problem": "",
               "files": [], "seen": [], "strange": [], "session": "", "again": False, "until": None, "cut": 0, "folder": ""}
@@ -3149,7 +3206,7 @@ class Box:
         self.numbers, self.last, self.heard, self.polls, self.info, self.links = {}, {}, {}, collections.defaultdict(list), {}, {}
         self.given, self.early, self.carried, self.landing = {}, [], -1e9, set()
         self.code, self.running, self.replies, self.stopping, self.unsaved = None, {}, {}, set(), set()
-        self.spoken, self.tried = 0, {}         # tried: when an older app found no room for a file
+        self.spoken, self.tried, self.served = 0, {}, set()         # tried: when an older app found no room for a file. served: what a device has read to its last byte
         self.renew, self.renewed, self.over = None, 0, 0        # who fetches new versions, when there was a new app, and what the service ends with
         self.keys = read(self.path("keys"), {}, must=True)
         if "box" not in self.keys:
@@ -3159,9 +3216,15 @@ class Box:
         self.poured = {n["id"]: 1 for n in self.vessel.notes()}
         def old(kind, blank):                   # one that isn't right doesn't stop the others
             all_ = [e for n in listed(os.path.join(at, kind)) if isinstance(e := read(os.path.join(at, kind, n)), dict) and e.get("id") == n[:-5] and e.get("from") in HEADS]
-            return {e["id"]: {**blank, **e, "turn": 1, "loud": 1} for e in sorted(all_, key=lambda e: e.get("got") or 0)}
+            return {e["id"]: e for e in sorted((filled(blank, e) for e in all_), key=lambda e: e.get("got") or 0)}
         self.files, self.errands = old("files", self.FILE), old("errands", self.ERRAND)
         self.one, self.desk = One(self), Desk(self)
+        for n in listed(os.path.join(at, "files"), ".land"):        # it went off in the middle of that
+            with contextlib.suppress(OSError, KeyError, TypeError, AttributeError):
+                if n[:-5] not in self.files:
+                    self.landed(n[:-5])
+                else:                           # or after all of it
+                    gone(os.path.join(at, "files", n))
         self.sights = sight and sight.Sights(self, me_())
         self.sweep()
         for e in self.errands.values():         # cut off by a restart: once more, then no more
@@ -3210,8 +3273,8 @@ class Box:
         with self.news:
             f.update(what); self.turn += 1; f["turn"] = self.turn
             if not self.bye.is_set():
-                with contextlib.suppress(OSError):
-                    keep(self.path("files", f["id"]), f)
+                with contextlib.suppress(OSError):          # no room: a note about where it lies stays until there is
+                    keep(self.path("files", f["id"]), f); gone(self.path("files", f["id"])[:-5] + ".land")
             if e := self.errands.get(f.get("errand")):
                 e["turn"] = self.turn
                 e["loud"] = self.turn if loud else e["loud"]
@@ -3224,31 +3287,50 @@ class Box:
             self.turn += 1; self.poured.update(dict.fromkeys(ids, self.turn))
             self.news.notify_all()
 
+    def age(self, when, at=""):
+        """How long ago that was. A clock that was wrong makes nothing older: what was before it jumped counts from there. at: a file whose time may lie in the future because of that."""
+        if at and when > time.time() + 3600:
+            os.utime(at)
+        return time.time() - max(when, self.trusted)
+
     def sweep(self):
         """Old things go. What he got stays in his own folders."""
-        now = time.time()
+        now, was = time.time(), read(self.path("swept"), {})
+        last, self.trusted = (was[k] if isinstance(was, dict) and isinstance(was.get(k), (int, float)) else 1e18 for k in ("last", "trusted"))
+        if not now - 8 * 86400 < last < now + 3600 or self.trusted > now + 3600:          # it can't be told from a PC that was off for long
+            self.trusted = now
+        with contextlib.suppress(OSError):
+            keep(self.path("swept"), {"last": now, "trusted": self.trusted})
+        age = self.age
         with self.lock:
+            for e in list(self.errands.values()):
+                if (e.get("ended") or 0) > now + 3600:
+                    self.change(e, ended=now)
+            for f in list(self.files.values()):
+                if f["made"] > now + 3600:
+                    self.moved(f, False, made=now)
             done = [e for e in self.errands.values() if e["state"] not in OPEN]
             due = lambda e: any(i in self.files and set(self.files[i]["to"]) - set(self.files[i]["took"]) for i in e["files"])
-            for e in [e for n, e in enumerate(reversed(done)) if n >= 200 or now - (e.get("ended") or now) > (60 if due(e) else 30) * 86400]:
+            for e in [e for n, e in enumerate(reversed(done)) if n >= 200 or age(e.get("ended") or now) > (60 if due(e) else 30) * 86400]:
                 del self.errands[e["id"]]; gone(self.path("errands", e["id"]))
             for f in list(self.files.values()):
                 left = set(f["to"]) - set(f["took"])
-                if left and not f["gone"] and now - f["made"] > 60 * 86400:         # nobody came for it. Who sent it hears about that
+                if left and not f["gone"] and age(f["made"]) > 60 * 86400:         # nobody came for it. Who sent it hears about that
                     if f["own"]:
                         gone(f["path"])
                     self.moved(f, gone=True)
-                if now - f["made"] > 70 * 86400 or f.get("errand") and f["errand"] not in self.errands or not f.get("errand") and not left and now - f["made"] > 86400:
+                if age(f["made"]) > 70 * 86400 or f.get("errand") and f["errand"] not in self.errands or not f.get("errand") and not left and age(f["made"]) > 86400:
                     if f.get("own"):
                         gone(f["path"])
-                    del self.files[f["id"]]; gone(self.path("files", f["id"]))
+                    del self.files[f["id"]]; gone(self.path("files", f["id"])); gone(self.path("files", f["id"])[:-5] + ".land")
             folder = os.path.join(self.at, "files")
             for n in os.listdir(folder):
                 at = os.path.join(folder, n)
                 with contextlib.suppress(OSError):
-                    if not n.endswith(".json") and n.split(".")[0] not in self.files and now - os.path.getmtime(at) > 2 * 86400:
+                    if not n.endswith(".json") and n.split(".")[0] not in self.files and age(os.path.getmtime(at), at) > 2 * 86400:
                         os.unlink(at)
         self.desk.sweep()
+        self.served = {(i, h) for i, h in self.served if i in self.files or i in self.desk.jobs}
 
     # who is there
     def clock(self):
@@ -3437,7 +3519,7 @@ class Box:
             for e in list(self.errands.values()):
                 if self.bye.is_set() or len(self.running) >= self.ALIVE or sum(o["state"] == "working" for o in self.errands.values()) >= self.ATONCE:
                     return
-                if e["state"] == "waiting" and e["id"] not in self.running and (e.get("until") or 0) <= time.time():
+                if e["state"] == "waiting" and e["id"] not in self.running and not time.time() < (e.get("until") or 0) < time.time() + 8 * 86400:       # Claude's plan never keeps anybody waiting for longer
                     self.running[e["id"]] = None
                     self.change(e, state="working", begun=e["begun"] or time.time(), doing="", until=None)
                     threading.Thread(target=self.work, args=(e,), daemon=True).start()
@@ -3640,7 +3722,7 @@ class Box:
         end, now, ticket = time.monotonic() + (0 if q.get("quick") else hold), time.time(), object()
         one = self.one.knows(who, q)
         with self.news, self.one.line((who, False), one):
-            self.info[who] = {**{k: v for k, v in self.info.get(who, {}).items() if k == "ms"}, **{k: v for k in ("battery", "free") if (v := number(k)) is not None}}
+            self.info[who] = {**{k: v for k, v in self.info.get(who, {}).items() if k == "ms"}, **{k: v for k, most in (("battery", 100), ("free", 10 ** 6)) if (v := number(k)) is not None and v <= most}}         # in GB
             away, self.desk.sight[who] = not self.desk.there(who), q.get("look")
             if self.sights:
                 self.sights.heard(who, q)
@@ -3704,7 +3786,7 @@ class Box:
                             f["at"] = {**f["at"], head: body["at"]}
                     # The files of an errand: the others hear about it when all are there, not 800 times
                     self.moved(f, not f["errand"], took=heads(f["took"] + [head]), stuck={h: w for h, w in f["stuck"].items() if h != head})
-                    if f["own"] and set(f["to"]) <= set(f["took"]):
+                    if f["own"] and set(f["to"]) <= set(f["took"]) and all((id_, h) in self.served for h in f["to"] if h != "box"):        # else it is believed, but kept until the sweep
                         gone(f["path"])
                     if not (f["errand"] and any(o["errand"] == f["errand"] and head in o["to"] and head not in o["took"] and not o["gone"] for o in self.files.values())):
                         self.one.went(f["from"], head)
@@ -3719,7 +3801,7 @@ class Box:
         """The file's entry, if it may be fetched and is still what it was."""
         with self.lock:
             f = self.files.get(id_)
-            if not f or f["gone"] or head not in f["to"] and head != "box" or f["own"] and set(f["to"]) <= set(f["took"]):
+            if not f or f["gone"] or head not in f["to"] and head != "box" or f["own"] and set(f["to"]) <= set(f["took"]) and not os.path.exists(f["path"]):
                 raise No(404, "file", "That file isn't there any more.")
             self.carried = time.monotonic()
         try:
@@ -3742,10 +3824,12 @@ class Box:
             raise No(400, "file")
         if not (to := [h for h in to if self.linked(h)]):
             raise No(400, "strange", "That device isn't linked with the mother box yet.")
-        at, size, part, end = int(q["at"]), int(q["size"]), os.path.join(self.at, "files", id_ + ".part"), os.path.join(self.at, "files", id_ + ".bin")
+        at, size, part = int(q["at"]), int(q["size"]), os.path.join(self.at, "files", id_ + ".part")
         with self.lock:                         # one after the other: pieces are small
             self.carried = time.monotonic()
-            if f := self.files.get(id_):
+            if id_ in self.landing:
+                raise No(503, "landing")        # it asked again while the end is still being worked on
+            if f := self.files.get(id_) or self.landed(id_):
                 if f["from"] != head:
                     raise No(409, "id")
                 return {"have": size, "done": True}
@@ -3754,43 +3838,98 @@ class Box:
                 raise No(409, "at", have=have)
             if have + len(body) > size:
                 raise No(400, "size")
-            if room(self.at) < size - have + (1 << 28):
+            two = "box" in to and apart(self.at, self.folder)          # his folder is on another drive
+            if not self.fits(size - have + size * ("box" in to and len(to) > 1 and not two)) or two and room(self.folder) < size + (1 << 28):
                 raise No(507, "full", "The mother box has no room for that.")
             with open(part, "ab") as out:
                 out.write(body)
             if have + len(body) < size:
                 return {"have": have + len(body)}
-            if id_ in self.landing:
-                raise No(503, "landing")        # it asked again while the end is still being worked on
             self.landing.add(id_)
         try:                                    # all this may take a while with a big file, so nobody else waits for it
             sha = digest(part)
             if q.get("sha") and not same(sha, q["sha"]):
                 gone(part)
                 raise No(422, "sum", "The file arrived broken. Send it once more.", have=0)
-            if "box" in to:
-                inbox = spot(os.path.join(self.folder, f"From {YOUR[head]}"), name)
-                name = os.path.basename(inbox)
-                try:
-                    shutil.copyfile(part, inbox) if len(to) > 1 else shutil.move(part, inbox)
-                except BaseException:
-                    gone(inbox)
-                    raise
-            if to != ["box"]:
-                os.replace(part, end)
-            f = self.offer(end if to != ["box"] else inbox, to, head, own=to != ["box"], name=name, id_=id_, sha=sha)
+            f = self.offer(part, to, head, own=to != ["box"], name=name, id_=id_, sha=sha); f["path"] = f["path"][:-5] + ".bin"
             with contextlib.suppress(No):
                 f["place"] = q["place"] if q.get("place") and split(q["place"])[0] == head else ""
             if "box" in to:
-                f["at"] = {"box": self.desk.eyes.place(inbox)}
+                self.land(part, os.path.join(self.folder, f"From {YOUR[head]}"), f)
+            else:
+                self.note(f, part)
             with self.lock:
-                keep(self.path("files", id_), f)
-                self.files[id_] = f; self.moved(f)
+                if not self.landed(id_):
+                    raise OSError(errno.EIO, "it isn't where it was put")
             if "box" in to:
                 self.one.went(head, "box")
         finally:
             self.landing.discard(id_)
         return {"have": size, "done": True}
+
+    def fits(self, size):
+        """Whether there is room for that much. What was delivered, as far as its device says, and is only kept to be on the safe side goes first."""
+        for kept in [None] + [f for f in list(self.files.values()) if f["own"] and set(f["to"]) <= set(f["took"])] + [j for j in list(self.desk.jobs.values()) if j["state"] == "done" and j["store"]]:
+            if kept:
+                gone(kept["path"]) if "path" in kept else self.desk.unstore(kept)
+            if room(self.at) >= size + (1 << 28):
+                return True
+        return False
+
+    def note(self, f, half, new=""):
+        """Written down before a file gets its name, so it doesn't come twice when something goes wrong right after that. half: what lies there until then. new: its place in the owner's folder."""
+        keep(self.path("files", f["id"])[:-5] + ".land", {"f": f, "half": half, "new": new})
+
+    def landed(self, id_):
+        """Goes on from that note, to the end. Gives the file's entry, or nothing: it hasn't got its name yet."""
+        at = self.path("files", id_)[:-5]; r = read(at + ".land", {})
+        if not (f := r.get("f")):
+            return None
+        if r["new"] and (os.path.lexists(r["half"]) or not os.path.exists(r["new"]) or os.path.getsize(r["new"]) != f["size"]):
+            if r["half"] != at + ".part":
+                gone(r["half"])
+            gone(at + ".land")
+            return None
+        if f["own"] and os.path.exists(at + ".part"):
+            os.replace(at + ".part", at + ".bin")
+        gone(at + ".part"); self.files[id_] = f; self.moved(f)          # the note goes once the entry is written
+        return f
+
+    def land(self, part, folder, f):
+        """Gives a file that has come whole its name in the owner's folder. Under that name it is there whole or not at all."""
+        os.makedirs(folder, exist_ok=True)
+        name, beside, copy, end = f["name"], os.path.join(folder, f".legion-{f['id']}.part"), f["own"] or apart(part, folder), time.monotonic() + self.HELD
+        stem, dot, last = name.rpartition(".") if "." in name else (name, "", "")
+        try:
+            if copy:
+                with open(part, "rb") as src, open(beside, "wb") as out:
+                    shutil.copyfileobj(src, out, 1 << 20); out.flush(); os.fsync(out.fileno())
+                os.utime(beside, ns=(time.time_ns(), f["mtime"]))
+            n = 1
+            while n < 10000:
+                new = os.path.join(folder, name if n == 1 else f"{stem} ({n}){dot}{last}")
+                try:
+                    if os.path.lexists(new):
+                        raise FileExistsError(errno.EEXIST, "taken")
+                    f.update(name=os.path.basename(new), at={"box": self.desk.eyes.place(new)}, path=f["path"] if f["own"] else os.path.realpath(new))
+                    self.note(f, beside if copy else part, new)
+                    return rename_new(beside if copy else part, new)
+                except FileExistsError:
+                    n += 1
+                except PermissionError:         # Windows: a virus scanner or a preview has it open
+                    if not WINDOWS:
+                        raise
+                    if time.monotonic() > end:
+                        self.log(f"another program has {name} open, so it can't get its name yet")
+                        raise No(503, "held", "Another program on the mother box has that file open just now. It is whole and safe there, and gets its place as soon as that one lets go.") from None
+                    time.sleep(.1)
+            raise OSError(errno.EEXIST, "too many files of that name")
+        except BaseException:                   # another file may get that name meanwhile
+            gone(self.path("files", f["id"])[:-5] + ".land")
+            raise
+        finally:
+            if copy:
+                gone(beside)
 
     # listening
     def listen(self):
@@ -3887,10 +4026,10 @@ class Ears(http.server.ThreadingHTTPServer):
     allow_reuse_address = not WINDOWS           # there it would let a second one listen at the same place
     allow_reuse_port = False
     request_queue_size = 32
-    box, MANY, EACH = None, 96, 48
+    box, MANY, EACH, NEW = None, 96, 48, 24    # lines in all, of one address, and of those the ones that haven't said yet who they are
 
     def __init__(self, *what):
-        self.open, self.count = collections.Counter(), threading.Lock()
+        self.open, self.count = {}, threading.Lock()            # {line: [address, whether it is still a new one]}
         super().__init__(*what)
 
     def server_bind(self):
@@ -3901,17 +4040,29 @@ class Ears(http.server.ThreadingHTTPServer):
 
     def process_request(self, request, address):
         with self.count:
-            if sum(self.open.values()) >= self.MANY or self.open[address[0]] >= self.EACH:
-                return self.shutdown_request(request)
-            self.open[address[0]] += 1
+            mine = [new for a, new in self.open.values() if a == address[0]]
+            if (own := len(mine) >= self.EACH or sum(mine) >= self.NEW) or len(self.open) >= self.MANY:
+                old = next((r for r, (a, new) in self.open.items() if new and (a == address[0] or not own)), None)
+                if not old:
+                    return self.shutdown_request(request)
+                del self.open[old]              # the oldest of those makes room. One that means it has said who it is long ago
+                with contextlib.suppress(OSError):
+                    old.shutdown(socket.SHUT_RDWR)
+            self.open[request] = [address[0], True]
         super().process_request(request, address)
+
+    def known(self, request):
+        """This line has said who it is."""
+        with self.count:
+            if request in self.open:
+                self.open[request][1] = False
 
     def process_request_thread(self, request, address):
         try:
             super().process_request_thread(request, address)
         finally:
             with self.count:
-                self.open[address[0]] -= 1
+                self.open.pop(request, None)
 
     def handle_error(self, request, address):
         if not isinstance(sys.exc_info()[1], OSError):
@@ -3921,10 +4072,42 @@ class Ears(http.server.ThreadingHTTPServer):
         self.shutdown(); self.server_close()
 
 
+class Hears(io.RawIOBase):
+    """What comes in on a line, as long as it has time."""
+    def __init__(self, ear):
+        self.ear = ear
+
+    def readable(self):
+        return True
+
+    def readinto(self, room):
+        ear, left = self.ear, self.ear.until - time.monotonic()
+        if left <= 0:
+            raise TimeoutError
+        ear.connection.settimeout(min(ear.timeout, left))
+        try:
+            return ear.connection.recv_into(room)
+        finally:
+            ear.connection.settimeout(ear.timeout)
+
+
 class Ear(http.server.BaseHTTPRequestHandler):
     """One request."""
     protocol_version, server_version, sys_version, timeout = "HTTP/1.1", "legion", "", 20
     disable_nagle_algorithm, wbufsize = True, 1 << 16           # head and body leave together, or each answer takes 40 ms longer
+
+    def setup(self):
+        super().setup()
+        self.rfile.close(); self.rfile = io.BufferedReader(Hears(self))
+
+    def handle_one_request(self):
+        self.until = time.monotonic() + self.timeout            # for the whole question, not for each letter
+        super().handle_one_request()
+
+    def longer(self):
+        """A linked one gets its time for all it sends along, also on a slow line."""
+        self.until = time.monotonic() + self.timeout + self.left / 8192
+        self.server.known(self.request)
 
     def log_message(self, *_):
         pass
@@ -3938,8 +4121,10 @@ class Ear(http.server.BaseHTTPRequestHandler):
             try:
                 self.hear()
             except No as n:
-                self.drop()
                 self.proof = n.more.pop("proof", self.proof)
+                if self.proof:
+                    self.longer()
+                self.drop()
                 if n.status == 401 and self.command == "GET" and self.path.split("?")[0] == "/":
                     return self.page(401, n.words)
                 self.answer(n.status, {"problem": n.what, "words": n.words, **n.more})
@@ -4027,15 +4212,19 @@ class Ear(http.server.BaseHTTPRequestHandler):
             return self.answer(200, box.join(self.body()))
         if not post and part == [""] and "k" in q and not line:
             return self.page(200, "One moment.", box.visit(q["k"]))
-        if box.sights and part[0] == "sight" and not line and box.sights.raw(self, part, q):
-            return None
+        if box.sights and part[0] == "sight" and not line:
+            self.server.known(self.request)     # these say it in their own way, and soon
+            if box.sights.raw(self, part, q):
+                return None
         if line:
             self.who, self.key, number, claimed = box.signed(self.command, self.path, line)
             self.head, self.proof = "thor" if self.who == "app" else self.who, (self.key, number)
+            self.longer()
             if self.head == "box" and self.client_address[0] != "127.0.0.1":
                 raise No(403, "box")
         else:
             self.key, self.head, self.who, claimed = box.cookie(self.headers.get("Cookie", "")), "phone", "phone", None
+            self.longer()
             if post and self.headers.get("Origin") != f"http://{host}" or self.headers.get("Sec-Fetch-Site", "same-origin") not in ("same-origin", "none"):
                 raise No(403, "origin")
             if not post and part == [""]:
@@ -4159,6 +4348,8 @@ class Ear(http.server.BaseHTTPRequestHandler):
                 if not self.box.still(self.who, self.key) or self.box.bye.is_set():
                     return
                 self.wfile.write(block); left -= len(block); self.box.last[self.who] = time.monotonic()
+            if not left and last == size - 1:
+                self.box.served.add((id_, self.head))
 
 
 # ------------------------------------------------------------------ the Go and the Thor
@@ -5270,6 +5461,8 @@ def why_away(me, why):
         return f"Tailscale wants you to sign in again on {here}, so I can't reach the mother box." if network().get("BackendState") == "NeedsLogin" else f"Tailscale is off on {here}, so I can't reach the mother box."
     if why == "version":
         return "The mother box and this device have different versions of Legion. Update both."
+    if why == "odd":
+        return "What came from there wasn't the piece of the file I asked for."
     if up(me):
         return "Your PC is on, but Legion isn't running there. Sign in to Windows once."
     return "I can't reach the mother box right now."
