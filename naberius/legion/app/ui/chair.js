@@ -81,5 +81,5 @@ const SKULL = [
   "...45555443kk.....",
   "..kkkkkkkkkkk....."]
 export function skull() {
-  const s = new Sheet(18, 21, 9, 19); SKULL.forEach((r, j) => [...r].forEach((c, i) => { if (c !== ".") s.put(i, j, M.relic, 0, 0, ((c === "k" ? -.4 : +c) + .3 - 5.5) * 2) })); return s
+  const s = new Sheet(18, 21, 9, 20); SKULL.forEach((r, j) => [...r].forEach((c, i) => { if (c !== ".") s.put(i, j, M.relic, 0, 0, ((c === "k" ? -.4 : +c) + .3 - 5.5) * 2) })); return s
 }
