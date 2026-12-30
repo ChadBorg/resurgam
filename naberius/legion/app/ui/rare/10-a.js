@@ -11,15 +11,15 @@ const OFF = UX - 124, FLOOR = 158, clamp = (v, a = 0, b = 1) => Math.max(a, Math
 const abgr = h => (0xff000000 | parseInt(h.slice(4, 6), 16) << 16 | parseInt(h.slice(2, 4), 16) << 8 | parseInt(h.slice(0, 2), 16)) >>> 0
 const MIX = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + .5) / 16 - .5)
 // By the moon alone: eight steps from "nobody sees it" to "the moon is right on it". What isn't here is as in the pale light below
-export const G = {sky: 60, bone: 61, bark: 62, leaf: 63, dust: 64, rag: 65}
+export const G = {sky: 60, bone: 61, bark: 62, leaf: 63, dust: 64, rag: 65, beard: 66}
 const TONES = {
-  [G.sky]: "07060c 0b0a12 100f1a 171524 201e31 2c2942 3d3957 57527a", [G.bone]: "0c0a10 1c1a22 322e39 504a57 777080 a59dab d2cbd3 f7f2ec", [G.bark]: "06060a 0e0d13 191820 292731 3e3b47 5b5663 807988 aea6b2",
+  [G.sky]: "07060c 0b0a12 100f1a 171524 201e31 2c2942 3d3957 57527a", [G.bone]: "0c0a10 1c1a22 322e39 504a57 777080 a59dab d2cbd3 f7f2ec", [G.bark]: "08080c 121118 201e27 34313d 4e4956 6e6776 958d9c c4bbc6",
   [G.leaf]: "050706 0a0e0d 121917 1b2623 293733 3c4d47 57685f 7f8f83", [G.dust]: "0a0910 13111a 1f1c28 2e2a39 413c4f 5a5469 7a7389 a59db2", [G.rag]: "07050a 100a11 1b1019 2a1722 3d202e 56303f 784a57 a5737c",
   [M.rock]: "050409 0a0910 121019 1b1823 28232f 393241 544b5a 7d7282", [M.fossil]: "07060b 0f0d14 1b1821 2c2833 443e4b 645c6b 8f8593 c2b8c2", [M.moss]: "050706 0a0e0d 121917 1c2723 2a3833 3d4e47 58695f 7f8f82", [M.wood]: "050409 0b0910 14111a 211c26 322b37 483f4d 685d6c 948798",
   [M.gold]: "0a0809 171215 2a2324 443a37 645650 8a7a6e b5a493 e0d2bd", [M.mist]: "07060c 0b0a12 110f19 191722 24212f 332f40 484356 676077", [M.dark]: "020204 040306 060509 09080d 0e0c13 15121b 1f1b26 2d2835", [M.groove]: "020204 040306 07060a 0b0a10 121019 1b1824 282434 3b364a",
   [M.rim]: "0a0910 131119 201d28 332e3c 4c4556 6d6478 958b9f c6bcce"}
 const STAR = ["2a2838", "5c5870", "9c97ac", "e8e4ee"].map(abgr), MOON = ["6d6780", "938ba0", "bdb5bf", "ded7d6", "f6f0e2", "fffdf4"].map(abgr)
-const inks = more => { const o = new Uint32Array(80 * 8), p = palette(), v = new Uint32Array(p.buffer, 0, MATS * 2 * 8); for (let m = 0; m < MATS; m++) for (let i = 0; i < 8; i++) o[m * 8 + i] = v[(m + MATS) * 8 + i]; for (const t of [TONES, more || {}]) for (const [m, l] of Object.entries(t)) l.split(" ").forEach((h, i) => { o[m * 8 + i] = abgr(h) }); return o }
+export const inks = more => { const o = new Uint32Array(80 * 8), p = palette(), v = new Uint32Array(p.buffer, 0, MATS * 2 * 8); for (let m = 0; m < MATS; m++) for (let i = 0; i < 8; i++) o[m * 8 + i] = v[(m + MATS) * 8 + i]; for (const t of [TONES, more || {}]) for (const [m, l] of Object.entries(t)) l.split(" ").forEach((h, i) => { o[m * 8 + i] = abgr(h) }); return o }
 export const INK = inks()
 // ---- what the light does. The moon stands over the hole in the roof and its light falls to the right and down onto the chair
 export const DISC = [103, 17, 13], FROM = [140, -26], ONTO = [UX + 10, 190]
@@ -27,7 +27,7 @@ const ray = (x, y, x0, y0, x1, y1, w0, w1, soft_) => { const k = clamp((y - y0) 
 export const beam = (x, y) => { const k = clamp((y + 20) / 210), u = (x - lerp(FROM[0] + 4, ONTO[0], k)) / lerp(46, 78, k), b = ray(x, y, FROM[0] + 4, -20, ONTO[0], 190, 46, 78, .26) * (.86 + .3 * (soft(u * 3.2 + 20, 3) - .5) + .12 * (soft(u * 9 + 50, 7) - .5)); return Math.max(b, .95 * ray(x, y, 214, -10, 279, 118, 3, 13, .5) * clamp((168 - y) / 40)) }          // a broad one, and a thin one through a crack
 const level = (x, y, nx, ny, lift, air) => {
   const b = beam(x, y), dx = FROM[0] - 26 - x, dy = FROM[1] - 60 - y, d = Math.sqrt(dx * dx + dy * dy + 9000), nz = Math.sqrt(Math.max(0, 1 - Math.min(1, nx * nx + ny * ny))), n = Math.max(0, (nx * dx + ny * dy + nz * 95) / d)
-  return (.13 + .07 * nz + b * (.2 + .86 * n) + .1 * n) * 7 + (air || 0) * b * lerp(1, .5, clamp(y / 200)) + lift * .5 + MIX[(y & 3) * 4 + (x & 3)] * .5
+  return (.19 + .08 * nz + b * (.2 + .86 * n) + .1 * n) * 7 + (air || 0) * b * lerp(1, .5, clamp(y / 200)) + lift * .5 + MIX[(y & 3) * 4 + (x & 3)] * .5
 }
 // ---- moss: where something faces up and has stood long enough. It hangs a little over the edge
 function mossy(s, much, seed, from = 0, not = null) {
@@ -69,14 +69,14 @@ export function* old() {
 export const grown = (s, much, seed, not) => mossy(s, much, seed, 0, not)
 // One state of it, lit. what: sheets that stand in it, each [sheet, x, y, {flip, air}]
 export function lit(base, what = [], stars = true) {
-  const o = new Uint32Array(UW * UH), {all: {data: d}, depth} = base; for (let y = 0, i = 0; y < UH; y++) for (let x = 0; x < UW; x++, i++) { const j = i * 4; if (d[j + 3]) { const f = depth[i], v = f === 1 ? (d[j + 3] - 128) / 16 * .7 + 1.1 + 2.6 * beam(x, y) * lerp(1, .45, y / UH) + MIX[(y & 3) * 4 + (x & 3)] * .5 : level(x, y, d[j + 1] / 127.5 - 1, d[j + 2] / 127.5 - 1, (d[j + 3] - 128) / 16, f === 2 ? 1.5 : .7); o[i] = INK[d[j] * 8 + clamp(v | 0, 0, 7)]; continue }
+  const o = new Uint32Array(UW * UH), {all: {data: d}, depth} = base; for (let y = 0, i = 0; y < UH; y++) for (let x = 0; x < UW; x++, i++) { const j = i * 4; if (d[j + 3]) { const f = depth[i], v = f === 1 ? (d[j + 3] - 128) / 16 * .7 + 1.2 + 3.4 * beam(x, y) * lerp(1, .45, y / UH) + MIX[(y & 3) * 4 + (x & 3)] * .5 : level(x, y, d[j + 1] / 127.5 - 1, d[j + 2] / 127.5 - 1, (d[j + 3] - 128) / 16, f === 2 ? 3 : f === 3 ? 2 : f === 5 ? -.4 : .4); o[i] = INK[d[j] * 8 + clamp(v | 0, 0, 7)]; continue }
     const r = Math.hypot(x - DISC[0], y - DISC[1]), v = 1.6 + 3.6 / (1 + r * r / 900) + 1.2 * cloud(x * .03, y * .09, 3) - .5 + MIX[(y & 3) * 4 + (x & 3)] * .8; o[i] = INK[G.sky * 8 + clamp(v | 0, 0, 7)]; if (stars && r > 24 && grain(x * 3 + 7, y * 5) > .985) o[i] = STAR[1 + Math.floor(2.99 * grain(x, y))] }
   { const p = disc(-14, DISC[2]); for (let j = 0; j < p.n; j++) for (let i = 0; i < p.n; i++) { const v = p.o[j * p.n + i], x = DISC[0] + i - p.m, y = DISC[1] + j - p.m, k = y * UW + x; if (v !== 255 && y >= 0 && !d[k * 4 + 3]) o[k] = MOON[v] } }
   for (const w of what) lay(o, ...w); return o
 }
 // One piece laid in, lit as it stands there
-export function lay(o, p, X, Y, {flip = false, ink = INK, air = 0, dim = 0, mask = null, under = null} = {}) {
-  const d = p.data; X = R(X); Y = R(Y); for (let b = 0; b < p.h; b++) { const y = Y + b - p.oy; if (y < 0 || y >= UH) continue; for (let a = 0; a < p.w; a++) { const i = (b * p.w + a) * 4; if (!d[i + 3]) continue; const x = X + (flip ? p.ox - a - 1 : a - p.ox); if (x < 0 || x >= UW || under && !under(x, y)) continue; const v = level(x, y, (d[i + 1] / 127.5 - 1) * (flip ? -1 : 1), d[i + 2] / 127.5 - 1, (d[i + 3] - 128) / 16, air) - dim; o[y * UW + x] = ink[d[i] * 8 + clamp(v | 0, 0, 7)]; if (mask) mask[y * UW + x] = 1 } } return o
+export function lay(o, p, X, Y, {flip = false, ink = INK, air = 0, dim = 0, mask = null, under = null, k = 9} = {}) {
+  const d = p.data, born = p.born; X = R(X); Y = R(Y); for (let b = 0; b < p.h; b++) { const y = Y + b - p.oy; if (y < 0 || y >= UH) continue; for (let a = 0; a < p.w; a++) { const i = (b * p.w + a) * 4; if (!d[i + 3] || born && born[i >> 2] > k) continue; const x = X + (flip ? p.ox - a - 1 : a - p.ox); if (x < 0 || x >= UW || under && !under(x, y)) continue; const v = level(x, y, (d[i + 1] / 127.5 - 1) * (flip ? -1 : 1), d[i + 2] / 127.5 - 1, (d[i + 3] - 128) / 16, air) - dim; o[y * UW + x] = ink[d[i] * 8 + clamp(v | 0, 0, 7)]; if (mask) mask[y * UW + x] = 1 } } return o
 }
 // ---- his bones. 0,0 is the ground between his feet, as in all drawings of him
 const turned = (deg, x, y, d = 1) => { const a = deg * Math.PI / 180, c = Math.cos(a), n = Math.sin(a); return p => p.map(([u, v]) => [x + d * (u * c - v * n), y + u * n + v * c]) }
@@ -101,8 +101,8 @@ export function profile(s, x, y, deg, d = 1, jaw = 16) {
   s.line(t([[-22, 1], [-22.8, 4.4], [-21.6, 7.4]]), [2.6, 2, 1], B, {lift: 1.4}); for (const [a, h] of [[-25, 2], [-18, 1.8], [-15, 2.4], [-11.6, 3], [-8, 2.2], [-5, 1.6]]) s.line(t([[a, 2], [a, 2 + h]]), 1.2, B, {lift: .8})
 }
 const rags = (a, b, n, deep, seed) => { const out = [a]; for (let i = 0; i < n; i++) { const t = (i + .5) / n, u = (i + 1) / n, l = deep * (.35 + .9 * grain(i, seed)); out.push([lerp(a[0], b[0], t) + 2 * (grain(i, seed + 4) - .5), lerp(a[1], b[1], t) + l], [lerp(a[0], b[0], u), lerp(a[1], b[1], u) + (i < n - 1 ? l * .2 : 0)]) } return out }
-export function bones() {
-  const s = new Sheet(180, 170, 90, 160), B = G.bone, C = G.rag, cloth = (p, o = {}) => s.group(() => s.poly(p, C, {puff: 5, bump: (x, y) => 1.5 * Math.sin(x * .55 + y * .12), ...o}), M.dark, -2)
+export function bones(deg = 0) {
+  const s = new Sheet(180, 170, 90, 160).turn(0, -80, deg), B = G.bone, C = G.rag, cloth = (p, o = {}) => s.group(() => s.poly(p, C, {puff: 5, bump: (x, y) => 1.5 * Math.sin(x * .55 + y * .12), ...o}), M.dark, -2)
   // what's left of the coat behind him, and the spine
   cloth([[-30, -90], [-20, -96], [20, -96], [30, -90], [32, -60], [26, -44], [-26, -44], [-32, -60]], {lift: -1.9}); s.group(() => { for (let y = -96; y < -46; y += 4.4) s.line([[-1.8, y], [1.8, y]], 3.4, B, {lift: -1.6}) }, M.dark, -2)
   // seven ribs on each side, from behind round to the breastbone
@@ -119,13 +119,37 @@ export function bones() {
   // the book, where it sank: open, face up, and swollen
   s.group(() => { s.poly([[-27, -58], [-24, -64], [-2, -59], [0, -57], [2, -59], [25, -63], [28, -57], [24, -52], [2, -49], [0, -48], [-2, -49], [-24, -52]], M.tome, {puff: 4, lift: .2}); for (const d of [-1, 1]) { s.poly([[d * 1, -58], [d * 11, -63.4], [d * 23, -64], [d * 25, -58.6], [d * 12, -57], [d * 1, -52.6]], M.sheet, {puff: 5, lift: -2.2}); for (const y of [0, 2.4]) s.line([[d * 4, -57.6 + y], [d * 12, -60.6 + y], [d * 20, -61 + y]], 1, M.sheet, {lift: -4.4}) } }, M.dark, -2)
   // three necks, and what they held up
-  const neck = (p, z = 3.2) => s.group(() => { const c = smooth(p, 4, false); c.forEach(([x, y], i) => { if (i % 2) return; const [u, v] = c[Math.min(c.length - 1, i + 1)], [a, b] = c[Math.max(0, i - 1)], l = Math.hypot(u - a, v - b) || 1; s.line([[x - (v - b) / l * z, y + (u - a) / l * z], [x + (v - b) / l * z, y - (u - a) / l * z]], 2.6, B, {lift: -.5}) }) }, M.dark, -2)
-  neck([[-8, -95], [-19, -104], [-29, -106], [-37, -101]]); neck([[8, -95], [18, -103], [28, -104], [35, -98]]); neck([[0, -95], [0, -103], [0, -108]], 3.6)
+  const neck = (p, z = 2.4) => s.group(() => { const c = smooth(p, 4, false); c.forEach(([x, y], i) => { if (i % 2) return; const [u, v] = c[Math.min(c.length - 1, i + 1)], [a, b] = c[Math.max(0, i - 1)], l = Math.hypot(u - a, v - b) || 1; s.line([[x - (v - b) / l * z, y + (u - a) / l * z], [x + (v - b) / l * z * .6, y - (u - a) / l * z * .6]], 2.6, B, {lift: -.5 - .7 * (i % 4 / 2)}) }) }, M.dark, -2)
+  neck([[-6, -96], [-16, -104], [-25, -106], [-34, -100]]); neck([[6, -96], [16, -103], [25, -104], [33, -97]]); s.poly([[-10, -92], [10, -92], [8, -68], [0, -64], [-8, -68]], M.dark, {flat: true, lift: -2})
   profile(s, -42, -91, -34, 1, 20); profile(s, 40, -88, -42, -1, 0); front(s, 0, -93, 5); return s
 }
 // The chair, after all that time: one horn of it broken off, the velvet in shreds, the stone in its crown gone
-export function throne() {
-  const s = chair(""), w = s.w, d = s.data; for (let y = 0; y < s.h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4, X = x - s.ox, Y = y - s.oy; if (!d[i + 3]) continue; if (d[i] === M.eye) { d[i] = M.dark; d[i + 3] = 90 } if (X > 38 + 3 * wob(Y, .4, 3) && Y < -150) { d.fill(0, i, i + 4); continue }
-    if (d[i] === M.lining || d[i] === M.gold && Math.abs(X) < 28 && Y > -134 && Y < -44) { const hole = cloud(X * .11 + 4, Y * .05 + 9, 3) + .1 * Math.sin(X * .9) > .52; d[i] = hole ? M.dark : G.rag; if (hole) d[i + 3] = 104; else d[i + 3] = clamp(d[i + 3] + 10 * Math.sin(X * 1.1), 1, 255) } else if (d[i] === M.wood && grain(X >> 1, Y) > .93) d[i + 3] = Math.max(1, d[i + 3] - 26) } return s
+export function throne(deg = 0) {
+  const s = askew(deg, 0, -80, () => chair("")), w = s.w, d = s.data, A = -deg * Math.PI / 180, co = Math.cos(A), si = Math.sin(A); for (let y = 0; y < s.h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4, U = x - s.ox, V = y - s.oy + 80, X = U * co - V * si, Y = U * si + V * co - 80; if (!d[i + 3]) continue; if (d[i] === M.eye) { d[i] = M.dark; d[i + 3] = 90 } if (X > 38 + 3 * wob(Y, .4, 3) && Y < -150) { d.fill(0, i, i + 4); continue }
+    if (d[i] === M.lining || d[i] === M.gold && Math.abs(X) < 28 && Y > -134 && Y < -44) { const hole = cloud(X * .11 + 4, Y * .05 + 9, 3) + .1 * Math.sin(X * .9) > .52; d[i] = hole ? M.dark : G.rag; if (hole) d[i + 3] = 104; else d[i + 3] = clamp(d[i + 3] + 10 * Math.sin(X * 1.1), 1, 255) } else if (d[i] === M.wood && grain(R(X) >> 1, R(Y)) > .93) d[i + 3] = Math.max(1, d[i + 3] - 26) } return s
 }
+// ---- a tree that has had all that time. Everything it's made of grows by itself: [way, thick at its beginning, thick at its end, from when, till when, how much light]. k: 0 there's a seed, 1 it holds up what it found here
+const limb = (p, a, b, from, to, lift = 0) => ({p: smooth(p, 5, false), a, b, from, to, lift})
+const CROWN = (() => {
+  const L = [], r = i => grain(i, 911); let id = 0
+  const goes = (x, y, dir, long, w, from, deep, lift) => { const p = [[x, y]]; let a = dir; const n = 4; for (let i = 0; i < n; i++) { a += (r(++id) - .5) * .8 - (deep ? .1 * Math.sin(a + Math.PI / 2) : 0); x += Math.cos(a) * long / n; y += Math.sin(a) * long / n * .8; p.push([x, y]) } const to = from + .16 + .1 * r(++id); L.push(limb(p, w, Math.max(1, w * .45), from, to, lift)); if (deep >= 3) { L.at(-1).twig = true; return }
+    for (let i = 1; i <= n; i++) { if (deep === 0 && i === 1) continue; const s = (i + id) % 2 ? 1 : -1; goes(...p[i], a + s * (.5 + .5 * r(++id)), long * (.42 + .2 * r(++id)), w * .5, lerp(from, to, i / n), deep + 1, lift - .2) } }
+  for (const [x, y, d, l, w] of [[186, 58, Math.PI + .28, 120, 15], [206, 54, -.24, 124, 15], [190, 40, Math.PI + .75, 96, 11], [204, 38, -.8, 92, 11], [184, 74, Math.PI + .05, 86, 9], [212, 72, .02, 90, 9], [196, 30, -1.5, 50, 10]]) goes(x, y, d, l, w, .46 + .05 * r(++id), 0, 0)
+  return L
+})()
+const FEET = [[-172, 207, 7, 3], [-134, 192, 9, 6], [-108, 205, 10, 1], [-80, 186, 10, 8], [-58, 201, 9, 5], [60, 202, 9, 2], [82, 186, 10, 9], [106, 205, 10, 4], [138, 193, 9, 7], [176, 208, 7, 10]].map(([x, y, w, g], i) => { const v = (k, a) => a * (grain(i * 7 + k, g) - .5); return limb([[UX + 4 + x * .1, 26], [UX + 4 + x * .17 + v(1, 6), 66], [UX + 4 + x * .27 + v(2, 9), 104], [UX + x * .42 + v(3, 12), 138], [UX + x * .56 + v(4, 9), 162 + v(5, 8)], [UX + x * .7, y - 12 + v(6, 8)], [UX + x * .82, y - 2 + v(7, 7)], [UX + x * .93, y + v(8, 6)], [UX + x * 1.04, y + 8]], 21, w, .04 + .03 * (i % 4), .5 + .04 * (i % 3), .5 + (i % 3 - 1) * .5) })
+// What all of them come together to, behind the chair
+const BODY = [[-34, 0], [-31, 40], [-37, 84], [-50, 118], [-70, 148], [-92, 172], [-60, 180], [0, 176], [62, 180], [96, 172], [72, 146], [53, 116], [42, 82], [37, 40], [41, 0]]
+// The roots that hold the chair: over its arms, round its legs, one along its back
+const HOLD = [[[[238, 84], [245, 112], [247, 132], [240, 146], [248, 160], [246, 178], [256, 192], [268, 198]], 11, 6, .4], [[[146, 88], [139, 118], [138, 136], [146, 148], [137, 160], [140, 178], [128, 192], [112, 198]], 11, 6, .44], [[[240, 128], [228, 143], [214, 146], [206, 156], [210, 170], [204, 184], [212, 198]], 5, 3.6, .5], [[[146, 134], [156, 146], [168, 148], [172, 160], [166, 174], [172, 188], [164, 200]], 5, 3, .54], [[[172, 34], [160, 48], [150, 52], [146, 66], [150, 84]], 6, 4, .46], [[[216, 30], [226, 44], [236, 50], [238, 66], [234, 90]], 6, 4, .48]].map(([p, a, b, t]) => limb(p, a, b, t, t + .3, .8))
+function grows(s, l, k, m = G.bark) {
+  const u = clamp((k - l.from) / (l.to - l.from)); if (u <= 0) return; const n = Math.max(2, Math.ceil(u * (l.p.length - 1)) + 1), p = l.p.slice(0, n), old = .35 + .65 * clamp((k - l.from) / .55), w = p.map((_, i) => Math.max(1, (l.a + (l.b - l.a) * i / (l.p.length - 1)) * old * (i === n - 1 && u < 1 ? .4 : 1))); s.line(p, w, m, {lift: l.lift + .9, tone: (x, y, t) => (w[0] > 4 && Math.sin(t * 2.3 + 3 * soft(x * .3, y * .12)) > .8 ? -.8 : 0) + (w[0] > 6 && soft(x * .5, y * .07) > .7 ? -.7 : 0)})
+}
+export function trunk(k) { const s = new Sheet(UW, UH), wide = clamp((k - .1) / .7), top = 180 * (1 - clamp((k - .06) / .36)); if (wide > 0) s.group(() => { s.poly(BODY.map(([x, y]) => [UX + 4 + x * (.14 + .86 * wide), Math.max(top, y)]), G.bark, {puff: 16, lift: -.5, tone: (x, y) => { const v = Math.sin((x - UX) * .3 + 3.4 * soft(x * .06, y * .022) + 2 * soft(x * .02, y * .05)); return v > .72 ? -1.5 : v < -.7 ? .6 : 0 }}) }, M.dark, -2); s.group(() => { for (const l of CROWN) if (!l.twig) grows(s, l, k) }, M.dark, -2); for (const l of CROWN) if (l.twig) grows(s, l, k); for (const [i, l] of CROWN.entries()) if (l.a < 5 && k > l.to) { const u = clamp((k - l.to) / .12); for (let j = 0; j < 9 * u; j++) { const [x, y] = l.p[Math.floor(l.p.length * (.3 + .69 * grain(i, j)))], a = R(x + 9 * (grain(j, i + 3) - .5)), b = R(y + 7 * (grain(j, i + 7) - .35)); s.dot(a, b, G.leaf, 1.6 * grain(i, j + 11) - .2, 2, 1); if (j % 3 === 0) s.dot(a, b + 1, G.leaf, -.6) } }
+  for (const i of [0, 9, 1, 8, 2, 7, 3, 6, 4, 5]) s.group(() => grows(s, FEET[i], k), M.dark, -2); return s }
+export function holds(k) { const s = new Sheet(UW, UH); for (const l of HOLD) s.group(() => grows(s, l, k), M.dark, -2); return s }
+// How far it has lifted the chair, and how askew that is by now
+export const lifts = k => { const u = clamp((k - .3) / .5), e = u * u * (3 - 2 * u); return {up: R(13 * e), deg: R(7 * e)} }
+// Everything drawn inside is turned round a point of its own
+export const askew = (deg, x, y, make) => { if (!deg) return make(); const was = Sheet.prototype.straight; Sheet.prototype.straight = function () { was.call(this); return this.turn(x, y, deg) }; try { return make() } finally { Sheet.prototype.straight = was } }
 export default {render: which => { const g = old(); let r = g.next(); while (!r.done) r = g.next(); return lit(r.value, []) }}
