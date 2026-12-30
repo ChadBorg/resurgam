@@ -369,50 +369,125 @@ function solid(s, right, draw, {rim = -1.8, floor = 1e9, up = false, hard = fals
 
 const fingers = (s, list, w = 3.4) => { for (const p of list) s.group(() => { const n = p.length; s.line(p.slice(0, n - 1), [w, w, w * .85], M.pelt, {lift: .9}); for (const [x, y] of p.slice(1, n - 1)) s.dot(x - .5, y - .5, M.pelt, 2.6); s.line(p.slice(n - 2), [w * .66, .8], M.claw, {lift: 1.6}) }, M.dark, -1) }
 
-// The case has shut, and one of his fingers is caught between the doors: the last two joints, straight across out of the seam, limp, the claw hangs down over the plate. The doors stand apart there and the light comes out. up: 0 it hangs, 1 and 2 it twitches
-// r his thin light edge, k the dark one, f his fur, F where light lies on it, d a fold, c C D the claw
-const STUCK = [[
-  "...rrrr.rrrr..",
-  "..rfFFfrfFFfk.",
-  ".rfFFFfdfFFFfk",
-  "rffFFffdffFFfk",
-  "rfffffdfffffdk",
-  "rDffffdffffddk",
-  "rCDfffkddddkk.",
-  "rCCDkk.kkkk...",
-  "rcCDk.........",
-  "rcCDk.........",
-  ".rcCk.........",
-  ".rcCk.........",
-  "..rck.........",
-  "..rck.........",
-  "...k.........."], [
-  "....rrrr.rrr..",
-  ".rrrfFFfrfFFk.",
-  "rDffFFFdfFFFfk",
-  "rCfFFfffdfFFfk",
-  "rCDfffffdfffdk",
-  "rcCDfffdffffdk",
-  "rcCDkkkkdddkk.",
-  ".rcCk..kkkk...",
-  ".rcCk.........",
-  "..rck.........",
-  "..rck.........",
-  "...k.........."], [
-  "rr..rrrr.rrrr..",
-  "rCrrfFFfrfFFfk.",
-  "rcCDfFFFdfFFFfk",
-  ".rcCDfFfffdFFfk",
-  "..rkfffffdfffdk",
-  "...kffffdffffdk",
-  "....kkkkkddkkk.",
-  ".........kk...."]].map(a => a.map(r => r.padEnd(14, ".").slice(0, 14)))
-function stuck(s, [x, y], up, shine = 1) {
-  const X = Math.round(x), Y = Math.round(y), at = (a, b, m, l) => s.put(X - a + s.ox, Y + b + s.oy, m, 0, 0, l), iron = (a, b, i) => at(a, b, M.steel, (i - 2) * 2 + .1), c = b => Math.round(1.2 * Math.sin(b * .5))
-  for (let b = -37; b <= -15; b++) for (let a = -14; a <= -2; a++) { const e = b === -37, low = b === -15 || a === -2 || a === -14; iron(a + Math.round(c(b) * .5), b, (e ? 4 : low ? 0 : a + 14 + (b + 37) * .5 < 9 ? 3 : 2) + shine) }          // the plate of the door under it, polished: the finger is black
-  for (let b = -39; b <= -17; b++) { const w = 3.4 * Math.sqrt(Math.max(0, 1 - ((b + 28) / 11) ** 2)); for (let a = -5; a <= 5; a++) { const u = Math.abs(a - c(b)); if (u <= w + 1) u > w ? iron(a, b, 0) : at(a, b, M.ember, u > w - 1 ? -.5 : 3) } }
-  STUCK[Math.max(0, Math.min(2, Math.round(up)))].forEach((r, j) => [...r].forEach((k, i) => { const a = i - 13, b = j - 32; if (k === "k") iron(a, b, 0); if (k === "r") at(a, b, M.rim, 1.6); if (k === "f") at(a, b, M.pelt, 0); if (k === "F") at(a, b, M.pelt, 3.4); if (k === "d") at(a, b, M.pelt, -5); if (k === "c") at(a, b, M.claw, 3); if (k === "C") at(a, b, M.claw, 1); if (k === "D") at(a, b, M.claw, -2) }))
-  for (const [a, b, l] of [[-1, -32, 5], [0, -32, 4], [-1, -31, 4], [1, -30, 4], [-2, -25, 5], [-1, -25, 4], [0, -25, 4], [0, -26, 2]]) at(a, b, M.tongue, l); for (let b = -24; b < -8; b++) { at(-1, b, M.tongue, b % 6 === 0 ? 6 : 4); if (b < -15) at(0, b, M.tongue, 2) }          // the blood runs straight down
+// The case has shut, and it's too short for him: at the top the last joints of three fingers stand out between the doors. The long one straight, the first one bent over the edge of the door (it twitches, 0 it hangs, 1 and 2), of the third only the claw. In place of a hand nobody could see, the one thing that says there's a hand in there
+// r his thin light edge, k the dark one, f his fur, F where light lies on it, d a fold, c C D the claw. [the art, how far left of the wrist its left side is, how far above its top]
+const STUCK = {long: [[[
+  "............c..",
+  "...........cC..",
+  "...........cC..",
+  "..........ccC..",
+  "..........cCC..",
+  ".........ccCD..",
+  ".........cCCDk.",
+  "........ccCCDk.",
+  "........cCCDDk.",
+  ".......rcCCDfrk",
+  ".......rFccDfrk",
+  "......rFFFFffrk",
+  "......rFFFffdrk",
+  "......rFFFffdrk",
+  ".....rFFFffddrk",
+  ".....rFFFffdrk.",
+  ".....rddfffdrk.",
+  "....rFdddddrk..",
+  "....rFFFddfrk..",
+  "....rFFFffdrk..",
+  "...rFFFffdrk...",
+  "...rFFFffdrk...",
+  "...rFFFffdrk...",
+  "..rFFFffdrk....",
+  "..rFFFffdrk....",
+  "..rFFfffdrk....",
+  ".rFFfffdrk.....",
+  ".rfffffdrk.....",
+  ".rfffffdrk....."], 0, 55]], bent: [[[
+  "....rrrr...",
+  "..rrFFFFr..",
+  ".rFFFFFfdr.",
+  "rFFFFFffdr.",
+  "rFFFFfffddr",
+  "rFFfffffddr",
+  "rdffffddddr",
+  "rFdddddddr.",
+  "rFFFffddr..",
+  "rFFfffddr..",
+  "rFFfffddr..",
+  "rFfcffddr..",
+  "rfccCfddr..",
+  ".rccCDdr...",
+  ".rcccDk....",
+  "..ccCDk....",
+  "..ccDk.....",
+  "..ccDk.....",
+  "...cDk.....",
+  "...cDk.....",
+  "...ck......"], 13, 42], [[
+  "....rrrr...",
+  "..rrFFFFr..",
+  ".rFFFFFfdr.",
+  "rFFFFFffdr.",
+  "rFFFFfffddr",
+  "rFFfffffddr",
+  "rdfffdddddr",
+  "rFddddddr..",
+  "FFFffddr...",
+  "FFfffddr...",
+  "ccfffdr....",
+  "cccffdr....",
+  "ccCCdr.....",
+  "ccCDr......",
+  "cCDk.......",
+  "cCDk.......",
+  "cDk........",
+  "cDk........",
+  "ck.........",
+  "...........",
+  "..........."], 14, 42], [[
+  ".....rrrr..",
+  "...rrFFFfr.",
+  "..rFFFFffdr",
+  ".cFFFFfffdr",
+  "ccFFFffffdr",
+  "ccCFffffddr",
+  "cCCDfffdddr",
+  "cCCDffdddr.",
+  ".cCDdddkk..",
+  "..cDkkk....",
+  "...k.......",
+  "...........",
+  "...........",
+  "...........",
+  "...........",
+  "...........",
+  "...........",
+  "...........",
+  "...........",
+  "...........",
+  "..........."], 15, 42]], tip: [[[
+  ".....c..",
+  "....cC..",
+  "....cC..",
+  "...ccCk.",
+  "...cCCk.",
+  "...cCDk.",
+  "..rcCDr.",
+  "..rFCdr.",
+  "..rFfdr.",
+  ".rFFfdr.",
+  ".rFFfddr",
+  ".rFfffdr",
+  ".rddfddr",
+  "rFdddfdr",
+  "rFFffddr",
+  "rFFffddr",
+  "rFfffddr",
+  "rFfffddr",
+  "rffffddr"], 6, 47]]}
+function stuck(s, [x, y], up, grow, top, turned = [0, 0, 0]) {          // top: the one that hangs over the edge, the others stand behind the doors. turned: how far each of them is iron, from the claw down (the first, the long one, the third)
+  const X = Math.round(x), Y = Math.round(y), at = (a, b, m, l) => s.put(X - a + s.ox, Y + b + s.oy, m, 0, 0, l), iron = (a, b, i) => at(a, b, M.steel, (i - 2) * 2 + .1), n = Math.max(0, Math.min(2, Math.round(up))), FUR = {r: [M.rim, 1.6], f: [M.pelt, 1], F: [M.pelt, 5], d: [M.pelt, -5], c: [M.claw, 5], C: [M.claw, 2.6], D: [M.claw, -.6]}, STEEL = {F: 3, f: 2, d: 1, c: 6, C: 4, D: 2}
+  for (const [k, name, art, m] of [[1, "tip", 0, 2], [2, "long", 0, 1], [0, "bent", n, 0]]) { const bent = name === "bent", g = grow[k], up = bent ? g < .2 : g >= .15; if (up !== top || bent && g >= .6) continue; const [rows, left0, high0] = STUCK[name][art], go = bent ? 0 : g * g * (3 - 2 * g), left = left0 + Math.round(go * (name === "long" ? 3 : 2)), high = high0 - Math.round(go * (name === "long" ? 8 : -1)), last = up && !bent ? 17 : 99, till = turned[m] * rows.length, claw = 9
+    rows.forEach((r, j) => { if (j >= last) return; let seen = 0; const hard = name === "bent" ? rows.length - j < till : j < till, first = r.search(/[^.]/); [...r].forEach((c, i) => { if (c === ".") return; const lame = (((j - claw - Math.round((i - first - 4) * (name === "long" ? .4 : 0) - Math.abs(i - first - 4) * .3)) % 6) + 6) % 6; const a = i - left, b = j - high; if (c === "k") iron(a, b, 0); else if (!hard) at(a, b, ...FUR[c]); else iron(a, b, c === "r" ? (seen++ ? 3 : 5) : "cCD".includes(c) ? STEEL[c] : j < claw + 1 ? STEEL[c] : lame === 0 ? 0 : lame === 1 ? 4 : STEEL[c]) }) }) }
+  if (top && grow[0] < .2) { const drip = [-10, -11, -13][n]; if (n < 2) for (let b = [-21, -23][n]; b < -8; b++) { at(drip, b, M.tongue, b % 7 === 0 ? 6 : 4); if (b < -16) at(drip + 1, b, M.tongue, 2) } for (const [a, b, l] of [[-4, -34, 5], [-4, -33, 5], [-5, -33, 4], [-4, -32, 4], [-13, -33, 5], [-13, -32, 4], [-12, -32, 3], [-13, -31, 4]]) at(a, b, M.tongue, l) }          // where the edge has bitten in. One run, along his finger, off the claw and down the door. Not down the seam
 }
 // One arm, sleeve and hand, for one moment. d: 1 is the arm on the right of the picture, -1 the other one.
 // what: "hold" the edge of the book, "page" a claw over the page, "lid" the cover going over, "rests" flat on the closed book,
@@ -437,7 +512,7 @@ export function arm({elbow, wrist, what = "hold", tap = -1, wide = 0, half = 0, 
   if (what === "rests") rests(s, wrist, loose)
   if (what === "perch") perches(s, wrist)
   if (what === "staff") grips(s, wrist)
-  if (what === "cramp") cramps(s, wrist, how, roll, out, glow)
+  if (what === "cramp" && !worn?.through) cramps(s, wrist, how, roll, out, glow)
   if (what === "lift") lifts(s, wrist)
   if (what === "edge") edges(s, wrist)
   if (what === "turn") turns(s, wrist, roll)
@@ -447,6 +522,6 @@ export function arm({elbow, wrist, what = "hold", tap = -1, wide = 0, half = 0, 
   if (what === "grip" || what === "take") { cups(front, wrist, what === "take" ? 1 - half : 0); s.front = front }
   // his hand stands before the open case: where its light meets him he has a thin edge of it, all round, so that one sees at once what's in there
   if (rear) { const W = s.w, on = s.data.map((v, i) => i % 4 === 3 ? v : 0), top = wrist[1] - 2 + s.oy; for (let y = 1; y < s.h - 1; y++) for (let x = 1; x < W - 1; x++) { const k = y * W + x, i = k * 4; if (on[i + 3] || !rear.data[i + 3]) continue; const at = worn.hot && y < top && [1, -1, W, -W].some(d => on[(k + d) * 4 + 3]); if (at) s.put(x, y, M.ember, 0, 0, worn.hot > .8 ? 1 : -2); else for (let c = 0; c < 4; c++) s.data[i + c] = rear.data[i + c] } if (worn.pierced) pierced(s, wrist, worn.pierced) }
-  if (worn?.trap !== undefined) { maiden(s, wrist, {...worn, door: worn.trap, near: true}); if (worn.caught !== undefined) stuck(s, wrist, worn.caught, worn.shine); if (worn.free) { const g = new Sheet(broad, 150 + high, 30, 135 + high); steel = {...worn, what}; cramps(g, wrist, worn.how ?? -1, 0, 0, 0); steel = null; for (const [x0, x1, y1, dx = 0, dy = 0] of worn.free) for (let y = 0; y < wrist[1] + y1 + g.oy; y++) for (let x = wrist[0] + x0 + g.ox; x < wrist[0] + x1 + g.ox; x++) { const k = (y * g.w + x) * 4, to = ((y + dy) * g.w + x + dx) * 4; if (g.data[k + 3]) for (let i = 0; i < 4; i++) s.data[to + i] = g.data[k + i] } for (const [n, [x, y]] of (worn.seam || []).entries()) for (let i = 0; i < 3; i++) i === 1 && n % 9 < 6 ? s.put(wrist[0] + x + g.ox, wrist[1] + y + g.oy, M.ember, 0, 0, n % 9 === 3 ? 6 : 1) : s.put(wrist[0] + x + i - 1 + g.ox, wrist[1] + y + g.oy, M.pelt, 0, 0, -5) } }
+  if (worn?.trap !== undefined) { const g4 = worn.grow, bare = worn.caught !== undefined && g4; if (bare) stuck(s, wrist, worn.caught, g4, false, worn.turned); maiden(s, wrist, {...worn, door: worn.trap, near: true}); if (bare) stuck(s, wrist, worn.caught, g4, true, worn.turned); if (worn.free) { const g = new Sheet(broad, 150 + high, 30, 135 + high); steel = {...worn, what}; cramps(g, wrist, worn.how ?? -1, 0, 0, 0); steel = null; for (const [x0, x1, y1, dx = 0, dy = 0] of worn.free) for (let y = 0; y < wrist[1] + y1 + g.oy; y++) for (let x = wrist[0] + x0 + g.ox; x < wrist[0] + x1 + g.ox; x++) { const k = (y * g.w + x) * 4, to = ((y + dy) * g.w + x + dx) * 4; if (g.data[k + 3]) for (let i = 0; i < 4; i++) s.data[to + i] = g.data[k + i] } for (const [n, [x, y]] of (worn.seam || []).entries()) for (let i = 0; i < 3; i++) i === 1 && n % 9 < 6 ? s.put(wrist[0] + x + g.ox, wrist[1] + y + g.oy, M.ember, 0, 0, n % 9 === 3 ? 6 : 1) : s.put(wrist[0] + x + i - 1 + g.ox, wrist[1] + y + g.oy, M.pelt, 0, 0, -5) } }
   steel = null; s.more = {wrist, hand: at(10, 0), up: at(0, 0)}; return s
 }
