@@ -53,7 +53,7 @@ export class Evening {
   // Somebody wants him: something is copied, another device's screen is opening or on, he's called away, or he was touched
   wanted() { const c = this.cave; return !!(this.hurt || c.asked || c.gone || c.life.called || c.plays?.length || !NONE.test(c.look?.state || "none")) }
   // The shot, or the skull that breaks through: in this picture it's his, and it's written down (has.js). bat: whom he has shot
-  gives(w, bat) { if (this.shot) return; this.shot = true; this.has.gets(w, bat); if (bat != null) this.cave.life.gave = this.has.bat }
+  gives(w, bat) { if (this.shot) return; this.shot = true; this.has.gets(w, bat); if (bat != null) this.cave.life.gave.push(bat) }
   // The gun, from the moment he sits there with the ring on until he reads again. The glove leaves him with the open book, and has turned the first page of it already
   *shoots(l) {
     l.s.wears = false; yield 20; yield* this.gun.plays(l, {called: () => this.wanted(), shot: bat => this.gives("gauntlet", bat ?? undefined), next: this.glove.wears}); if (this.shot) yield* E.resumes(l)

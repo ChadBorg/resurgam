@@ -48,7 +48,8 @@ export function* raises(me) {
 const now = s => (s.grand ? "grand" : s.wears ? "gauntlet" : "staff"), should = () => (has.what === "gauntlet" || his() ? has.what : "staff")
 export function matches(me) {
   const {s} = me, w = should(), shut = s.away || s.book.none || s.book.edge || s.book.lies; if (me.up && !s.away || s.event || s.act || s.beast || s.lent || s.staffX != null || s.band && !s.wears) return
-  if (me.gave !== has.bat) { const [back, gone] = [me.flock[me.gave], me.flock[has.bat]]; if (back?.mode === "given") { back.mode = "hang"; me.run(me.hanging(back), "bat" + back.i) } if (gone?.mode === "hang") { me.stop("bat" + gone.i); gone.mode = "given" } if (!gone || gone.mode === "given") me.gave = has.bat }          // the one that gave itself for the glove
+  // the one that gave itself for the glove is missing, and those that did so before are back again
+  for (const b of me.flock) if (b.i === has.bat && b.mode === "hang") { me.stop("bat" + b.i); b.mode = "given" } else if (b.i !== has.bat && b.mode === "given" && me.gave.includes(b.i)) { b.mode = "hang"; me.run(me.hanging(b), "bat" + b.i) } me.gave = [has.bat]
   if (w === now(s)) return; me.stop("stone"); if (s.wears) Object.assign(s, {wears: false, iron: null, band: null, gone_staff: false}); s.grand = null
   if (w === "grand") { s.grand = rests(0); me.run(stands(me), "stone") } else if (w === "gauntlet") { s.wears = true; if (shut) ringed(s); else { s.iron = iron(); s.gone_staff = true } } else me.run(me.alive(), "stone")
 }

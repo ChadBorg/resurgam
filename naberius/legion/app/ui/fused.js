@@ -54,8 +54,8 @@ export function* stands(me, first = me.between(...RARE)) {
     n += 2; left -= 2; yield 2
   }
 }
-// Whether the grand staff is his (has.js). What he sits there with, and when that changes, says ringed.js
-export const his = () => PLAYS && LENDS && has.what === "grand"
+// Whether the grand staff is his (has.js, where STAFF is the line that keeps it out). What he sits there with, and when that changes, says ringed.js
+export const his = () => LENDS && has.what === "grand"
 // The one he has comes down when he has got the glove instead (evening.js)
 export const ends = (me, alone) => falls(me, alone)
 export const plays = {fuses: (l, o) => l.run(fuses(l, o), "show"), fights: l => { l.stop("stone"); l.s.grand = rests(0); return l.run(stands(l, 0), "stone") }}
