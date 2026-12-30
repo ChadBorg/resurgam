@@ -1,0 +1,77 @@
+// Between the bat and the grand staff: the stone of his gun eats what it has just been dressed in, and the empty skin on the floor as well. That's too much for it. He throws the gun across into his other hand, and there it breaks.
+// It begins with the last picture of pulls() (fury.js) and ends with the first one of fuses() (fused.js), dot for dot. What is eaten are the dots of that last picture themselves, whatever they show
+import {ease, lerp, clamp} from "./play.js"
+import {MAT as M, Sheet, grain} from "./paint.js"
+import {smith, parts, FIST} from "./smith.js"
+import {GUN} from "./wretch.js"
+import {CX, GY, LIE} from "./scene.js"
+const {GEM} = parts, R = Math.PI / 180, mix = (a, b, k) => a.map((v, i) => lerp(v, b[i], k)), sum = (a, b) => [a[0] + b[0], a[1] + b[1]], near = (v, n) => Math.round(v * n) / n, turned = ([x, y], a) => [x * Math.cos(a * R) - y * Math.sin(a * R), x * Math.sin(a * R) + y * Math.cos(a * R)]
+//   a number that goes from place to place: [[moment, number], ...]
+const keys = (l, t) => { let i = 0; while (i < l.length - 1 && l[i + 1][0] <= t) i++; if (t <= l[0][0]) return l[0][1]; if (i === l.length - 1) return l[i][1]; return lerp(l[i][1], l[i + 1][1], (t - l[i][0]) / (l[i + 1][0] - l[i][0])) }
+// ---- what is eaten. Every dot goes straight to the stone, and what comes near it gets narrow, as through a funnel. far: how much of the way is swallowed already. It doesn't go evenly: here a rag is torn in ahead, there one holds on
+const eaten = (from, [gx, gy], far, seed = 0, line = DARK) => {
+  if (far <= 0) return from; const {w, h, ox, oy} = from, t = new Sheet(w, h, ox, oy), a = new Uint32Array(from.data.buffer, from.data.byteOffset, w * h), b = new Uint32Array(t.data.buffer), rag = Array.from({length: 40}, (_, i) => far * (.8 + .4 * grain(i, seed))), X = ox + gx, Y = oy + gy
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const u = x + .5 - X, v = y + .5 - Y, r = Math.hypot(u, v) || 1, k = (Math.atan2(v, u) / Math.PI + 1) * 20, i = Math.floor(k) % 40, e = lerp(rag[i], rag[(i + 1) % 40], k % 1), q = (r + e) / r, c = Math.floor(X + u * q), d = Math.floor(Y + v * q); if (c >= 0 && d >= 0 && c < w && d < h) b[y * w + x] = a[d * w + c] }
+  // squeezed together it loses the line round it, so it gets one again: dark for bone, pale for something black
+  const full = new Uint8Array(w * h); for (let i = 0; i < b.length; i++) full[i] = b[i] ? 1 : 0; for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x; if (!full[i] && (full[i - 1] || full[i + 1] || full[i - w] || full[i + w])) t.data.set(line, i * 4) }
+  return t
+}
+const DARK = [M.picture, 9, 8, 12], PALE = [M.batRim, 128, 128, 124]
+//   the same thing without its pale lines, and all: without its small lights as well: squeezed together they'd be nothing but white dots. What was under them is what lies beside them
+const plain = (s, all) => {
+  const {w, h, data} = s, d = new Uint32Array(data.buffer, data.byteOffset, w * h), light = i => { const j = i * 4, m = data[j]; return m === M.batRim || all && (m === M.picture && Math.min(data[j + 1], data[j + 2], data[j + 3]) > 62 || m === M.bone) }
+  for (let n = 0; n < 4; n++) { const was = d.slice(), bad = was.map((v, i) => v && light(i) ? 1 : 0); for (let i = w; i < w * (h - 1); i++) if (bad[i]) { const j = [i - w, i + w, i - 1, i + 1].find(k => was[k] && !bad[k]); if (j != null) d[i] = was[j] } }
+  return s
+}
+//   the stone and its talons once more, over what is on its way in: the dots of the gun, but only those round the stone
+const mouth = o => { const s = smith("three", o), [a, b] = turned([GEM[0] - FIST[0], GEM[1] - FIST[1]], o.aim), d = new Uint32Array(s.data.buffer, s.data.byteOffset, s.w * s.h); for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) { const [u, v] = turned([x + .5 - s.ox - a, y + .5 - s.oy - b], -o.aim); if ((u / 13) ** 2 + (v / 9.4) ** 2 > 1) d[y * s.w + x] = 0 } return s }
+//   several things of the last picture on one sheet
+const together = list => { const s = new Sheet(300, 270, 150, 225); for (const o of list) s.lay(o.make(), Math.round(o.x), Math.round(o.y)); return s }
+// ---- when what happens. Three bites for the dress, three for the skin on the floor, then it's full and all of it shakes. THROW: he lets go of it, CATCH: his other hand has it, BREAKS: the stone cracks, END: the staff begins
+const BITES = [6, 14, 21], DRAGS = [18, 27, 35], FULL = 43, THROW = 55, CATCH = 68, BREAKS = 78
+export const END = BREAKS + 4
+const DRESS = [[BITES[0] - 1, 0], [BITES[0] + 1, 7], [BITES[1] - 1, 8], [BITES[1] + 1, 19], [BITES[2] - 1, 20], [BITES[2] + 5, 64]]
+const SKIN = [[DRAGS[0] - 1, 0], [DRAGS[0] + 2, 16], [DRAGS[1] - 1, 13], [DRAGS[1] + 2, 42], [DRAGS[2] - 1, 38], [DRAGS[2] + 2, 58], [DRAGS[2] + 4, 63], [DRAGS[2] + 8, 120]]
+// where he catches it: the gun's grip from the ground between his feet, and how it points (fused.js)
+export const CAUGHT = {grip: [-84, -59], aim: 76}
+const LOOSE = {grip: [29, -37], aim: 11}, DIPS = [4, 6, 5, 3, 1]
+//   in the air it turns about its own middle, that's its drum, once round, the mouth down first and away from him. k: 0 out of the one hand, 1 in the other
+const MIDDLE = [8 - FIST[0], -FIST[1]], HIGH = 24
+const flight = k => { const a = lerp(LOOSE.aim, CAUGHT.aim - 360, k), p = sum(LOOSE.grip, turned(MIDDLE, LOOSE.aim)), q = sum(CAUGHT.grip, turned(MIDDLE, CAUGHT.aim)), at = [lerp(p[0], q[0], k), lerp(p[1], q[1], k) - 4 * HIGH * k * (1 - k)], m = turned(MIDDLE, a); return {grip: [at[0] - m[0], at[1] - m[1]], aim: a, at} }
+//   it stands in his left hand: a sheet with the dots of the stage, as fused.js has it
+const stands = (o, y) => { const s = new Sheet(132, 200), [a, b] = turned(FIST, CAUGHT.aim); s.lay(smith("three", {aim: CAUGHT.aim, ...o}), CX + CAUGHT.grip[0] - a, GY + CAUGHT.grip[1] - b + y); return s }
+// ---- his arms. The elbow comes from shoulder and wrist: right 36 to 30 as in the whole scene (forged.js, fury.js), left 28 to 21 as he holds his staff (scene.js, joint). side: 1 the elbow outside, -1 below. On the chair his forearm points at us
+const S = [41, -75.6], joint = ([x, y], {u: U = 36, f: F = 30, side = 1} = {}) => { const d = Math.hypot(x - S[0], y - S[1]) || 1, D = clamp(d, U - F + 1, U + F - .1), k = (U * U - F * F + D * D) / (2 * D), h = side * Math.sqrt(Math.max(0, U * U - k * k)), c = (x - S[0]) / d, n = (y - S[1]) / d; return [S[0] + c * k + n * h, S[1] + n * k - c * h] }
+//   [moment, wrist, how he holds the hand, {elbow, how, roll}]. The left one swings out until it's straight, and then its elbow drops
+const OUT = {u: 28, f: 21}, LEFT = [[0, LIE.wrist, "lie", {elbow: LIE.elbow}], [THROW - 9, LIE.wrist, "lie", {elbow: LIE.elbow}], [THROW - 7, [61, -36], "cramp", {...OUT, how: .2, roll: 166}], [THROW - 3, [76, -41.6], "cramp", {...OUT, side: -1, how: -.2, roll: 120}], [THROW + 1, [77, -52], "cramp", {...OUT, side: -1, how: -.7, roll: 84}], [CATCH - 1, [77, -61], "cramp", {...OUT, side: -1, how: -.7, roll: 66}]]
+const RIGHT = [[THROW, [40, -44], "cramp", {how: .4, roll: -70}], [THROW + 2, [38, -48], "cramp", {how: -.6, roll: -60}], [THROW + 6, [39, -47], "cramp", {how: -.6, roll: -62}], [THROW + 11, [46, -36], "cramp", {how: 0, roll: -110}], [THROW + 15, [58, -35], "cramp", {elbow: [65, -56], how: .1, roll: -158}], [THROW + 16, [57, -40], "lie", {elbow: [62, -55]}], [THROW + 18, LIE.wrist, "lie", {elbow: LIE.elbow}]]
+const poses = (a, list, t) => {
+  let i = 0; while (i < list.length - 1 && list[i + 1][0] <= t) i++; const [t0, w, what, o] = list[i], n = list[i + 1] || list[i], k = n[0] > t0 ? ease.both(clamp((t - t0) / (n[0] - t0), 0, 1)) : 0, both = what === n[2], wrist = both ? mix(w, n[1], k) : w, as = (p, q) => Math.round(q * lerp(o[p] || 0, both ? n[3][p] || 0 : o[p] || 0, k)) / q
+  Object.assign(a, {what, free: what !== "lie", wrist: [...wrist], elbow: both && (o.elbow || n[3].elbow) ? mix(o.elbow || joint(w, o), n[3].elbow || joint(n[1], n[3]), k) : o.elbow ? [...o.elbow] : joint(wrist, o), how: as("how", 5), roll: as("roll", 1), out: 0, tap: -1, wide: 0, half: 0, loose: 0, turns: 1, whole: 0, gun: null})
+}
+const sounds = (me, t) => {
+  const says = (n, v = 1) => me.onSound?.(n, v), i = BITES.indexOf(t), j = DRAGS.indexOf(t); if (i >= 0) { says("ribs", .7 + .15 * i); if (i) says("wet", .7); me.onFeel?.("tap") } if (j >= 0) { says(j < 2 ? "cloth" : "rips", 1); says("squelch", .8); me.onFeel?.(j < 2 ? "tap" : "thud") }
+  if (t === FULL) says("beat", 1); if (t === FULL + 5) says("coils", .5); if (t === THROW) says("cloth", .7); if (t === CATCH) { says("locks", 1); me.onFeel?.("thud") }
+}
+// ---- all of it. g: the stage of the scene with the bat (fury.js, Stage), as pulls() leaves it
+export function* crosses(me, g) {
+  const {s} = me, {left: l, mid: m, armR: A, armL: L} = s, was = s.act || {behind: [], before: []}, seat = g.at(GUN.gem), dress = together(was.before.filter(o => !/^ironfinger/.test(o.key))), lies = was.behind.filter(o => /^(wretch|drape)/.test(o.key)), skin = together(lies), dull = plain(together(lies)), black = plain(together(lies), true), roll = A.roll; g.drops = []
+  for (let t = 0; t < END; t++) {
+    me.t = 3000 + t; const bit = [...BITES, ...DRAGS].filter(v => t >= v).sort((a, b) => a - b).at(-1) ?? -99, jolt = Math.exp(-(t - bit) / 2.4), heavy = [BITES[0], ...DRAGS].filter(v => t >= v).at(-1) ?? -99, down = Math.exp(-(t - heavy) / 2.4), full = clamp((t - FULL) / 8, 0, 1), once = (key, make, x = 0, y = 0) => ({key: key + t, make, x, y, once: true})
+    // jolt: every bite is felt in its jaws. down: only the heavy ones pull at his hand
+    // the light: with the first bite it's at its brightest, and it stays there. If it went up and down with every one of them, it would flicker
+    const gem = t < BITES[0] ? .5 : 1, cock = near(t < FULL ? .25 + .6 * jolt : lerp(.5, 1, full), 5), chew = t < BITES[0] || t >= FULL ? 0 : near(.5 * jolt, 6)
+    if (t < CATCH) {
+      const air = t >= THROW, winds = ease.both(clamp((t - THROW + 7) / 4, 0, 1)), flings = clamp((t - THROW + 2) / 2, 0, 1), shakes = air ? 0 : .8 * full * (1 - winds) * Math.sin(t * 2.4), at = air ? flight((t - THROW + 1) / (CATCH - THROW + 1)) : {grip: mix(mix([GUN.grip[0] - 1.4 * down, GUN.grip[1] + 1.2 * down], [32, -28], winds), LOOSE.grip, flings), aim: lerp(lerp(GUN.aim - 1.4 * down + shakes, -5, winds), LOOSE.aim, flings)}
+      g.grip = at.grip; g.aim = near(at.aim, 2); g.open = 0; const [x, y] = g.grip, [X, Y] = g.at(GUN.gem), gun = {aim: g.aim, from: FIST, cock, gem, load: 6, chew}, one = keys(DRESS, t), two = keys(SKIN, t), back = [], over = []
+      if (two <= 0) back.push(once("skin", () => skin)); if (air) over.push(once("crosses", () => smith("three", {...gun, from: [8, 0], air: 1}), ...at.at)); else back.push(once("crosses", () => smith("three", gun), x, y)); if (!air) over.push(once("ironfinger", () => smith("three", {part: "finger", aim: gun.aim, from: FIST}), x, y))
+      if (two > 0 && two < 118) over.push(once("skin", () => eaten(two < 17 ? dull : black, [X, Y], two, 5, PALE))); if (one < 62) over.push(once("dress", () => eaten(dress, seat, one, 3), X - seat[0], Y - seat[1])); if (one > 0 && t < FULL) over.push(once("stone", () => mouth(gun), x, y))
+      s.event = null; s.act = {right: !air, behind: back, before: over, lamps: [{x: Math.round(X), y: Math.round(Y), z: 12, r: 28, k: .5 * gem, own: 1}, {x: -70, y: -40, z: 40, r: 70, k: 1.1 * (1 - full)}]}
+    } else { s.act = null; const o = {cock: 1, gem: 1, crack: clamp((t - BREAKS) / 4, 0, 1), load: 6}, y = DIPS[t - CATCH] || 0; s.event = {key: "caught" + t, make: () => stands(o, y), once: true} }
+    // his right hand holds on, lets go, follows it for a moment, and goes back to where it lay. The left one comes up for it
+    if (t < THROW) { const a = 4 * R, w = [g.grip[0] + 16 * Math.cos(a), g.grip[1] + 16 * Math.sin(a)]; Object.assign(A, {what: "cramp", free: true, how: 2, out: 0, roll, wrist: w, elbow: joint(w)}) } else poses(A, RIGHT, t)
+    if (t < CATCH) poses(L, LEFT, t); else Object.assign(L, {what: "staff", whole: 1, free: false, elbow: [58, -57], wrist: [75, -63 + (DIPS[t - CATCH] || 0)], tap: -1, wide: 0, half: 0, loose: 0, roll: 0, how: 0, out: 0, turns: 0})
+    sounds(me, t); Object.assign(l, {look: -1, lid: .3, ear: 0, x: 0, y: 0, tip: 0, jaw: 0}); m.look = -1; m.down = t < FULL ? .6 : t < THROW ? .4 : .2; m.lid = .2; s.hush = .45; s.hop = t === CATCH ? 1 : 0; s.chest = 0
+    yield 1
+  }
+}
