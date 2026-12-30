@@ -159,8 +159,8 @@ const hand = f => {
   // the longest finger, along the whole rib, bolted down at each joint, and its claw in the gold of the mouth
   shaft(f, [[-23, -3], [-22, -13], [-27, -19], [-42, -19.6], [-57, -19.4]], 3, 2.6, 4); shaft(f, [[-56, -19.6], [-61, -18], [-62, -13], [-60.6, -8]], 3, 1, 4); knob(f, -26, -18, 2.4); knob(f, -58, -19, 2); f.l("B1", [[-60.6, -8], [-60.6, -3]], 1.4, 1); nail(f, -47, -19, 9); nail(f, -33, -19, 0)
 }
-const stone = (f, {gem, crack}) => {
-  const [x, y] = GEM, step = gem > .85 ? 3 : gem > .4 ? 2 : gem > .15 ? 1 : 0, at = (q, d = 0) => q.map(([a, b]) => [x + a, y + b + d])
+const stone = (f, {gem, crack, gulp = 0}) => {
+  const [x, y] = GEM, z = 1 + .14 * gulp, step = gem > .85 ? 3 : gem > .4 ? 2 : gem > .15 ? 1 : 0, at = (q, d = 0) => q.map(([a, b]) => [x + a * z, y + b * z + d])
   // the flesh in the hole: torn and dull, so that the stone is all that shines
   f.p("M0", at([[-11.4, 0], [-8, -4.6], [-4, -5.8], [5.6, -5.8], [10, 0], [5.6, 5.8], [-4.4, 5.8], [-8.6, 3]])); f.l("M1", at([[-10, 1.6], [-7, 4], [-4, 5.4]]), 1)
   // the stone: a point at either end, three hard faces, one white dot. With each step the light grows from its middle: only a glint, a glow, a core, all of it
@@ -216,13 +216,13 @@ export const parts = {R, HINGE, JAW, GEM, SPINE, pen, done, moved, beside, shaft
 // which: only for the old calls. aim: where it points, 0 level and to the left. open: by how many degrees it's broken open. star: how far the six stand out. cock, pull: hammer and trigger. load: how many are in it. lit: the fire. beat: 0 to 1, how full its heart is
 // gem: how bright the stone is, 0 dark, 1 brightest. crack: 0 whole, 1 split along the barrel with the light standing in it. tear: 0 to 1, the sinew over the hinge
 // bleed: 0 to 1, the blood it draws out of the open chest into the six chambers
-// chew: 0 to 1, its talons spread while something goes in between them. air: 1 when it turns all the way round, then its sheet has room on every side (both crosses.js)
+// chew: 0 to 1, its talons spread while something goes in between them, gulp: 1 when it has swallowed, then the stone is a dot thicker. air: 1 when it turns all the way round, then its sheet has room on every side (both crosses.js)
 // part, from behind to the front: "back" what stays in his hand, "fore" what tips, "sinew" over the joint, "over" the ribs round the drum, and "finger", his own on the trigger, which is never in the whole; without it all of it, and closed it's only then the gun of the sheet, dot for dot. only: "steel" or "body", for looking. from: which place of the gun lies at 0, 0; without it that's the front of the drum on its axle
-export const smith = (which, {aim = 0, open = 0, star = 0, cock = 0, pull = 0, load = 6, lit = 1, beat = 0, gem = 0, crack = 0, tear = 0, bleed = 0, chew = 0, air = 0, part, only, from = [0, 0]} = {}) => {
+export const smith = (which, {aim = 0, open = 0, star = 0, cock = 0, pull = 0, load = 6, lit = 1, beat = 0, gem = 0, crack = 0, tear = 0, bleed = 0, chew = 0, gulp = 0, air = 0, part, only, from = [0, 0]} = {}) => {
   const s = air ? new Sheet(240, 240, 120, 120) : new Sheet(200, 200, 130, 95); s.turn(...from, aim, 1, -from[0], -from[1]); const b = pen(s, HINGE, 0), f = pen(s, HINGE, -open), is = (p, k, draw) => { if ((!part || part === p) && (!only || only === k)) draw() }
   if (part === "finger") { finger(b, pull); return done(s) }
   is("back", "steel", () => steelBack(b)); is("back", "body", () => { trigger(b, pull); grip(b); heart(b, beat, lit); skull(b, cock, lit); upper(b); if (open) ribs(b, 0, 1) })
-  is("fore", "steel", () => steelFore(f, {fire: gem, load})); if (open > 14) is("fore", "steel", () => face(f, 17, 11, load, star)); is("fore", "body", () => { forearm(f); hand(f); stone(f, {gem, crack}); claws(f, Math.max(crack, chew)) }); if (!only) { shine(f, gem, crack); if (crack > .5) burst(f) }
+  is("fore", "steel", () => steelFore(f, {fire: gem, load})); if (open > 14) is("fore", "steel", () => face(f, 17, 11, load, star)); is("fore", "body", () => { forearm(f); hand(f); stone(f, {gem, crack, gulp}); claws(f, Math.max(crack, chew)) }); if (!only) { shine(f, gem, crack); if (crack > .5) burst(f) }
   is("sinew", "body", () => { elbow(b, f, tear, open); if (open > 14 && bleed) strings(b, f, bleed) }); is("sinew", "steel", () => blade(f)); if (!open) is("over", "body", () => ribs(b, gem * .6)); if (!part || part === (open ? "back" : "over")) plate(b, only === "body"); if (only === "body") blade(f, true); return done(s)
 }
 // Where he holds it, and from there, without its tilt: its mouth, the hinge, the middle of the drum and its back, the stone, and where the elbow bleeds. tips: by how many degrees it breaks open
