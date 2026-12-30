@@ -22,20 +22,23 @@ final class Carrier {
     private static final int ATONCE = 2;
     static long WRITES = 1500;                                  // milliseconds, twice as long each time: for whoever writes to a file that is being copied
     static long LONG = 20 * 60 * 1000;                          // so long it waits for the PC, or for the device it comes from, while nobody is looking
+    static long REST = 60000;                                   // milliseconds, twice as long each time: until a file that couldn't be saved is fetched once more
+    private static final int TRIES = 2;                         // so often it is fetched for nothing. After that the owner says when: each time may cost the whole file
+    private static final long SPARE = 200 << 20;                // so much stays free
     static final Set<String> PROGRAMS = new HashSet<>(java.util.Arrays.asList(("apk apks xapk aab exe msi bat cmd com scr pif ps1 psm1 vbs vbe js jse wsf wsh hta lnk url reg dll cpl jar "
             + "sh bash desktop appimage flatpakref run").split(" ")));
 
     /** kind: copy (a job of the PC to "app:"), old (a file that waits for the Thor), open (only to be looked at), give (from here to another device). */
     private static final class Load {
-        String id, kind, where, name, sha = "", ref = "", stamp = "", to = "app:";
-        long size, done;
+        String id, kind, where, name, sha = "", ref = "", stamp = "", to = "app:", why = "", words = "";       // why, words: what an old one waits here for
+        long size, done, next;
         double made;
         boolean share, reported;
-        int changed;                                    // so often it became another file while it was copied
+        int changed, tries;                             // so often it became another file while it was copied; so often it was fetched for nothing
         final Halt halt = new Halt();
 
         JSONObject note() {
-            return Text.object("id", id, "kind", kind, "where", where, "name", name, "sha", sha, "ref", ref, "stamp", stamp, "to", to, "size", size, "made", made, "share", share);
+            return Text.object("id", id, "kind", kind, "where", where, "name", name, "sha", sha, "ref", ref, "stamp", stamp, "to", to, "size", size, "made", made, "share", share, "why", why, "words", words, "tries", tries, "next", next);
         }
 
         static Load read(JSONObject o) {
@@ -51,6 +54,10 @@ final class Carrier {
             l.size = o.optLong("size");
             l.made = o.optDouble("made", 0);
             l.share = o.optBoolean("share");
+            l.why = o.optString("why");
+            l.words = o.optString("words");
+            l.tries = o.optInt("tries");
+            l.next = o.optLong("next");
             return l;
         }
     }
@@ -71,6 +78,8 @@ final class Carrier {
         void begun(JSONArray jobs, long since);         // copies the PC looks after from now on. since: how far the news were when it was asked
 
         void over(JSONObject job);                      // one of ours ended
+
+        void forget(String id);                         // one of ours is no matter of ours any more
     }
 
     private final Line line;
@@ -81,6 +90,7 @@ final class Carrier {
     private final Home home;
     private final Map<String, Load> loads = new LinkedHashMap<>();      // waiting and running
     private final Map<String, JSONObject> landed = new LinkedHashMap<>();       // what is here, for opening it
+    private final Map<String, Load> rests = new LinkedHashMap<>();      // old ones that couldn't be fetched. The PC goes on telling of them
     private final ArrayDeque<Load> queue = new ArrayDeque<>(), parked = new ArrayDeque<>();
     private int running;
     private boolean unlinked;
@@ -98,6 +108,10 @@ final class Carrier {
                 Load l = Load.read(Text.list(all, "loads").getJSONObject(i));
                 if (l.kind.equals("copy") || l.kind.equals("old")) loads.put(l.id, l);
                 else phone.drop(l.ref);                 // a look isn't worth going on with, and what was picked may not be read any more
+            }
+            for (int i = 0; i < Text.list(all, "rests").length(); i++) {
+                Load l = Load.read(Text.list(all, "rests").getJSONObject(i));
+                rests.put(l.id, l);
             }
             for (int i = 0; i < Text.list(all, "landed").length(); i++) landed.put(Text.list(all, "landed").getJSONObject(i).getString("id"), Text.list(all, "landed").getJSONObject(i));
         } catch (Exception e) {
@@ -121,11 +135,12 @@ final class Carrier {
     }
 
     private synchronized void write() {
-        JSONArray a = new JSONArray(), b = new JSONArray();
+        JSONArray a = new JSONArray(), b = new JSONArray(), c = new JSONArray();
         for (Load l : loads.values()) a.put(l.note());
+        for (Load l : rests.values()) c.put(l.note());
         while (landed.size() > 60) landed.remove(landed.keySet().iterator().next());
         for (JSONObject o : landed.values()) b.put(o);
-        phone.keep("carry", Text.object("loads", a, "landed", b).toString());
+        phone.keep("carry", Text.object("loads", a, "landed", b, "rests", c).toString());
     }
 
     // ---------------------------------------------------------------- what comes in
@@ -163,14 +178,22 @@ final class Carrier {
         hands.execute(() -> quietly("/look/copy/" + o.optString("id"), Text.object("done", o.optLong("size"), "state", "done", "at", o.optString("at"))));
     }
 
-    /** Files that wait for the Thor and that Termux doesn't fetch. */
+    /** Files that wait for the Thor and that Termux doesn't fetch: always all of them. */
     void files(JSONArray all) {
+        Set<String> there = new HashSet<>();
         for (int i = 0; i < all.length(); i++) {
             JSONObject f = all.optJSONObject(i);
             if (f == null || !f.optString("id").matches("[0-9a-z]{12,40}") || f.optBoolean("gone")) continue;
             synchronized (this) {
                 String id = f.optString("id");
+                there.add(id);
                 if (loads.containsKey(id) || landed.containsKey(id)) continue;
+                final Load rest = rests.get(id);
+                if (rest != null) {
+                    JSONObject known = f.optJSONObject("stuck");
+                    if (rests(rest) && !rest.why.equals("stopped") && (known == null || !known.has("thor"))) hands.execute(() -> stuck(rest));
+                    continue;
+                }
                 Load l = new Load();
                 l.kind = "old";
                 l.id = id;
@@ -182,6 +205,55 @@ final class Carrier {
                 add(l);
             }
         }
+        Set<String> gone = new HashSet<>();
+        synchronized (this) {                           // fetched by Termux meanwhile, or nobody keeps it any more: then it doesn't come by itself either
+            for (Load l : rests.values()) if (!there.contains(l.id) && l.why.matches("full|broken")) gone.add(l.id);
+            if (rests.keySet().retainAll(there)) write();
+        }
+        for (String id : gone) home.forget(id);
+    }
+
+    /** What couldn't be fetched, and why it isn't now. False: now it is. Nothing is said anew, but the words are about the room there is now. */
+    private boolean rests(Load l) {
+        long missing = l.why.equals("full") ? missing(l, false) : 0, now = System.currentTimeMillis();
+        if (l.tries < TRIES && !l.why.equals("stopped") && missing <= 0 && (now >= l.next || l.next - now > REST << TRIES)) {      // or the clock was put back
+            retry(l.id, false);
+            return false;
+        }
+        if (l.why.equals("full")) l.words = missing > 0 ? full(l, missing) : "There wasn't enough room on your Thor for " + l.name + "." + further(l);
+        JSONObject j = jobs.get(l.id);
+        if (j == null || Jobs.over(j) && !j.optString("words").equals(l.words)) say(l, l.why.equals("stopped") ? "stopped" : "failed", l.why.equals("stopped") ? "" : l.why, l.words);
+        return true;
+    }
+
+    /** Fetches one that couldn't be fetched. false: there is no such one. hand: because the owner says so. */
+    synchronized boolean retry(String id, boolean hand) {
+        Load l = rests.remove(id);
+        if (l == null) return false;
+        l = Load.read(l.note());
+        if (hand) l.tries = 0;
+        add(l);
+        return true;
+    }
+
+    /** So many bytes have to go before it has room here. */
+    private long missing(Load l, boolean hidden) {
+        return l.size - l.done + SPARE - phone.free(hidden);
+    }
+
+    /** This is read on the device it was asked from, too. */
+    private static String full(Load l, long missing) {
+        long step = missing < 1000000000L ? 10000000 : 100000000;
+        return "Your Thor has no room for " + l.name + ". Make " + Text.size((Math.max(1, missing) + step - 1) / step * step) + " more room on it, then " + (l.kind.equals("old") && l.tries < TRIES ? "it comes by itself." : "start it again.");
+    }
+
+    private static String further(Load l) {
+        return l.tries < TRIES ? " It's tried again by itself." : " It's still on the mother box. Start it again when you like.";
+    }
+
+    /** Whoever sent it hears why it isn't here. short: so much room is missing for this one alone. */
+    private void stuck(Load l) {
+        quietly("/took/" + l.id, Text.object("problem", l.why, "short", l.why.equals("full") ? missing(l, false) : 0));
     }
 
     /** Fetches it to be opened or shared. */
@@ -256,6 +328,7 @@ final class Carrier {
         parked.clear();
         loads.clear();
         landed.clear();
+        rests.clear();
         write();
     }
 
@@ -366,9 +439,9 @@ final class Carrier {
                             : n.words.isEmpty() ? n.status == 404 ? "It isn't there any more." : "That didn't work." : n.words;
                     break;
                 } catch (IOException e) {
-                    boolean full = phone.free(l.kind.equals("open")) < Math.max(1, l.size - l.done) + (50 << 20);
+                    boolean hidden = l.kind.equals("open"), full = phone.free(hidden) < Math.max(1, l.size - l.done) + (50 << 20);
                     why = full ? "full" : "broken";
-                    words = full ? "There is no room here for " + l.name + " (" + Text.size(l.size) + ")." : l.name + " couldn't be saved here.";
+                    words = full ? full(l, missing(l, hidden)) : l.name + " couldn't be saved here.";
                     break;
                 }
             }
@@ -378,18 +451,30 @@ final class Carrier {
             phone.log("carrier: " + e.getClass().getSimpleName());
         }
         if (!l.kind.equals("give") && !l.ref.isEmpty() || l.ref.startsWith("open/")) phone.drop(l.ref);
-        boolean stopped = l.halt.on();
+        boolean stopped = l.halt.on(), old = l.kind.equals("old");
+        if (old) {                                      // it stays on the PC, and the PC goes on telling of it
+            boolean cost = l.done > 0 || !why.equals("full");
+            l.why = stopped ? "stopped" : why;
+            if (cost) l.tries++;
+            l.next = cost ? System.currentTimeMillis() + (REST << l.tries) : 0;
+            l.ref = l.stamp = "";
+            l.done = 0;
+            if (why.equals("full")) words = full(l, missing(l, false));
+            if (why.equals("broken")) words += further(l);
+            l.words = stopped ? "" : words;
+        }
         synchronized (this) {
             loads.remove(l.id);
             if (unlinked) return;
+            if (old) rests.put(l.id, l);
             write();
         }
         JSONObject end = job(l, stopped ? "stopped" : "failed", stopped ? "" : why, stopped ? "" : words);
         home.over(end);
-        jobs.put(end, l.kind.equals("open") || l.kind.equals("give") || l.kind.equals("old"), home.clock());
+        jobs.put(end, l.kind.equals("open") || l.kind.equals("give") || old, home.clock());
         home.changed();
         if (l.kind.equals("copy")) tell(l, Text.object("state", stopped ? "stopped" : "failed", "why", why, "words", words, "done", l.done));
-        if (l.kind.equals("old") && why.equals("full")) quietly("/took/" + l.id, Text.object("problem", "full"));
+        if (old && !stopped) stuck(l);
     }
 
     private void tell(Load l, JSONObject what) {
@@ -437,7 +522,8 @@ final class Carrier {
                     l.stamp = pull.stamp;
                 }
             }
-            if (phone.free(hidden) < l.size - l.done + (200 << 20)) throw new No(507, "full", "There is no room here for " + l.name + " (" + Text.size(l.size) + ").");
+            long missing = missing(l, hidden);
+            if (missing > 0) throw new No(507, "full", full(l, missing));
             if (l.ref.isEmpty()) l.ref = phone.begin(Text.clean(l.name), hidden);
             synchronized (this) {
                 write();
@@ -474,7 +560,7 @@ final class Carrier {
             if (l.changed > 0 && !old) line.piece(l.where, 0, 1, l.stamp, 20, halt);        // still the same one as when it began?
             if (old && !Text.same(Text.hex(sum.digest()), l.sha)) {
                 again(l);
-                if (l.reported) throw new No(422, "sum", l.name + " arrived broken. It is still on the mother box.");
+                if (l.reported) throw new No(422, "sum", l.name + " arrived broken.");
                 l.reported = true;
                 throw new Away("silent");
             }

@@ -41,7 +41,10 @@ module.exports = async t => {
 
     await t.button("r3"); await t.button("b");
     want("R3 and Back right away: nothing comes, and nothing is asked", await until(async () => await state() === "none", 4) && !await until(async () => /Close Legion/.test(await words()) || await state() === "on", 1.5), await words());
-    await m.evaluate(() => { main.search(); }); want("the same where one writes on the upper page", await until(() => fields(m), 3)); await t.button("b");
+    await m.evaluate(() => { main.search(); }); want("the same where one writes on the upper page", await until(() => fields(m), 3));
+    const bare = () => m.evaluate(() => { const f = document.querySelector(".card input, .card textarea"), r = f.getBoundingClientRect(); return [[.02, .5], [.5, .1], [.5, .5], [.5, .9], [.98, .5]].filter(([x, y]) => document.elementFromPoint(r.x + r.width * x, r.y + r.height * y) !== f); });
+    want("what one writes is to be seen: nothing lies over the field", (await bare()).length === 0, await bare()); await t.button("b");
+    await m.evaluate(() => { main.layers.ask("Ask", {long: true, speak: true}); }); await until(() => m.evaluate(() => !!document.querySelector(".card textarea")), 3); want("nor over the large one", (await bare()).length === 0, await bare()); await t.button("b");
     await m.evaluate(() => main.device("thor"));
     want("the Thor's own page: on which one it's to be shown", await until(() => m.evaluate(() => main.page.head === "thor" && main.page.items.filter(f => f?.run).map(f => f.name).join("|") === "Show this screen on your PC|Show this screen on your Go"), 6));
     await m.evaluate(() => main.list.go(0)); await t.button("start");
