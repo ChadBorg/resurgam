@@ -10,7 +10,12 @@ function shape([ex, ey], [wx, wy], b = 0) {
   const s = [S[0], S[1] - b], E = [ex, ey], W = [wx, wy], u = unit(E[0] - s[0], E[1] - s[1]), n = [u[1], -u[0]], f = unit(W[0] - E[0], W[1] - E[1]), m = [f[1], -f[0]]          // n: outwards from the upper arm. m: downwards from the forearm
   return {s, E, W, u, n, f, m}
 }
-export function sleeve({elbow, wrist, b = 0, gives = b, wood = false}) {          // gives: how far his breath lifts the shoulder, and with it the dent above the elbow opens and closes
+// Where a forearm lies before its own upper arm it has an edge of its own, from the cuff to just before the elbow, and behind it its shadow lies on the sleeve. side: 1 the shadow lies to the left of the way from top to low, -1 to the right
+function before(t, top, low, side) {
+  const way = unit(low[0] - top[0], low[1] - top[1]), out = [-way[1] * side, way[0] * side], far = hypot(low[0] - top[0], low[1] - top[1]) * t.z, seen = new Set()
+  for (const [from, m, lift, end] of [[3, M.coat, -3.4, .55], [2, M.coat, -4, .8], [1, M.coat, -4.4, .94], [0, M.rim, 0, 1]]) for (let k = 0; k <= far * 2 * end; k++) { const v = k / far / 2, [x, y] = go(top, way, v * far / t.z, out, from / t.z), X = Math.floor(x * t.z + t.ox), Y = Math.floor(y * t.z + t.oy), id = `${from} ${X} ${Y}`; if (seen.has(id) || !t.has(X, Y)) continue; seen.add(id); t.put(X, Y, m, m === M.rim ? out[0] : 0, m === M.rim ? out[1] : 0, lift) }
+}
+export function sleeve({elbow, wrist, b = 0, gives = b, wood = false, edge = false}) {          // gives: how far his breath lifts the shoulder, and with it the dent above the elbow opens and closes
   const t = new Sheet(84, 84, -14, 102), {s: A, E, W, u, n, f, m} = shape(elbow, wrist, b), long = hypot(W[0] - E[0], W[1] - E[1]), high = hypot(E[0] - A[0], E[1] - A[1]), shut = max(0, min(1, (-u[0] * f[0] - u[1] * f[1] - .25) / .4)), z = 1 - .2 * shut          // shut: the arm is bent far more than a right angle. Then the elbow is a point under tight cloth
   const cap = [[25, -87.4 - b], [31, -88 - b], [38, -87.2 - b], [44.6, -85 - b], [50, -81 - b]]
   const outer = [go(A, n, 12.2 - shut, u, high * .16), go(A, n, 12.8 - 1.4 * shut, u, high * .32), go(A, n, 11.8 - 1.2 * shut, u, high * .48), go(E, n, 8.4, u, -12), go(E, n, 6.3 + 1.2 * shut + .8 * max(-1, min(1, gives - 1)), u, -9), go(E, n, 7.4, u, -5.6), go(E, n, 7.9 * z, u, -1.5)]
@@ -28,6 +33,7 @@ export function sleeve({elbow, wrist, b = 0, gives = b, wood = false}) {        
     t.line([[30, -88 - b], [32.6, -81 - b], [31.6, -73 - b], [30, -65 - b]], 1, M.coat, {lift: -2})
   })
   for (let y = 0; y < t.h; y++) for (let x = 0; x < t.w; x++) { const i = (y * t.w + x) * 4; if (t.data[i] !== M.rim || !t.data[i + 3]) continue; const X = (x - t.ox + .5) / t.z, Y = (y - t.oy + .5) / t.z; if (X < 33 && Y < -66 - b) t.data.fill(0, i, i + 4); else if (Y > -68 - b && Y < E[1] && X < crook[0] + 1 && X > crook[0] - 13) t.put(x, y, M.coat, 0, 0, -5) }          // no edge where it grows out of the coat, and a dark one inside
+  if (edge) before(t, go(W, m, -7, f, -4), go(E, m, -3.6, f, long * .16), -1)
   return t
 }
 // From the elbow on, once more, for what lies over his lap
@@ -56,27 +62,31 @@ function high(a, stands) {
   if (a.what !== "cramp" && a.what !== "edge" || y > -50) return null; const k = (x - 74) / 8; return at(some(k, UPPER, 28), some(k, FORE, 21))          // when he strikes, his arm goes out nearly straight, and it comes down as it always did
 }
 // Where the elbow of this arm belongs, and which drawing it gets: own, the one that carries; up, the one with the hand up; neither, he's only on his way there. null: it stays where the move has put it
+// The right hand close before him: behind an ear, between his teeth, over a page. The elbow hangs in front of his side then and the forearm stands up from it
+const close = a => /^(scratch|pinch|slide|turn)$/.test(a.what) && a.wrist[0] < 40
 function wish(a, s, left) {
   if (!RESTING.on || !a || s.away) return null;
   if (left ? mine(a) : a.what === "rests") { if (s.stands == null) return {to: place(a), own: true} } else if (left && s.stands == null && leads(a)) return {to: place(a)}
+  if (!left && s.stands == null && close(a)) return {to: solved(S, a.wrist, false, 29, FORE), own: true, close: true}
   const to = s.stands != null && !left ? null : high(a, s.stands != null); return to && {to, up: true}
 }
 // The whole dot nearest to where it's going that isn't further than FAST from where it is
 const nearer = ([x, y], [u, v], fast) => { let best = [x, y], far = 1e9; const n = Math.ceil(fast); for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) if (i * i + j * j <= fast * fast) { const d = hypot(x + i - u, y + j - v); if (d < far - 1e-6) { far = d; best = [x + i, y + j] } } return best }
-// Once a picture: the hand is quick, the elbow comes after it, never more than a few dots at a time. When he does something else with the hand it goes on until it has caught up, and then it's as it always was. Only on his feet the elbow is as quick as the hand, never quicker
+// Once a picture: the hand is quick, the elbow comes after it, never more than a few dots at a time. When he does something else with the hand it goes on until it has caught up, and then it's as it always was. Only on his feet, and with the hand close before him, the elbow is as quick as the hand, never quicker
 const BOTH = [["armL", "elbow"], ["armR", "elbowR"]]
 export function follows(s) {
   for (const [arm, key] of BOTH) {
     const a = s[arm]; if (!RESTING.on || !a || s.away || s.stands != null && !a.elbow) { s[key] = null; continue }
     const w = wish(a, s, arm === "armL"), to = (w ? w.to : a.elbow).map(Math.round), e = s[key], feet = s.stands != null, hand = [...a.wrist]; if (!e || !e.late && !w || e.feet !== feet && !w) { s[key] = {at: to, late: !!w, hand, feet}; continue }
-    const went = hypot(hand[0] - e.hand[0], hand[1] - e.hand[1]), at = nearer(e.at, to, feet && went > FAST ? went : FAST); s[key] = {at, late: !!w || at[0] !== to[0] || at[1] !== to[1], hand, feet}
+    const went = hypot(hand[0] - e.hand[0], hand[1] - e.hand[1]), at = nearer(e.at, to, (feet || w?.close) && went > FAST ? went : FAST); s[key] = {at, late: !!w || at[0] !== to[0] || at[1] !== to[1], hand, feet}
   }
 }
 export function rests(s) {
   let o = s; for (const [arm, key] of BOTH) {
     const a = s[arm], w = wish(a, s, arm === "armL"); if (!a || !RESTING.on || s.away || !w && !s[key]?.late) continue
     const e = s[key]?.at || (w ? w.to.map(Math.round) : a.elbow), more = {}
-    if (w?.own) more.own = a.what === "rests" || a.what === "slide" ? [a.wrist[0] - a.elbow[0], a.wrist[1] - a.elbow[1]].map(Math.round) : [-.985, .174]
+    if (w?.close) Object.assign(more, {close: true, own: [a.wrist[0] - e[0], a.wrist[1] - e[1]]})
+    else if (w?.own) more.own = a.what === "rests" || a.what === "slide" ? [a.wrist[0] - a.elbow[0], a.wrist[1] - a.elbow[1]].map(Math.round) : [-.985, .174]
     if (w?.up) { const p = unit(a.wrist[0] - a.elbow[0], a.wrist[1] - a.elbow[1]), q = unit(a.wrist[0] - e[0], a.wrist[1] - e[1]); more.up = true; more.own = unit(p[0] + q[0], p[1] + q[1]).map(v => Math.round(v * 20)) }          // the hand stays as it is, so the cuff goes half way between it and the new forearm
     o = {...o, [arm]: {...a, elbow: e, ...more}}
   }
@@ -103,10 +113,7 @@ export function raised({elbow, wrist, b = 0, edge = false}) {
     }
     t.line([[30, -88 - b], [32.6, -81 - b], [31.6, -73 - b], [30, -65 - b]], 1, M.coat, {lift: -2})
   })
-  if (edge && u[0] * f[0] + u[1] * f[1] <= -.25) {          // a hand held out from close to his shoulder, as for a letter: the cuff lies on the upper arm. So the forearm has an edge of its own there, and behind it its shadow lies on the sleeve
-    const top = go(W, l, -7.6, f, -4), low = go(E, l, -3.4, f, long * .14), way = unit(low[0] - top[0], low[1] - top[1]), out = [-way[1], way[0]], far = hypot(low[0] - top[0], low[1] - top[1]) * t.z, seen = new Set()
-    for (const [from, m, lift, end] of [[3, M.coat, -3.4, .55], [2, M.coat, -4, .8], [1, M.coat, -4.4, .94], [0, M.rim, 0, 1]]) for (let k = 0; k <= far * 2 * end; k++) { const v = k / far / 2, [x, y] = go(top, way, v * far / t.z, out, from / t.z), X = Math.floor(x * t.z + t.ox), Y = Math.floor(y * t.z + t.oy), id = `${from} ${X} ${Y}`; if (seen.has(id) || !t.has(X, Y)) continue; seen.add(id); t.put(X, Y, m, m === M.rim ? out[0] : 0, m === M.rim ? out[1] : 0, lift) }
-  }
+  if (edge && u[0] * f[0] + u[1] * f[1] <= -.25) before(t, go(W, l, -7.6, f, -4), go(E, l, -3.4, f, long * .14), 1)          // a hand held out from close to his shoulder, as for a letter: the cuff lies on the upper arm
   for (let y = 0; y < t.h; y++) for (let x = 0; x < t.w; x++) { const i = (y * t.w + x) * 4; if (t.data[i] !== M.rim || !t.data[i + 3]) continue; const X = (x - t.ox + .5) / t.z, Y = (y - t.oy + .5) / t.z; if (X < 33 && Y < -66 - b) t.data.fill(0, i, i + 4) }          // no edge where it grows out of the coat
   return t
 }
