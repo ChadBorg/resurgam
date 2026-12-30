@@ -48,7 +48,11 @@ class Batch:
                 self.id, self.key = secrets.token_hex(8), key
                 self.here = self.left = self.sure = self.size = 0
                 self.names, self.froms, self.tos, self.part, self.why, self.at, self.told, self.stopped, self.cut = [], [], [], {}, "", "", 0, False, False
-                look.ask("POST", "/look/copy", {"from": [source or f"{key[1]}:"], "to": folder or f"{key[2]}:", "name": name, "by": "files", "own": True, "id": self.id})
+                try:
+                    look.ask("POST", "/look/copy", {"from": [source or f"{key[1]}:"], "to": folder or f"{key[2]}:", "name": name, "by": "files", "own": True, "id": self.id})
+                except BaseException:           # the PC doesn't know this one: the next file asks anew
+                    self.id = ""
+                    raise
             n = secrets.token_hex(8)
             self.busy += 1; self.part[n] = 0; self.size += size
             self.names = (self.names + [name])[:200]
@@ -93,7 +97,9 @@ class Batch:
             whence = above_all(self.froms).rstrip("/").rpartition("/")[2]
             what.update(name=f"{files + self.left:,} files" + (f" from {whence}" if whence and ":" not in whence else ""), kind="folder", names=self.names, at=above_all(self.tos), **{"from": above_all(self.froms)})
         with contextlib.suppress(self.door.L.Away, self.door.L.No):
-            self.stopped = self.door.look.ask("POST", f"/look/copy/{self.id}", {k: v for k, v in what.items() if v != ""}).get("state") == "stopped" and state == "going"
+            self.stopped = self.door.look.ask("POST", f"/look/copy/{self.id}", {k: v for k, v in what.items() if v != ""}).get("state") == "stopped"
+            if self.stopped and state != "going":       # that's for good, so what comes next is something else
+                self.id, self.stopped = "", False
 
 
 def above_all(places):

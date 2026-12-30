@@ -531,6 +531,24 @@ def still_written():
         with open(path, "r+b", buffering=0) as f: was = e._lying(); time.sleep(.05); f.write(data); want(f"a file that is still being written, now {how}, isn't the same any more", e._lying() != was)
 
 
+def stopped_then_again():
+    """In the Go's file manager one copy is stopped, and right after it another one begins. That one has nothing to do with the first."""
+    spec = importlib.util.spec_from_file_location("legion_door", os.path.join(os.path.dirname(path), "legion_door.py")); d = importlib.util.module_from_spec(spec); spec.loader.exec_module(d); p = PC("stopped again", "go", "thor"); away = [False]
+    def ask(method, at, body):
+        if away[0]: raise L.Away()
+        status, got = p.ask("go", method, at, body)[:2]
+        if status != 200: raise L.No(status, got.get("problem"), got.get("words", ""))
+        return got
+    key = ("down", "thor", "go"); b = d.Batch(types.SimpleNamespace(look=types.SimpleNamespace(ask=ask), L=L, me=types.SimpleNamespace(sync=lambda *a, **k: None))); b.REST = .05; states = lambda: sorted((j["name"], j["state"]) for j in p.box.desk.jobs.values())
+    def begins(name): got = b.begin(key, f"thor:/{name}", "go:/Films", name, 100); b.told = 0; return got
+    id_, n = begins("one.bin"); want("it goes", b.step(n, 10), True); b.end(n, 100, cut=True); time.sleep(.3); want("stopped here", states(), [("one.bin", "stopped")])
+    new, n = begins("two.bin"); want("the next one goes, and is one of its own", (b.step(n, 10), new != id_), (True, True)); b.end(n, 100, "go:/Films/two.bin"); time.sleep(.3); want("and gets there", states(), [("one.bin", "stopped"), ("two.bin", "done")])
+    id_, n = begins("three.bin"); want("one right after it belongs to it", (id_, b.step(n, 5)), (new, True)); p.box.desk.stop(id_); b.told = 0; want("stopped on another device", b.step(n, 10), False); b.end(n, 100, cut=True); time.sleep(.3); away[0] = True
+    try: begins("four.bin"); no = "it began"
+    except L.Away: no = "nobody there"
+    away[0] = False; new, n = begins("five.bin"); want("the PC was away for a moment: the next one is in the list", (no, new in p.box.desk.jobs, b.step(n, 10)), ("nobody there", True, True)); b.end(n, 100, "go:/Films/five.bin"); b.timer.cancel(); p.off()
+
+
 def endless_words():
     """A command that waits for somebody to type an answer asks again and again, for nobody is there. What it writes meanwhile must not fill the disk."""
     b = L.brain(); own = os.path.join(top, "endless", "e1"); os.makedirs(own); h = types.SimpleNamespace(ask=lambda what, detail="": "yes", doing=lambda w: None, theirs=lambda p: None, eyes=None); size_ = getattr(b, "FLOOD", 0); b.FLOOD = 1 << 20
@@ -1026,7 +1044,7 @@ def shorter():
 
 
 begun = time.monotonic()
-for test in (one_name, held_open, once, odd_pieces, other_size, delivered, wrong_clock, room_for_all, says_why, odd_entries, damaged, there_again, odd_lists, still_the_same, odd_numbers, always_heard, whole_questions, still_written, endless_words, marked_scripts, own_names, what_failed, the_letter, handed_in, plain_facts, settings, updated, missing, big_ones, own_dates, shorter):
+for test in (one_name, held_open, once, odd_pieces, other_size, delivered, wrong_clock, room_for_all, says_why, odd_entries, damaged, there_again, odd_lists, still_the_same, odd_numbers, always_heard, whole_questions, still_written, stopped_then_again, endless_words, marked_scripts, own_names, what_failed, the_letter, handed_in, plain_facts, settings, updated, missing, big_ones, own_dates, shorter):
     if not [o for o in only if o[0] != "-"] or test.__name__ in only:
         try:
             test()
