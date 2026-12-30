@@ -80,5 +80,7 @@ export function hangs(t, jolts = [], lit = 1) {
   return ORDER.map(o => { if (!o) return null; const [key, back = false] = o, h = [...HIDES, ...CORDS].find(v => v.key === key), k = (n % loop(h) + loop(h)) % loop(h), at = when ?? k / PACE + REST, tie = !back && !h.front, sign = h.lines && !tie ? glows(h, t) : null, root = tie ? Math.round(still(h, 0) + drift(h, 9 / (h.long + 9), at, hit)) : 0
     return {key: `hide${key}${tie ? "tie" + root : back || h.front ? (when == null ? k : "~" + m + ";" + hit) + (sign ? "*" + sign : "") : ""},${lit}`, once: when != null && !tie, make: () => { const s = new Sheet(108, 92, 54, 88); hides(s, {back, only: [key], t: at, jolts: hit, lit, signs: {[key]: sign}}); return s }} })
 }
+// Whoever moves the staff tells its strips: s: his state, hard: how hard, 13 when it's stamped down, 4 when he only breathes
+export const pushes = (s, hard) => { const now = s.time - (s.hung || 0); s.jolts = [...(s.jolts || []).filter(([at]) => now >= at && now - at < ROUND), [now, hard]] }
 // every picture of the loops, for whoever wants to have them drawn before they are needed
 export const pictures = () => [...HIDES, ...CORDS].reduce((n, h) => n + loop(h), 0)
