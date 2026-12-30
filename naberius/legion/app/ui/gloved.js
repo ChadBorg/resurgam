@@ -1,4 +1,4 @@
-// His gun becomes the glove, on the hand that has just shot. It breaks open at its hinge like a mouth and pulls his fingers straight; on the bite the picture comes near: they're in the drum up to the knuckles, and the end of the grip shoots back over his forearm in five torn rods and holds on to the sleeve. For a moment he has a barrel where his hand should be. Then his fingers burst it from the mouth back into four strips, the blow throws his arm up, and the strips slam down on them one by one.
+// His gun becomes the glove, on the hand that has just shot. It's torn open behind the drum like a mouth, only the bat's arm still holds the front, and his fingers are pulled straight; on the bite the picture comes near: they're in the drum up to the knuckles, and the end of the grip shoots back over his forearm in five torn rods and holds on to the sleeve. For a moment he has a barrel where his hand should be. Then his fingers burst it from the mouth back into four strips, the blow throws his arm up, and the strips slam down on them one by one.
 // Nothing comes out of thin air. The barrel, cut open and rolled out flat: the four fingers with their claws. The drum: the plate over his knuckles, for they came through its chambers. The frame: the back of the hand. The grip, three bands, spine and strap: the five rods of the fan, its flesh the skin between them. The ring of the trigger: the band on his first finger. The bat's head: the thumb, its jaw the claw. The stone: back along the barrel onto the back of the hand, full of his blood.
 // Two places to measure from. In the gun's own frame as smith.js has it, while it's still a gun; and from his wrist: a goes out along his hand, b across it to the little finger, in dots of the near picture (NEAR times the room's), whichever of the two pictures it is
 // Everything new that tears is sharp and uneven: no knob, no round bow, no two edges alike
@@ -27,7 +27,7 @@ export const arm = n => {
 }
 // ---- his fingers, from the wrist. Each: knuckle, two joints, where the claw begins, its tip. Torn straight between the jaws; in the barrel; and as GLOVE's glove has them
 const ROUND = [[[20, -10], [32, -9], [31, -2], [27, 0], [24, 0]], [[22, -3], [30, 1], [29, 5], [25, 5], [22, 5]], [[22, 4], [29, 9], [28, 12], [24, 12], [21, 12]], [[20, 10], [26, 14], [25, 17], [22, 17], [19, 16]]], ROUND_ = [[6, -8], [12, -15], [19, -17], [23, -16], [28, -15]]
-const STRAIGHT = [[[19, -12], [31, -20], [41, -27], [48, -31], [58, -35]], [[22, -4], [37, -9], [49, -13], [57, -15], [68, -17]], [[22, 4], [38, 3], [50, 3], [58, 3], [69, 4]], [[19, 11], [32, 14], [42, 18], [49, 21], [59, 26]]]
+const STRAIGHT = [[[19, -12], [31, -21], [42, -26], [49, -27], [60, -25]], [[22, -4], [37, -9], [49, -11], [57, -11], [68, -9]], [[22, 4], [38, 4], [50, 5], [58, 5], [69, 5]], [[19, 11], [32, 16], [42, 20], [49, 21], [60, 19]]]
 const DRUM = [-1.5, -.5, .5, 1.5].map(d => [[31 - Math.abs(d), d * 8.6], [44, d * 5], [56, d * 3.4], [66, d * 3], [76, d * 2.6]])
 const G = ([x, y]) => { const c = Math.cos(TURN * R), s = Math.sin(TURN * R), u = x - 118, v = y - 108; return [u * c - v * s, u * s + v * c] }
 export const GLOVE = [[[152, 77], [159, 71], [169, 62], [178, 54], [203, 50]], [[161, 87], [176, 75], [187, 69], [195, 63], [221, 61]], [[161, 97], [179, 92], [190, 88], [198, 86], [220, 75]], [[163, 108], [176, 109], [187, 110], [196, 109], [214, 99]]].map(f => f.map(G))
@@ -40,7 +40,7 @@ const ROOT = [-3, 0], RODS = [[[-13, -13], [-27, -17], [-41, -11]], [[-12, -10],
 const LEAP = [[[-2, -12], [-9, -37], [-32, -46]], [[-4, -11], [-21, -31], [-45, -31]], [[-5, -10], [-32, -19], [-54, -12]], [[-4, 11], [-26, 24], [-49, 18]], [[-2, 12], [-12, 31], [-35, 34]]]
 export const pose = n => {
   const st = soft(seg(n, OPENS, OPENS + 5)), F = [0, 1, 2, 3].map(i => n < SNAP ? mix(ROUND[i], STRAIGHT[i], st) : n < BURST - 1 ? DRUM[i] : mix(DRUM[i], GLOVE[i], keys([[BURST - 1, 0], [BURST + 2, .7], [SLAMS[i] - 1, .66], [SLAMS[i], 1.06], [SLAMS[i] + 2, 1]], n)))
-  return {n, F, T: n < SNAP ? mix(ROUND_, THUMB.straight, st) : mix(THUMB.straight, THUMB.glove, keys([[BURST, 0], [HEAD, 1.05], [HEAD + 2, 1]], n)), tips: keys([[OPENS - 1, 0], [OPENS + 4, 52], [SNAP - 2, 46]], n), swells: n < BURST ? seg(n, SWELLS, BURST - 1) : 0}
+  return {n, F, T: n < SNAP ? mix(ROUND_, THUMB.straight, st) : mix(THUMB.straight, THUMB.glove, keys([[BURST, 0], [HEAD, 1.05], [HEAD + 2, 1]], n)), tips: keys([[OPENS - 1, 0], [OPENS + 4, 1.08], [OPENS + 6, 1], [SNAP - 2, 1], [SNAP, .7]], n), swells: n < BURST ? seg(n, SWELLS, BURST - 1) : 0}
 }
 // which of GLOVE's plates lie on him already
 const ROW = ["one", "two", "three", "four"]
@@ -67,11 +67,12 @@ export function gloved({n = 0, only = null} = {}) {
     for (const f of F.slice(0, 3)) h.l("P3", [mix(f[0], [0, 0], .1), mix(f[0], [0, 0], .84)], 1)          // the sinews on the back of it
   }
   if (!big) {          // in the room: GUN's own pieces, the front ones turned about the hinge
-    const g = ([x, y]) => [CX + a.grip[0] + (x - FIST[0]) * c - (y - FIST[1]) * v, GY + a.grip[1] + (x - FIST[0]) * v + (y - FIST[1]) * c], b = pen(s, [0, 0], 0, 1, g), f = pen(s, z.arm[1], -tips, 1, ([x, y]) => g([x - .05 * tips, y + .16 * tips])), w = soft(seg(n, WHIP, WHIP + 5)), out = soft(seg(n, OPENS, OPENS + 5))
+    const g = ([x, y]) => [CX + a.grip[0] + (x - FIST[0]) * c - (y - FIST[1]) * v, GY + a.grip[1] + (x - FIST[0]) * v + (y - FIST[1]) * c], b = pen(s, [0, 0], 0, 1, g), [ga, gb, gt] = mix([(ON + FIST[0] - z.drum[1]) * NEAR.z, (z.drum[2] - FIST[1] + 1) * NEAR.z, 0], [68, 3, 30], tips), f = pen(s, [z.drum[1], z.drum[2]], -gt, 1, ([x, y]) => h.at([ga + (z.drum[1] - x) * NEAR.z, gb + (y - z.drum[2]) * NEAR.z])), w = soft(seg(n, WHIP, WHIP + 5)), out = soft(seg(n, OPENS, OPENS + 5))
     if (on("wrist")) wrist(); if (on("grip")) back2(b, z, {}, {grip: 1, hump: 1})
-    if (on("grip") && w > 0) { const L = [[4, 21], [-4, 14], [-8, 6], [-8, -3], [-5, -11], [6, -19]].slice(0, 2 + Math.round(4 * w)), q = torn(L, 8, 4, 2, 1.2); h.l("K", [...q, q[0]], 2); h.p("G2", q) }          // its end whips round his wrist, so he can't let go
-    if (on("barrel")) { barrel2(f, z); mouth2(f, z) } if (on("drum")) { drum2(f, z.drum, 0); if (tips > 20) for (const [d, l] of [[-3, 4], [0, 6], [3, 5]]) f.p("C2", [[z.drum[1], 6 + d - 1.6], [z.drum[1] + l, 6 + d], [z.drum[1], 6 + d + 1.6]]) } if (on("stone")) stone2(f, z, {gem: .5}); if (on("ring")) back2(b, z, {}, {strap: 1})
-    if (on("frame")) back2(b, z, {}, {frame: 1}); if (on("hand")) hand(); if (on("head")) skull2(b, z, 1.2 * out, 1); return done(s, true)
+    if (on("grip") && w > 0) for (const e of [-1, 1]) { const q = torn([[20, e * 13], mix([18, e * 12], [6, e * 11.4], w), mix([14, e * 11], [-17 - 3 * e, e * 11.6], w)], 7, 5, 3 + e, .8); h.l("K", [...q, q[0]], 2); h.p("G2", q) }          // its end splits and goes past his wrist on both sides, so he can't let go
+    if (on("barrel")) { barrel2(f, z); mouth2(f, z) } if (on("drum")) { drum2(f, z.drum, 0); if (tips > .4) for (const [d, l] of [[-3, 4], [0, 6], [3, 5]]) f.p("C2", [[z.drum[1], 6 + d - 1.6], [z.drum[1] + l, 6 + d], [z.drum[1], 6 + d + 1.6]]) } if (on("stone")) stone2(f, z, {gem: .5}); if (on("ring")) back2(b, z, {}, {strap: 1})
+    if (on("frame")) { back2(b, z, {}, {frame: 1}); if (tips > .2) { const q = [[16, 15], mix([30, 18], [44, 31], tips), [ga - 4, gb + 9]]; h.l("K", q, 4.4, 3.4, 3); h.l("T1", q, 2.4, 1.4, 3) } }          // the bat's arm under it is torn long, that's all that still holds the front
+    if (on("hand")) hand(); if (on("head")) skull2(b, z, 1.2 * out, 1); return done(s, true)
   }
   // near. bites: how far the front of the gun still has to go over his fingers. It comes from above and before them
   const bites = 1 - slam(seg(n, SNAP - 1, SNAP + 3)), tip = 15 * bites, f = q => q.map(([x, y]) => { const e = Math.cos(tip * R), i = Math.sin(tip * R), u = x - 34 + 14 * bites; return [34 + u * e - y * i, u * i + y * e] })
