@@ -1,7 +1,7 @@
 // His everyday staff becomes the grand one (bursts.js draws it), and this is what the room does with it: he reads, his hand leaves the book and closes round the staff, and what happens in it happens because he squeezes. His nearest head looks at it. Then he lets go, takes the book again and reads on
 // It is only begun by whoever throws the dice for what he gets (has.js)
-import {set} from "./room-life.js"
-import {UNDER} from "./scene.js"
+import {set, Life} from "./room-life.js"
+import {UNDER, draw} from "./scene.js"
 import {bursting, glows, LONG, TEARS} from "./bursts.js"
 import {rests} from "./great.js"
 import {REST, pushes} from "./hides.js"
@@ -54,4 +54,11 @@ export function* bursts(me, {called = () => false, on = () => {}, seen = () => {
   } finally {
     s.event = null; s.gone_staff = false; s.hop = s.hem = 0; s.fires = 1; if (his && n < LONG) for (const w of ["howls", "howls2"]) SAYS[w](me, 0); if (his && !s.grand) has(me); if (n < 0) set(a, stay.elbow, stay.wrist, stay.what, OPEN); else set(a, UNDER.elbow, UNDER.wrist, "under", {...OPEN, how: 0, out: 0}); lies(0); Object.assign(l, was); Object.assign(m, reads); Object.assign(h, looks); me.busy.left = me.busy.mid = me.busy.right = me.busy.armR = false; me.run(me.dozing(), "left"); me.run(me.reading(), "mid"); me.run(me.watching(), "right"); me.run(me.drumming(), "armR"); if (!s.grand) me.run(me.alive(), "stone")
   }
+}
+// ---- painted beforehand, while he still sits there, as in fury.js: a second life of him goes through all of it once, without a screen, and what takes long is kept (stage.js). A single picture of the staff takes up to a tenth of a second on a fast computer; when the scene comes they are only laid down.
+//   One part after each yield, whoever asks takes as many as there's time for. born: how he breathes meanwhile and what his heads do by chance hangs on it. His strips of skin sway by the clock and come out anew each time, they cost nothing
+const DEAR = 2, AFTER = 60, ROOM = /^(hang|toes|fl|spark|wax|stone|chair|skull|feet|falls|all|drops|hide)/, NOTHING = {w: 1, h: 1, ox: 0, oy: 0, data: new Uint8Array(4), more: {heart: [0, 0]}}
+export function* paints(stage, born = 7) {
+  if (!PLAYS) return; const l = new Life(born, {born: true}), todo = [], seen = new Set(), part = (key, make, once) => { if (!seen.has(key) && !ROOM.test(key) && (!once || key.startsWith("burst")) && !stage.needs(key)) todo.push([key, make]); seen.add(key); return NOTHING }, dry = {part, drawn: part, start() {}, dot() {}, sprite() {}, finish() {}}
+  const act = l.run(bursts(l), "show"); for (let n = 0; n < AFTER; n += act.over ? 1 : 0) { l.step(); draw(dry, l.state); yield; while (todo.length) { const [key, make] = todo.shift(), t = performance.now(), sheet = make(); if (performance.now() - t > DEAR) { stage.needs(key); stage.drawn(key, () => sheet) } yield } }
 }
