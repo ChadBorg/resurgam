@@ -11,7 +11,7 @@ import {lap} from "./away.js"
 import {forges, LONG, OUT as FREE, BLOWS as STRIKES} from "./forged.js"
 import * as Forge from "./forged.js"
 import {returns} from "./errand.js"
-import {crosses, homes} from "./crosses.js"
+import {homes} from "./crosses.js"
 // One word that keeps the whole scene out: with false the app never begins it and doesn't load its sounds
 export const PLAYS = true
 const R = Math.PI / 180, mid = (a, b, k) => Array.isArray(a) ? a.map((v, i) => mid(v, b[i], k)) : lerp(a, b, k), near = (v, n) => Array.isArray(v) ? v.map(q => near(q, n)) : typeof v === "number" ? Math.round(v * n) / n : v
@@ -229,7 +229,7 @@ const OFF = 11
 export function* scene(me, {called = () => false, shot = () => {}, next = null} = {}) {
   if (!PLAYS) return "back"
   const {s} = me, g = Stage(me), keep = {L: {...s.armL}, R: {...s.armR}, band: s.band}; let fired = false; g.fires = () => { fired = true; shot(g.prey?.i) }
-  const all = (function* () { yield* bothers(me, g); yield* hits(me, g); yield* rises(me, g); yield* blowsOff(me, g); yield* pulls(me, g) })()
+  const all = (function* () { yield* bothers(me, g); yield* hits(me, g); yield* rises(me, g); yield* blowsOff(me, g) })()
   for (;;) { if (called()) { yield* leaves(me, g, fired, keep); break } if (all.next().done) break; yield 1 }
   if (fired && next) yield* next(me, g, {called}); return fired ? "his" : "back"
 }
@@ -257,13 +257,13 @@ function* leaves(me, g, fired, keep) {
   }
   if (fired) { s.chest = s.hem = s.sag = s.hop = 0; return } for (const n in R_) delete R_[n]; Object.assign(R_, keep.R); s.act = null; s.band = keep.band; s.hush = s.lowL = s.lowR = 0; me.up = false
 }
-// From his chair to the first picture in which the staff begins (fused.js): the whole of it, for evening.js. The flock comes home only when the staff stands: before that nobody flies past it
-export const plays = (me, o) => scene(me, {...o, next: function* (me, g, o) { yield* crosses(me, g, o); homes(me, g.prey, 156) }})
+// From his chair to the smoke, for evening.js, and then what the gun becomes: next (glove.js). The flock comes home when that is over: before that nobody flies past it
+export const plays = (me, o = {}) => scene(me, {...o, next: function* (me, g, q) { if (o.next) yield* o.next(me, g, q); homes(me, g.prey, 156) }})
 // ---- painted beforehand, while he still sits there: a second life of him goes through all of it once, without a screen, and what takes long is kept (stage.js). When the scene comes, those parts are only laid down.
-//   One part after each yield, whoever asks takes as many as there's time for. after: what comes after plays, (me) => a generator, so that the staff is painted in the same go
-const DEAR = 2, OURS = /^(act|wretch|splat|pond|drape|smoke|iron|forge|crosses|dress|skin|head|quick|qskin|qdress|caught|gulps|fused)/, ROOM = /^(near[\d.]*)?(hang|toes|fl|spark|wax|stone|chair|skull|feet|falls|all|drops)/, NOTHING = {w: 1, h: 1, ox: 0, oy: 0, data: new Uint8Array(4), more: {heart: [0, 0]}}
-export function* paints(stage, after = null) {
+//   One part after each yield, whoever asks takes as many as there's time for. next: as in plays, so that the glove is painted in the same go
+const DEAR = 2, OURS = /^(act|wretch|splat|pond|drape|smoke|iron|forge|crosses|dress|skin|head|quick|qskin|qdress|caught|gulps|glove)/, ROOM = /^(near[\d.]*)?(hang|toes|fl|spark|wax|stone|chair|skull|feet|falls|all|drops)/, NOTHING = {w: 1, h: 1, ox: 0, oy: 0, data: new Uint8Array(4), more: {heart: [0, 0]}}
+export function* paints(stage, next = null) {
   if (!PLAYS) return; const l = new Life(7, {born: true}), todo = [], seen = new Set(), part = (key, make, once) => { if (!seen.has(key) && !ROOM.test(key) && (!once || OURS.test(key)) && !stage.needs(key)) todo.push([key, make]); seen.add(key); return NOTHING }, dry = {part, drawn: part, start() {}, dot() {}, sprite() {}, finish() {}}
-  lap(l.s); l.s.band = {lit: 1, crack: 3}; l.s.gone_staff = true; const act = l.run((function* () { yield* plays(l, {}); if (after) yield* after(l) })(), "show")
+  lap(l.s); l.s.band = {lit: 1, crack: 3}; l.s.gone_staff = true; const act = l.run((function* () { yield* plays(l, {next}) })(), "show")
   while (!act.over) { l.step(); if (act.over) break; draw(dry, l.state); yield; while (todo.length) { const [key, make] = todo.shift(), t = performance.now(), sheet = make(); if (performance.now() - t > DEAR) { stage.needs(key); stage.drawn(key, () => sheet) } yield } }
 }
