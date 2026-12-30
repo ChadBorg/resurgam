@@ -31,13 +31,15 @@ export function* blow(me, from = 0, brief = false) {
   const {s} = me, T = brief ? SHORT : LONG; me.hush("left", "mid", "right", "armR")
   for (let n = from; n <= HITS; n++) {
     if (n === 1) me.onSound?.("cloth"); if (n === 5) { me.onSound?.("claws", .8); me.onFeel?.("tap") } if (n === UP) me.onSound?.("cloth"); if (n === HITS - 12) breathless(me); if (n === HITS) me.onFeel?.("thud")
-    stands(s, n); if (n >= HITS - STILL) { s.cut = n - HITS; s.split = s.cut - T.opens } yield 1; if (n === UP - 1) for (let i = 0; i < LOOKS; i++) { stands(s, n); s.mid.lid = Math.min(.5, .2 + i * .06); s.left.jaw = i > 3 ? .2 : 0; yield 1 }
+    stands(s, n); if (n >= HITS - STILL) { s.cut = n - HITS; s.split = s.cut - T.opens; s.sounds = T.sounds } yield 1; if (n === UP - 1) for (let i = 0; i < LOOKS; i++) { stands(s, n); s.mid.lid = Math.min(.5, .2 + i * .06); s.left.jaw = i > 3 ? .2 : 0; yield 1 }
   }
   yield* vanishes(me, T)
 }
 // He has done it, and goes as he always goes: the blade glows down to its point, where it's in the floor the seal catches fire, the room's shadows come to him, take hold of him, the dark climbs up him and he's pulled through (dark.js). In all that the cut stands over the whole picture, and only when there's nothing left of him do the halves go apart: s.split 0.
 // Each from which moment after the blow to which. brief: the same in short
-const LONG = {glows: [3, 8], burns: [6, 11], runs: [6, 14], climbs: [9, 16], holds: [8, 13], goes: 17, opens: 20}, SHORT = {glows: [1, 4], burns: [2, 6], runs: [2, 7], climbs: [4, 8], holds: [4, 7], goes: 9, opens: 12}
+// sounds: his cave is silent already when the other screen is there, so what is heard of him then is asked for with the splitting (opening.js)
+const HEARD = (dark, gone) => [{n: dark, snd: "dark", v: .7}, {n: gone, snd: "gone", v: .6}]
+const LONG = {sounds: HEARD(6, 17), glows: [3, 8], burns: [6, 11], runs: [6, 14], climbs: [9, 16], holds: [8, 13], goes: 17, opens: 20}, SHORT = {sounds: HEARD(2, 9), glows: [1, 4], burns: [2, 6], runs: [2, 7], climbs: [4, 8], holds: [4, 7], goes: 9, opens: 12}
 const VINES = [[[[-40, 8], [-60, -18], [-56, -50], [-32, -76]], 1, .95, 2], [[[66, 8], [76, -22], [68, -56], [46, -84]], -1, .95, 5], [[[30, 10], [34, -14], [22, -40], [26, -70]], -1, .8, 8]]
 export function* vanishes(me, T = LONG) {
   const {s} = me, part = ([a, b], m) => Math.max(0, Math.min(1, (m - a) / (b - a))), x = s.near.x, seal = {k: 0, foot: [2, 22], heat: 1}, runs = shadows([x, 2])
@@ -50,8 +52,6 @@ export function* vanishes(me, T = LONG) {
   }
   Object.assign(s, {cut: T.opens, split: 0, grown: 0, poured: null, runs: null, hands: null, away: 1, bare: true, victim: null, pale: .8, near: null, stance: null}); seal.heat = .6; yield 1
 }
-// The same moment, on: the room without him, and nothing on the floor that says he's gone. He stands before the picture and isn't split with it (opening.js)
-export const bare = ({s}, on) => { s.away = s.bare = on; if (on) s.victim = null; else stands(s, s.split + HITS) }
 export function* whole(me) { yield* gathers(me); yield* grows(me, yield* takes(me)); yield* blow(me) }
 // He has done it already not long ago: he comes out of the dark with the finished sword over his heads, and it comes down
 export function* short(me) { yield* gathers(me, true); yield* blow(me, 14, true) }
