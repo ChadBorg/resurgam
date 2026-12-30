@@ -9,7 +9,7 @@ const SIGNS = {
 // The writing under it, one hand for all of it: few signs and large, two dots of hide between them. Tall posts with crooked branches, so that the eye runs down, and not one twice on a strip. No letters, and no even bars across a post, they turn into crosses. In the narrow strips only the post and what is left of its branches
 const HAND = {
   king: ["#...#", ".#.#.", "..#..", "..#..", "..#..", "..###", "###..", "..#..", "..#..", "..##.", "..#.#", "..#..", "..#..", "###..", "..###", "..#.."],
-  twig: ["..#..", "..###", "###..", "..#..", ".#.#.", "#...#"], seal: ["#####", "#...#", "#.#.#", "#...#", "###.#"], thorn: ["..#..", "###..", "..###", "..#..", "..#..", "..###", "###..", "..#.."],
+  twig: ["..#..", "..###", "###..", "..#..", ".#.#.", "#...#"], seal: ["##.##", "#...#", "#.#.#", "#...#", "#####"], thorn: ["..#..", "###..", "..###", "..#..", "..#..", "..###", "###..", "..#.."],
   claws: ["..#..", "..###", "###..", "..#..", "..#..", "###..", "..###", "..#..", "..#..", "..##.", "..#.#", "..#..", "..#..", "..###", "###..", "..#.."],
   root: ["#.#", ".##", ".#.", ".#.", "##.", ".#.", ".#.", ".##", "#.#", ".#."], vein: [".#.", "##.", ".#.", ".#.", ".##", ".#.", ".#.", "##.", ".#."], hook: ["#.#", ".##", ".#.", "##.", ".#.", ".#.", ".##", "##."]}
 // x, y: where it is tied. fall: how the tendon runs from there to the strip. long: how long. l, r: how far it reaches left and right of its middle. bend: how it hangs when all is still, sideways, at a third, two thirds and the end. torn: a rounded tear in its edge: side, from which row, how deep, how high. holes: column, row, how wide, how high
