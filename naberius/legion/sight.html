@@ -16,7 +16,7 @@ const LEAVING = "Hold Esc, or both menu buttons, to leave";
 let shape = {w: 0, h: 0, turn: 0, steer: []}, line = null, open_ = false, on = false, over = false, words = "One moment.", small = LEAVING, state = "", said = "", wide = 0, drew = now(), begun = now(), heard = now(), hint = 0, frame = null, shown = false;
 // The Go's Game Mode and its desktop. asks: what it has to be sure of first. pressed: since when it hasn't answered. tab: the small sign at the upper edge, and where it is
 let asks = "", asked = 0, pressed = 0, since = 0, f12 = 0, tab = null, tabbed = 0, yes = null, no = null, mouse = {x: -1, y: -1};
-const leads = () => !shape.modes || !open_ || over ? "" : {game: "desktop", desktop: "game"}[shape.where] || "", LEADS = {game: "Game Mode", desktop: "Desktop"};
+const leads = () => !shape.modes || !open_ || over ? "" : {game: "desktop", desktop: "game"}[shape.where] || "", LEADS = {game: "To Game Mode", desktop: "To desktop"};
 
 // ------------------------------------------------------------------ what one sees
 let W = 0, H = 0, b = 8;
