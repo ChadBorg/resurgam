@@ -3,10 +3,13 @@
 import {standing, rolls} from "./stand.js"
 import {fist, middle, ROOT, LONG} from "./sword.js"
 import {JOINTS} from "./grow.js"
+import {CX, GY} from "./scene.js"
+import {MAT as M} from "./paint.js"
+import {scares} from "./cut.js"
 const R = Math.PI / 180
 export const STANCE = "wrings"
 // F: the fist that holds it, aim: where it points (0 left, 90 up). bones: how many are broken straight. loose: the way of the rest, from the breaking joint to the sting, in the picture. other: the elbow of the hand that breaks, and how far below the joint it sits
-export function wrings({F = [82, 160], aim = 68, elbow = [104, 138], bones = 0, loose, other = {elbow: [128, 128], below: 13}, book = {at: [154, 137], hung: [5, 15], lean: 0}, run = 0, torn = 0, clamp = 0, stance = STANCE, view = "palm", wings = [1, 1], scream = 1, ...more}) {
+export function wrings({F = [82, 160], aim = 68, elbow = [104, 138], bones = 0, loose, other = {elbow: [128, 128], below: 13}, book = {at: [154, 134], hung: [4, 12], lean: 1}, run = 0, torn = 0, clamp = 0, stance = STANCE, view = "palm", wings = [1, 1], scream = 1, ...more}) {
   const how = standing(stance), lean = rolls(how.roll), [lx, ly] = lean(-41, -102).map((v, j) => Math.round(v - [-41, -102][j])), [rx, ry] = lean(41, -102).map((v, j) => Math.round(v - [41, -102][j]))
   const A = 124 + Math.round(how.chest[0]) + Math.round(how.out[0]) + lx, U = 166 + Math.round(how.chest[1]) + Math.round(how.tilt[0]) + ly, B = 124 + Math.round(how.chest[0]) + Math.round(how.out[1]) + rx, V = 166 + Math.round(how.chest[1]) + Math.round(how.tilt[1]) + ry
   const own = ([x, y]) => [A - x, y - U], at = own(F), off = fist([0, 0], aim, view), dir = [-Math.cos(aim * R), -Math.sin(aim * R)], G = middle(at, aim), far = k => [A - G[0] + dir[0] * k, U + G[1] + dir[1] * k], end = ROOT + LONG * bones / JOINTS, base = far(end)
@@ -17,20 +20,20 @@ export function wrings({F = [82, 160], aim = 68, elbow = [104, 138], bones = 0, 
 
 // ---- in motion, 24 pictures a second. Its back is a chain of joints with a will: the sting wants to get to his eye, every joint wants to bend its own way, and nothing of it can get longer. So a jerk at one end runs through all of it
 const DIR = a => [-Math.cos(a * R), -Math.sin(a * R)], EYE = [80, 58], GOAL = [70, 48]          // his eye, and where the sting ends: a finger's width of his before it. It misses, every time
-const LOOSE = 11.4, STING = 19          // how long a joint is as long as it hangs in its sinews, and how long its sting
+const LOOSE = 13.4, STING = 19, POINTS = [45, 45, 45, 40, 28, 14, 4, -6]          // how long a joint is as long as it hangs in its sinews, and how long its sting. POINTS: how steeply the sting looks down into his eye, for each count of broken joints
 // The bow its back makes by itself, from b to where it wants to go: one round line, bent away from him, as long as it is. ls: the lengths of its pieces
 const bow = (b, t, ls) => { const S = ls.reduce((a, l) => a + l, 0), dx = t[0] - b[0], dy = t[1] - b[1], c = Math.hypot(dx, dy) || 1, th = Math.atan2(dy, dx); let lo = .02, hi = 3; for (let i = 0; i < 24; i++) { const x = (lo + hi) / 2; if (Math.sin(x) / x > Math.min(.999, c / S)) lo = x; else hi = x } const r = S / (2 * lo), out = [[...b]]; let s = 0; for (const l of ls) { const a = th - lo + (s + l / 2) / r, w = 2 * r * Math.sin(l / (2 * r)), [x, y] = out.at(-1); out.push([x + w * Math.cos(a), y + w * Math.sin(a)]); s += l } return out }
 // The clock. What it does in which picture: it comes out by jerks, rears, strikes and is held; he lets go of the book, reaches across; then eight cracks, each a grip and a break, faster and faster; before the last one everything stands still
 const OUT = [1, 2, 2, 4, 4, 6, 6, 8], REAR = 6, HELD = 5, REACH = 4, GAPS = [6, 5, 5, 4, 4, 3, 3], STILL = 6, AFTER = 8
 export function* growing({F = [66, 162], aim = 74} = {}) {
   const d = DIR(aim), step = LONG / JOINTS, base = b => [F[0] + d[0] * (13 + ROOT + step * b), F[1] + d[1] * (13 + ROOT + step * b)], shake = [0, 0]
-  let bones = 0, T = [30, 60], P = [base(0), base(0).map((v, i) => v + d[i] * STING)], V = P.map(() => [0, 0]), run = 0, torn = 0, clamp = 0, spurt = 0, hand = null, wide = .3, wings = 2, n = 0, will = .3, alive = 1
+  let bones = 0, T = [30, 60], P = [base(0), base(0).map((v, i) => v + d[i] * STING)], V = P.map(() => [0, 0]), run = 0, torn = 0, clamp = 0, spurt = 0, hand = null, wide = .3, wings = 2, n = 0, will = .3, alive = 1, aims = -80
   const elbow = b => { const k = b / 7; return [120 - 20 * k + 6 * k * (1 - k), 132 - 26 * k - 4 * k * (1 - k)] }, heads = {left: {tip: 2, x: 5, y: -8, jaw: 0, lid: .2, look: -1, lip: 0}, mid: {look: -1, down: 0, lid: .2, jaw: 0, x: 0, y: 0, tip: 0, sneer: 0}, right: {tip: 0, lid: 0, jaw: 0, look: 0}}
   const to = (h, o) => { for (const k in o) heads[h][k] = (heads[h][k] ?? 0) + (o[k] - (heads[h][k] ?? 0)) * .4 }          // no face hops
   const lens = () => [...Array(P.length - 2).fill(bones === 7 ? LOOSE + 6 : LOOSE), STING]          // the last sinew is stretched to the limit
   function* moment(e = {}) {
     for (let sub = 0; sub < 2; sub++) {
-      const L = lens(), B = base(bones).map((v, i) => v + shake[i]), Q = bow(B, T, L); P[0] = B
+      const L = lens(), B = base(bones).map((v, i) => v + shake[i]), deg = (aims ?? POINTS[Math.min(7, bones)]) * R, pre = [T[0] - STING * Math.cos(deg), T[1] - STING * Math.sin(deg)], Q = L.length > 1 ? [...bow(B, pre, L.slice(0, -1)), T] : bow(B, T, L); P[0] = B
       for (let i = 1; i < P.length; i++) { const w = 1.6 * Math.sin(run * 1.3 + i * 1.9) * alive; V[i] = V[i].map((v, j) => v * .62 + (Q[i][j] + (j ? .4 : 1) * w - P[i][j]) * will); P[i] = P[i].map((v, j) => v + V[i][j] / 2) }
       for (let r = 0; r < 12; r++) for (let i = 1; i < P.length; i++) { const [ax, ay] = P[i - 1], [bx, by] = P[i], l = Math.hypot(bx - ax, by - ay) || 1, k = (l - L[i - 1]) / l, f = i === 1 ? 1 : .5; P[i] = [bx - (bx - ax) * k * f, by - (by - ay) * k * f]; if (i > 1) P[i - 1] = [ax + (bx - ax) * k * .5, ay + (by - ay) * k * .5] }
       const tip = P.at(-1); if (tip[0] > GOAL[0] - (GOAL[1] - tip[1]) * .4 && tip[1] > GOAL[1] - 14) { const k = Math.min(1, (tip[0] - GOAL[0]) / 4 + 1); P[P.length - 1] = tip.map((v, j) => v + (GOAL[j] - v) * Math.max(0, k)) }
@@ -42,9 +45,9 @@ export function* growing({F = [66, 162], aim = 74} = {}) {
   // it comes out of its skull by jerks, and gets stuck in between
   for (const [i, k] of OUT.entries()) { while (P.length - 2 < k) { P.splice(1, 0, base(0).map((v, j) => v + d[j] * 2)); V.splice(1, 0, d.map(v => v * 3)); wide = 1; torn = .7; shake[0] = -1; shake[1] = 2 } T = [46 - 2 * i, 96 - 8 * i]; to("left", {lid: .3}); to("mid", {down: 1, lid: .3}); yield* moment() }
   // it rears: back, up, all its legs apart, and one breath long nothing
-  T = [26, 26]; will = .34; for (let i = 0; i < REAR; i++) { to("left", {lid: .45, lip: .4}); to("mid", {down: 0}); to("right", {look: -1}); yield* moment() }
+  T = [30, 14]; aims = -50; will = .34; for (let i = 0; i < REAR; i++) { to("left", {lid: .45, lip: .4}); to("mid", {down: 0}); to("right", {look: -1}); yield* moment() }
   // and strikes. He holds it by the neck, so it ends where he wants it to end
-  T = GOAL; will = .8; alive = .4; wide = 1; for (let i = 0; i < HELD; i++) { if (i === 2) { shake[0] = 2; shake[1] = 1; will = .5 } to("left", {lid: .5, lip: 1}); to("mid", {lid: .4}); yield* moment() }
+  T = GOAL; aims = null; will = .8; alive = .4; wide = 1; for (let i = 0; i < HELD; i++) { if (i === 2) { shake[0] = 2; shake[1] = 1; will = .5 } to("left", {lid: .5, lip: 1}); to("mid", {lid: .4}); yield* moment() }
   // he opens his other hand; the book stays where it is, at his belt
   for (let i = 1; i <= REACH; i++) { const k = i / REACH, e = 1 - (1 - k) ** 2; hand = {elbow: [148 - 28 * e, 128 + 4 * e], below: 4}; to("mid", {down: 1}); alive = 1; T = [GOAL[0] - 3 - 3 * Math.sin(i * 2), GOAL[1] - 2]; yield* moment({reach: Math.round(e * 8) / 8}) }
   for (let b = 1; b <= JOINTS; b++) {
@@ -53,7 +56,7 @@ export function* growing({F = [66, 162], aim = 74} = {}) {
     // the grip: his hand is at the next joint and turns it against its own way
     { const at = base(b), p = P[1]; if (!last) P[1] = [p[0] + (at[0] - p[0]) * .45, p[1] + (at[1] - p[1]) * .45] } clamp = .5; hand = {elbow: elbow(Math.min(7, b - .5)), below: below + 5}; to("mid", {down: 1}); yield* moment()
     // the crack
-    bones = b; hand = {elbow: elbow(Math.min(7, b)), below: last ? 18 : below}; clamp = .3; torn = 1; wide = 1; spurt = b % 2 ? 1 : -1; shake[0] = b % 2 ? -1 : 1; shake[1] = last ? 4 : 2
+    bones = b; hand = {elbow: elbow(Math.min(7, b)), below: last ? 18 : below}; clamp = .3; torn = 1; wide = 1; spurt = b % 2 ? 24 : -20; shake[0] = b % 2 ? -1 : 1; shake[1] = last ? 4 : 2
     if (last) { yield {F: F.map((v, i) => v + shake[i]), aim, bones: JOINTS, loose: null, other: {elbow: elbow(7).map(Math.round), below: 18, lamp: .3}, scream: 1, wings: [2, 2], n: n++, last: 1, heads: JSON.parse(JSON.stringify(heads))}; break }
     P.splice(1, 1); V.splice(1, 1); for (let i = 1; i < P.length; i++) { const k = 1 - (i - 1) / P.length; V[i][0] += (b % 2 ? -7 : -4) * k; V[i][1] += (b % 2 ? 2 : -7) * k }          // the jolt runs up through all that's still loose
     T = [GOAL[0] - 20 + 2 * b, GOAL[1] - 16]; will = .3
@@ -62,4 +65,16 @@ export function* growing({F = [66, 162], aim = 74} = {}) {
   }
   // it's a blade. Its scream is cut off, its wings go limp, the seams close from the hilt to the point
   for (let i = 0; i < AFTER; i++) { to("mid", {jaw: i < 2 ? .9 : 0, sneer: 0, down: 0, lid: .1}); to("left", {jaw: 0, lip: 0, lid: .1}); to("right", {jaw: 0, look: 0, tip: 0}); yield {F, aim, bones: JOINTS, loose: null, other: i < 6 ? {elbow: [100 + 6 * Math.max(0, i - 2), 106 + 2 * Math.max(0, i - 2)], below: 18 + 7 * Math.max(0, i - 2), lamp: .3} : null, scream: i < 1 ? 1 : .25, wings: i < 2 ? [2, 2] : [.6, .6], whole: i, n: n++, heads: JSON.parse(JSON.stringify(heads))} }
+}
+
+// The same in his room: what he looks like comes from above, what the room does with it from here. The near bats are gone at the first scream, the far ones are awake. Every crack has its blood on the floor, its breath of wind and its sound, the last one the most of all
+export function* breaks(me) {
+  const {s} = me; me.hush("left", "mid", "right", "armR"); s.wicks = {...s.wicks}; scares(me); me.flock.filter(b => b.r.x > 0 && b.mode === "hang").forEach((b, i) => me.run((function* () { yield 3 + 2 * i; b.wake = 1 })()))
+  let was = 0; for (const g of growing()) {
+    const {heads, last, whole, n, reach, base, ...o} = wrings(g), {left, mid, right} = heads; Object.assign(s.left, left, {over: null}); Object.assign(s.mid, mid, {read: 0}); Object.assign(s.right, right); const {book, ...rest} = o
+    Object.assign(s, rest, {sag: 0, tails: 0, breath: 0, chest: 0}); s.book = {...s.book, turning: 0, glow: 0, edge: false, lies: false, none: false, ...book}
+    if (n === 0) me.onSound?.("scream")
+    if (g.bones > was) { was = g.bones; const [x, y] = base, end = was === JOINTS; me.onSound?.("crack", was); for (let i = 0; i < (end ? 14 : 4 + (was >> 1)); i++) me.puff(x - CX - 4, y - GY + 4 * me.rand(), {vx: -.6 - (end ? 3 : 2) * me.rand(), vy: -1.6 * me.rand() - (end ? 1 : .2), g: .24, slow: .97, life: 30, m: i % 3 ? M.throat : M.eye, lift: 1, floor: GY + 4 + 8 * me.rand()}); if (end || was === 1) me.air.blows({x, y, dir: 1, k: end ? 1.5 : .5, long: 5, fast: 30, far: end ? 220 : 90}) }
+    yield 1
+  }
 }

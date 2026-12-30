@@ -107,16 +107,15 @@ export function waxes(i, cut) {
 // Gives for one candle: low, the first row below the cut in each column, l and r, its edges, mid, where its wick is, and sunk, how much lower the flame is on the stump than it was on the candle
 export function sliced(i, k, cut) {
   if (!cut || (cut.i ?? 1) !== i || !cut.only.includes(k)) return null
-  const [x, y, h, w] = GROUPS(0, 0)[i].list[k], [x0, y0, fall = 0, face = .5] = cut.line, l = x - Math.floor(w / 2), r = l + w - 1, c = (l + r) / 2, low = X => Math.round(y0 + (c - x0) * fall + (Math.max(l, Math.min(r, X)) - c) * face), mid = x + (w % 2 ? 0 : -1), top = cut.tops?.[k]
+  const [x, y, h, w] = GROUPS(0, 0)[i].list[k], [x0, y0, fall = 0, face = .5] = cut.line, l = x - Math.floor(w / 2), r = l + w - 1, c = (l + r) / 2, low = X => Math.round(y0 + (c - x0) * fall) + Math.floor((Math.max(l, Math.min(r, X)) - l) * face) - 1, mid = x + (w % 2 ? 0 : -1), top = cut.tops?.[k]
   return {k, l, r, w, mid, y, p: y - h + 1, low, top, home: !!top && !top[0] && !top[1] && !top[2], warm: cut.warm?.[k] ?? 1, sunk: low(mid) - 1 - (y - h + 1)}
 }
 // Without a flame wax only has the light of the others: dark at the foot, a little lighter above. The glow goes and comes between that and what it was
 const cooled = (c, j, v) => { const dull = 1.7 + .08 * Math.min(14, c.y - j); return dull + c.warm * (v - dull) }
-const FACE = [3.9, .8, .8]          // how pale the inside is, how much less so in the glow of its own flame, and on the low side
-// What stands: its old runs as far as they are below the cut, a face that falls, pale inside and red only as a skin (reference/candles, C1 to C3), and in the middle of it the wick. While the piece stands on it one sees nothing of all that
+// What stands: its old runs as far as they are below the cut, one clean slant, the same on all of them, a light line and nothing frayed, and in the middle of it the wick. While the piece stands on it one sees nothing of all that
 function stump(a, o, c) {
   const base = c.p + c.sunk; Object.assign(a, {keep: (X, j) => j >= c.low(X), whole: c.home, heat: (j, v) => cooled(c, j, c.top ? v : j < base ? 6.4 + (j - base) * .5 : glow(j - base, c.w))}); a.candle(o); a.keep = a.heat = null; a.whole = false
-  const m = (c.l + c.r) / 2; for (let X = c.l; X <= c.r; X++) { const edge = X === c.l || X === c.r, n = edge ? 1 : 2; for (let e = 1; e <= n; e++) a.put(X, c.low(X) - e, edge ? 4.8 + 1.4 * c.warm : FACE[0] - FACE[1] * c.warm - (X > m ? FACE[2] : 0) + (e > 1 ? .5 : 0), edge ? 0 : 2) }
+  for (let X = c.l; X <= c.r; X++) a.put(X, c.low(X) - 1, 5.9 + .9 * c.warm - (X - c.l) * .14, 0)
   if (!c.top) a.black.push([c.mid, base - 1])
 }
 // One piece that's cut off, to be laid at the group's place, moved by its own dx, dy. It leans round the middle of its cut: its rows go aside, and its columns up and down
@@ -128,7 +127,7 @@ export function piece(i, k, cut) {
 export function tumbled(i, k, cut, turn) {
   const c = sliced(i, k, cut), [x, y, h, w] = GROUPS(0, 0)[i].list[k], a = new Lump(-34, -36, 68, 56), b = new Lump(-16, -16, 32, 32), r = turn * Math.PI / 180, cos = Math.cos(r), sin = Math.sin(r), foot = c.low(c.mid), my = (c.p + foot) / 2 - .5, mx = (c.l + c.r) / 2
   Object.assign(a, {keep: (X, j) => j < foot, heat: (j, v) => cooled(c, j, v)}); a.candle({x, y, h, w, ...LUMPS[i].how[k]}); a.keep = a.heat = null
-  for (let j = -16; j < 16; j++) for (let X = -16; X < 16; X++) { const u = X * cos + j * sin, d = -X * sin + j * cos, px = Math.round(mx + u), py = Math.round(my + d), v = a.at(px, py); if (v < 0) continue; const face = py === foot - 1; b.put(X, j, face ? 3.4 - .8 * u * sin / (w / 2) : v * .45 + 2.1 - 1.3 * u * sin / (w / 2), face ? 2 : 0) }
+  for (let j = -16; j < 16; j++) for (let X = -16; X < 16; X++) { const u = X * cos + j * sin, d = -X * sin + j * cos, px = Math.round(mx + u), py = Math.round(my + d), v = a.at(px, py); if (v < 0) continue; const face = py === foot - 1; b.put(X, j, face ? 6.2 : v * .45 + 2.1 - 1.3 * u * sin / (w / 2), 0) }
   const at = [c.mid - mx, c.p - 1 - my], wick = [Math.round(at[0] * cos - at[1] * sin), Math.round(at[0] * sin + at[1] * cos)]; b.black.push(wick); return Object.assign(b.sheet(LUMPS[i].lit), {wick})
 }
 // How far the flame on a cut candle has gone from its old place: with the piece, or down to the stump
