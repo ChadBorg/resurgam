@@ -7,25 +7,22 @@ const STEEL = M.pelt, SILVER = M.claw, RED = M.eye, WET = M.throat
 const S5 = p => smooth(p, 5), flip = (p, d) => p.map(([a, b]) => [a * d, b])
 export function sleeves(view) { const s = new Sheet(248, 216, 0, 0); for (const l of ARMS[view]) limb(l).sleeve(s); return s }
 // How the sword stands in the picture in which he looks at it: its head has thrown itself round to his thumb, its wings have hooked their claws into his fist, and behind that its back bends the other way; two of its bones have slipped
-const RAGE = {turn: [[4, 0], [12, 17], [34, 17], [100, -30]], slips: [0, 0, 2.8, 0, 0, -2.8, 0, 0]}
+const RAGE = {turn: [[4, 0], [12, 17], [34, 17], [100, -30]], slips: [0, 0, 3.4, 0, 0, -3.2, 0, 0]}
 const FED = {blood: 1, crack: 3, bite: 1, lit: .6, heat: .4}          // the sword as it is since it has bitten and bled
 const ARMS = {
-  look: [{S: [83, 90], E: [104, 154], F: [58, 144], z: 1.3, aim: 90, kind: "folds", sword: {...FED, eyes: 1, scream: 1, gem: 1, wings: [2, 2], hold: 15, away: .94, rage: RAGE}}],
+  look: [{S: [83, 90], E: [104, 142], F: [58, 131], z: 1.3, aim: 90, kind: "folds", sword: {...FED, heat: 1, eyes: 1, scream: 1, gem: 1, wings: [2, 2], hold: 14, away: .9, rage: RAGE}}],
   up: [{S: [84, 121], E: [58, 96], F: [123, 58], z: 1.1, aim: 90, view: "long", kind: "reach", tall: 70, sword: {...FED, hold: 0}}, {S: [164, 121], E: [190, 96], F: [125, 77], z: 1.1, aim: 90, view: "long", kind: "reach", left: false, tall: 70}],
-  down: [{S: [86, 108], E: [80, 130], F: [120, 102], z: 1.1, aim: 270, view: "cut", kind: "folds"}, {S: [162, 108], E: [168, 130], F: [128, 91], z: 1.1, aim: 270, view: "cut", kind: "folds", left: false}],
-  through: [{S: [88, 126], E: [86, 156], F: [118, 158], z: 1.2, aim: 270, view: "cut", kind: "folds"}, {S: [160, 126], E: [162, 156], F: [130, 148], z: 1.2, aim: 270, view: "cut", kind: "folds", left: false}]}
-// The blade as it comes at us, edge first: small at his hands, large at its point. u: how far along it, 0 at the guard, 1 at the point; v: across, 1 is its edge there
-const NEAR = 1.27, comes = ({x = MID, y = 124, end = 214, w = 8.4} = {}) => { const p = u => u * (NEAR - 1) / (NEAR - u), big = u => NEAR / (NEAR - u); return {p, big, half: u => w * big(u) * halved(u), at: (u, v = 0) => [x + v * w * big(u) * halved(u), y + (end - y) * p(u)]} }
-const HALVES = [[0, .92], [.5, 1], [.66, .95], [.78, .78], [.88, .5], [.95, .24], [1, 0]], halved = t => { for (let i = 1; i < HALVES.length; i++) if (t <= HALVES[i][0]) { const [a, v] = HALVES[i - 1], [b, w] = HALVES[i]; return v + (w - v) * (t - a) / (b - a) } return 0 }
-const SIGNS = [[.3, [[[-4, 0], [-2, -2], [2, -2], [4, 0], [2, 2], [-2, 2], [-4, 0]], [[-1, 0], [1, 0]]]], [.58, [[[3, -2], [0, -2], [-2, -1], [-3, 0], [-2, 1], [0, 2], [3, 2]], [[0, 0], [2, 0]]]], [.77, [[[4, 0], [1, -1], [-1, -1], [-2, 0], [-1, 1], [1, 1], [4, 0]]]]]
+  down: [{S: [86, 108], E: [74, 142], F: [125, 146], z: 1.15, aim: 90, view: "long", kind: "folds", sword: {...FED, eyes: 1, hold: 0, away: .1, wings: [1, 1]}}, {S: [162, 108], E: [174, 142], F: [121, 166], z: 1.15, aim: 90, view: "long", kind: "folds", left: false}],
+  through: [{S: [88, 126], E: [80, 160], F: [119, 180], z: 1.2, aim: 270, view: "cut", kind: "leans"}, {S: [160, 126], E: [168, 160], F: [129, 169], z: 1.2, aim: 270, view: "cut", kind: "leans", left: false}]}
+// The blade as it comes at us, edge first: small at his hands, large where it's near, the point nearest of all. q: how far on its way in the picture between y (at the guard) and end (the point)
+const comes = ({x = MID, y = 108, end = 34, w = 4.6, near = 21, point = .74} = {}) => { const half = q => q < point ? w + (near - w) * (q / point) ** 1.35 : near * Math.max(0, (1 - q) / (1 - point)) ** .82; return {half, at: (q, v = 0) => [x + v * half(q), y + (end - y) * q]} }
+const EYE_SIGN = [[[-4, 0], [-2, -2.4], [0, -3], [2, -2.4], [4, 0], [2, 2.4], [0, 3], [-2, 2.4], [-4, 0]]], HORNS = [[[3, -2.6], [0, -2.6], [-2, -1.6], [-3, 0], [-2, 1.6], [0, 2.6], [3, 2.6]]], DROP = [[[5, 0], [1.4, -1.6], [-1, -1.8], [-2.4, 0], [-1, 1.8], [1.4, 1.6], [5, 0]]]
 function edge(s, o) {
-  const {at, big, half} = comes(o), N = 40, ts = Array.from({length: N + 1}, (_, i) => i / N), side = (d, k = 1) => ts.map(t => at(t, d * k)), mid = ts.map(t => at(t))
-  s.group(() => { s.poly([...side(-1), ...side(1).reverse()], STEEL, {flat: true, lift: -3}); s.poly([...side(-1), ...mid.slice().reverse()], STEEL, {flat: true, lift: 1.6}); s.poly([...side(-1), ...side(-1, .62).reverse()], STEEL, {flat: true, lift: -.6}); s.poly([...side(1), ...side(1, .62).reverse()], STEEL, {flat: true, lift: -5}) }, M.batRim, .4)          // two faces that fall away from the edge, one in the light and one in the dark, each with its hollow
-  for (const t of [.12, .24, .36, .48, .6, .71, .81]) { const k = .02 + .012 * big(t); for (const d of [-1, 1]) { s.line([at(t - k, d), at(t, d * .5), at(t + k, 0)], .8 + .3 * big(t), M.dark, {flat: true, lift: 0}); s.line([at(t - k + .012, d), at(t + .012, d * .5), at(t + k + .012, 0)], 1, d < 0 ? M.batRim : STEEL, {lift: d < 0 ? -.6 : -1}) } }          // the joints of the puzzle, wider apart the nearer they are
-  for (const [t, strokes] of SIGNS) for (const d of [-1, 1]) { const g = big(t) * .62; for (const p of strokes) s.line(p.map(([u, v]) => { const [x, y] = at(t); return [x + d * half(t) * .5 + v * g * .62, y - u * g] }), .6 + .28 * big(t), RED, {lift: d < 0 ? 1.4 : .2}) }
-  for (const [a, b] of [[0, .2], [.38, .5], [.66, .7]]) for (const d of [-1, 1]) s.line([at(a, d * .5), at(b, d * .5)], 1, RED, {lift: -1.6})
-  for (const d of [-1, 1]) s.line(side(d), d < 0 ? 1.4 : 1, d < 0 ? SILVER : M.batRim, {lift: d < 0 ? 1.4 : .6})
-  s.line(mid, ts.map(t => .9 + .55 * big(t) * halved(t)), SILVER, {lift: 4.4})          // the edge itself, that is the line it will cut
+  const {at, half} = comes(o), N = 60, ts = Array.from({length: N + 1}, (_, i) => i / N), side = (d, k = 1) => ts.map(t => at(t, d * k)), mid = ts.map(t => at(t)), face = (d, a, b, lift) => s.poly([...side(d, a), ...side(d, b).reverse()], STEEL, {flat: true, lift})
+  s.group(() => { face(-1, 0, 1, 4.4); face(1, 0, 1, -2.4); face(-1, .56, 1, 2); face(1, .56, 1, -4.2) }, M.batRim, .6)          // two faces that fall away from the edge, one in the light and one in the dark, and each ends in a bevel
+  for (const t of [.09, .19, .31, .46, .66]) { const h = half(t), k = .02 + .0036 * h; for (const d of [-1, 1]) { const V = m => [at(t - k + m, d), at(t - k * .1 + m, d * .56), at(t + k + m, 0)]; s.line(V(0), h > 12 ? 1.6 : 1, M.dark, {flat: true}); s.line(V(h > 12 ? .018 : .012), 1, d < 0 ? M.batRim : STEEL, {lift: d < 0 ? 0 : -.4}) } }          // the joints of the puzzle, wider apart the nearer they are
+  for (const [t, strokes, k] of [[.14, DROP, .5], [.385, HORNS, 1], [.7, EYE_SIGN, 2.1]]) for (const p of strokes) { const g = k * 1.5, [x, y] = at(t), q = p.map(([u, v]) => [x + v * g, y + u * g * Math.sign((o?.end ?? 0) - (o?.y ?? 99))]); s.line(q, .8 + .9 * k, WET, {lift: 1}); s.line(q, .6 + .5 * k, RED, {lift: 1.4}) }          // the signs, burning, across both faces
+  s.line(side(1), 1, M.batRim, {lift: .4}); s.line(side(-1), ts.map(t => .8 + .05 * half(t)), SILVER, {lift: 1.8}); s.line(mid, ts.map(t => Math.min(3, .9 + .1 * half(t))), SILVER, {lift: 4.6})          // the edge itself, that is the line it will cut
 }
 // The guard seen over the blade: the crown of its head, the wings thrown out to both sides, claws ahead, and its eyes on us
 function guard(s, x, y, k) {
@@ -39,7 +36,7 @@ function guard(s, x, y, k) {
 export function chop({view = "look", blade = 1} = {}) {
   const s = new Sheet(248, 216, 0, 0), hands = () => { for (const l of [...ARMS[view]].reverse()) limb(l).hand(s) }
   hands(); if (!blade) return s
-  if (view === "down") { edge(s, {y: 122, end: 214, w: 8.4}); guard(s, MID, 118, .9) }
-  if (view === "through") { edge(s, {y: 172, end: 250, w: 9}); guard(s, MID, 168, 1) }
-  return s
+  const o = new Sheet(248, 216, 0, 0); if (view === "down") edge(o, {y: 112, end: 34}); if (view === "through") { edge(o, {y: 200, end: 290, w: 7, near: 26}); guard(o, MID, 197, .96) }
+  if (blade === 2) for (let i = 0; i < o.data.length; i += 4) if (o.data[i]) { o.data[i] = M.white; o.data[i + 1] = o.data[i + 2] = 128; o.data[i + 3] = 255 }          // 2: only its shape, all white, to know which dots are its own
+  return s.lay(o, 0, 0)
 }
