@@ -406,7 +406,53 @@ const STUCK = {long: [[[
   "..rFFfffdrk....",
   ".rFFfffdrk.....",
   ".rfffffdrk.....",
-  ".rfffffdrk....."], 0, 55]], bent: [[[
+  ".rfffffdrk....."], 0, 55]], hook: [[[
+  "......rrrrk..",
+  "....rrFFFfdk.",
+  "...rFFFFffddk",
+  "..rFFFFfffddk",
+  ".rFFFffffdddk",
+  ".rdfffddddkk.",
+  ".rFddddrkk...",
+  "rFFFfddrk....",
+  "rFFfffdrk....",
+  "rFcfffdk.....",
+  "rccCffdk.....",
+  ".ccCCDdk.....",
+  ".ccCCDk......",
+  "..ccCDk......",
+  "..cCCDk......",
+  "...cCDk......",
+  "....cDk......",
+  "....ck......."], 5, 25], [[
+  "......rrrrk..",
+  "....rrFFFfdk.",
+  "..rrFFFFffddk",
+  ".rFFFFFfffddk",
+  "rFFFfffffdddk",
+  "rdfffddddkk..",
+  "rFddddrkk....",
+  "FFFfddrk.....",
+  "FFfffdrk.....",
+  "ccfffdk......",
+  "ccCfddk......",
+  "ccCCDk.......",
+  "cCCDk........",
+  "cCCDk........",
+  "cCDk.........",
+  "cDk..........",
+  "cDk..........",
+  "ck..........."], 6, 25], [[
+  "......rrrrk..",
+  "....rrFFFfdk.",
+  "...rFFFFffddk",
+  "..rFFFfffdddk",
+  "..cFFffddddk.",
+  "..ccfddddkk..",
+  "..ccCDdkk....",
+  "..cCDkk......",
+  "..cDk........",
+  "..ck........."], 5, 25]], bent: [[[
   "....rrrr...",
   "..rrFFFFr..",
   ".rFFFFFfdr.",
@@ -489,11 +535,12 @@ const STUCK = {long: [[[
   "rFfffddr",
   "rFfffddr",
   "rffffddr"], 6, 47]]}
-function stuck(s, [x, y], up, grow, top, turned = [0, 0, 0]) {          // top: the one that hangs over the edge, the others stand behind the doors. turned: how far each of them is iron, from the claw down (the first, the long one, the third)
+function stuck(s, [x, y], up, grow, top, turned = [0, 0, 0]) {          // top: the one that has forced its way out between the teeth and hooks over the door, the others stand behind the doors. turned: how far each of them is iron, from the claw down (the first, the long one, the third)
   const X = Math.round(x), Y = Math.round(y), at = (a, b, m, l) => s.put(X - a + s.ox, Y + b + s.oy, m, 0, 0, l), iron = (a, b, i) => at(a, b, M.steel, (i - 2) * 2 + .1), n = Math.max(0, Math.min(2, Math.round(up))), FUR = {r: [M.rim, 1.6], f: [M.pelt, 1], F: [M.pelt, 5], d: [M.pelt, -5], c: [M.claw, 7], C: [M.claw, 4], D: [M.claw, .4]}, STEEL = {F: 3, f: 2, d: 1, c: 6, C: 4, D: 2}
-  for (const [k, name, art, m] of [[1, "tip", 0, 2], [2, "long", 0, 1], [0, "bent", n, 0]]) { const bent = name === "bent", g = grow[k], up = bent ? g < .2 : top && g >= .15; if (up !== top || bent && g >= .6 || !bent && !top && g > .8) continue; const [rows, left0, high0] = STUCK[name][art], go = bent ? 0 : g * g * (3 - 2 * g), left = left0 + Math.round(go * (name === "long" ? 3 : 2)), high = high0 - Math.round(go * (name === "long" ? 8 : -1)), last = up && !bent ? Math.round(17 + 5 * Math.max(0, .5 - g)) : 99, till = turned[m] * rows.length, claw = 9
+  for (const [k, name, art, m] of [[1, "tip", 0, 2], [2, "long", 0, 1], [0, "bent", n, 0]]) { const bent = name === "bent", g = grow[k], up = bent ? g < .2 : top && g >= .15; if (up !== top || bent && g >= .6 || !bent && !top && g > .8) continue; const [rows, left0, high0] = STUCK[bent && top ? "hook" : name][art], go = bent ? 0 : g * g * (3 - 2 * g), left = left0 + Math.round(name === "long" ? go * 3 - (1 - go) : go * 2), high = high0 - Math.round(go * (name === "long" ? 8 : -1)), last = up && !bent ? Math.round(17 + 5 * Math.max(0, .5 - g)) : 99, till = turned[m] * rows.length, claw = 9
     rows.forEach((r, j) => { if (j >= last) return; let seen = 0; const hard = name === "bent" ? rows.length - j < till : j < till, first = r.search(/[^.]/); [...r].forEach((c, i) => { if (c === ".") return; const lame = (((j - claw - Math.round((i - first - 4) * (name === "long" ? .4 : 0) - Math.abs(i - first - 4) * .3)) % 6) + 6) % 6; const a = i - left, b = j - high; if (c === "k") iron(a, b, 0); else if (!hard) at(a, b, ...FUR[c]); else iron(a, b, c === "r" ? (seen++ ? 3 : 5) : "cCD".includes(c) ? STEEL[c] : j < claw + 1 ? STEEL[c] : lame === 0 ? 0 : lame === 1 ? 4 : STEEL[c]) }) }) }
-  if (top && grow[0] < .2) { const drip = [-10, -11, -13][n]; if (n < 2) for (let b = [-21, -23][n]; b < -8; b++) { at(drip, b, M.tongue, b % 7 === 0 ? 6 : 4); if (b < -16) at(drip + 1, b, M.tongue, 2) } for (const [a, b, l] of [[-4, -34, 5], [-4, -33, 5], [-5, -33, 4], [-4, -32, 4], [-13, -33, 5], [-13, -32, 4], [-12, -32, 3], [-13, -31, 4]]) at(a, b, M.tongue, l) }          // where the edge has bitten in. One run, along his finger, off the claw and down the door. Not down the seam
+  if (top && grow[0] < .2) STUCK.bent[2][0].forEach((r, j) => [...r].forEach((c, i) => c !== "." && at(i - 14, j - 42, ...FUR[c === "k" ? "d" : c])));          // his first finger is pressed flat up there
+  if (top && grow[0] < .2) { const drip = [-1, -6, -3][n], from = [-7, -7, -15][n]; for (let b = from; b < -1; b++) at(drip, b, M.tongue, b % 5 === 0 ? 6 : 4); for (const [a, b, l] of [[1, -26, 5], [2, -26, 4], [-1, -26, 3], [3, -24, 5], [4, -23, 4], [5, -23, 5], [6, -22, 4], [5, -21, 5], [-4, -34, 5], [-4, -33, 5], [-5, -33, 4], [-4, -32, 4]]) at(a, b, M.tongue, l) }          // where the edges have bitten in, and one run off the claw and down the door
 }
 // One arm, sleeve and hand, for one moment. d: 1 is the arm on the right of the picture, -1 the other one.
 // what: "hold" the edge of the book, "page" a claw over the page, "lid" the cover going over, "rests" flat on the closed book,
