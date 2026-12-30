@@ -13,8 +13,8 @@ import {arm, near, feels, gloved, plates, rests, NEAR, RING, OPENS, SHUT, PUSH, 
 export const PLAYS = true
 // The glove as he wears it from then on, see worn.js
 export const IRON = {lit: .6}
-// What one hears and what the hand that holds the device feels: [picture, sound, how loud, feel]
-export const SAYS = [[RING, "click", .8, "tap"], [RING + 3, "hooked", .7], [RING + 5, "wet", .4], [OPENS - 1, "rips", .9], [OPENS + 1, "pried", .8, "tap"], [SHUT, "gnaws", 1, "thud"], [SHUT + 1, "wet", .9], [SHUT + 7, "breath", 1], [PUSH, "split", .5], [ROLLS, "click", .7], [ROLLS + 3, "gnaws", .6, "tap"], [BURST - 4, "split", .8], [BURST, "splinter", 1, "pulse"], [BURST, "crack", 1], [BURST + 2, "wet", .8], [TAKES, "locks", .9, "tap"], [SLAMS[0], "plate1", 1, "tap"], [SLAMS[1], "plate2", 1, "tap"], [SLAMS[2], "plate3", 1, "tap"], [SLAMS[3], "plate4", 1, "thud"], [BARS, "hooked", 1], [SKIN, "rips", .5], ...PAINS.map(([t, name, much]) => [t, name, much, name === "claws" ? "pulse" : name === "beat" ? "tap" : undefined])]
+// What one hears and what the hand that holds the device feels: [picture, sound, how loud, feel]. The shot stays the loudest thing in the whole scene (-12 dB), nothing here goes over -14
+export const SAYS = [[RING, "click", .8, "tap"], [RING + 3, "hooked", .7], [RING + 5, "wet", .4], [OPENS - 1, "rips", .9], [OPENS + 1, "pried", .8, "tap"], [SHUT, "gnaws", .44, "thud"], [SHUT + 1, "wet", .5], [SHUT + 7, "breath", 1], [PUSH, "split", .5], [ROLLS, "click", .7], [ROLLS + 3, "gnaws", .46, "tap"], [BURST - 4, "split", .8], [BURST, "splinter", .8, "pulse"], [BURST, "crack", .8], [BURST + 2, "wet", .8], [TAKES, "locks", .8, "tap"], [SLAMS[0], "plate1", .8, "tap"], [SLAMS[1], "plate2", .66, "tap"], [SLAMS[2], "plate3", .62, "tap"], [SLAMS[3], "plate4", .54, "thud"], [BARS, "hooked", .8], [SKIN, "rips", .24], ...PAINS.map(([t, name, much]) => [t, name, much * .5, name === "claws" ? "pulse" : name === "beat" ? "tap" : undefined])]
 const LAP = -34, WHOLE = ["x", "y", "tip"]
 //   from one way of holding his heads to another, over n pictures; what it isn't told stays
 const turnsTo = (me, parts, n) => { const from = Object.fromEntries(Object.keys(parts).map(k => [k, {...me.s[k]}])); me.run((function* () { for (let i = 1; i <= n; i++) { for (const [w, o] of Object.entries(parts)) for (const a in o) { const v = lerp(from[w][a] || 0, o[a], ease.both(i / n)); me.s[w][a] = WHOLE.includes(a) ? Math.round(v) : v } yield 1 } })()) }
@@ -23,7 +23,8 @@ export function* wears(me, g) {
   const dims = n => g.glow(-40 + 3 * Math.max(0, n - OPENS), -76 + 3 * Math.max(0, n - OPENS), 60, n < RING ? 1.1 : 0)          // the light clads.js had on it goes with his hand and dies down as the ring shuts, so that it's dark by the time the picture comes near
   me.up = true; s.band = null; s.lowR = 0
   for (let n = 0; n < HOME; n++) {
-    const a = arm(n); Object.assign(s, feels(was, n)); s.near = near(n) ? {...NEAR} : null
+    me.t = 2000 + n; s.still = .5; const a = arm(n); Object.assign(s, feels(was, n));          // the fires stay at half, as in clads.js
+    s.near = near(n) ? {...NEAR} : null
     for (const [t, sound, much, feel] of SAYS) if (t === n) { me.onSound?.(sound, much); if (feel) me.onFeel?.(feel) }
     if (n === BURST) me.air.blows({x: CX, y: GY - 60, k: .8, long: 7, fast: 9, far: 170});
     if (n < OPENS) { g.aim = a.aim; g.grip = a.grip; g.cock = g.pull = g.squeeze = g.raise = 0; const lays = only => g.put(g.over, () => gloved({n, only}), -CX, -GY, "glove" + only + n); const bat = rests(n); lays("under"); for (const [list, of] of [[g.back, bat.back], [g.over, bat.over]]) for (const r of of) g.put(list, r.make, r.x, r.y, r.key); lays("over"); dims(n); g.show() } else {
