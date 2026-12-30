@@ -4,10 +4,9 @@
 // n: the picture, 24 a second. 0 is the staff as staff.js draws it, LONG the grand one as grander.js draws it. 0,0 is where its foot stands
 import {MAT as M, Sheet, grain, smooth} from "./paint.js"
 import {staff, crystal, visage, wood, TWIGS, SLIPS, SIGN, ORB, STANDS, END, LEG} from "./staff.js"
-import {set} from "./room-life.js"
-import {LIE, UNDER} from "./scene.js"
 import {grander, stone, scream} from "./grander.js"
 import {hides, HIDES} from "./hides.js"
+import {ash, rests} from "./great.js"
 const mix = (a, b, k) => a + (b - a) * k, two = (a, b, k) => a.map((v, i) => mix(v, b[i], k)), clamp = k => Math.max(0, Math.min(1, k)), ease = k => { k = clamp(k); return k * k * (3 - 2 * k) }, R = Math.PI / 180
 const keys = (l, t) => { let i = 0; while (i < l.length - 1 && l[i + 1][0] <= t) i++; if (t <= l[0][0]) return l[0][1]; if (i === l.length - 1) return l[i][1]; const [a, x] = l[i], [b, y] = l[i + 1], k = (t - a) / (b - a); return Array.isArray(x) ? two(x, y, k) : mix(x, y, k) }
 export const LONG = 98
@@ -96,7 +95,7 @@ function skin(s, n, [x0, y0]) {
   } }, M.dark, 0)
 }
 // Then it falls the length of the neck and is caught: where its upper end is, by picture. The last thing that comes are the signs, from the top down
-const NARROW = HIDES.find(h => h.key === "narrow"), HOME = [NARROW.x + NARROW.fall[0], NARROW.y + NARROW.fall[1]], SLIDES = [[80, 0], [82, .1], [84, .45], [86, 1.06], [88, .96], [90, 1]], BURNS = [[86, 0], [97, 60]], RESTS = 87          // from this picture on it hangs, stands and looks as grander.js draws it
+const NARROW = HIDES.find(h => h.key === "narrow"), HOME = [NARROW.x + NARROW.fall[0], NARROW.y + NARROW.fall[1]], SLIDES = [[80, 0], [82, .1], [84, .45], [86, 1.06], [88, .96], [90, 1]], BURNS = [[86, 0], [97, 60]], SETTLES = [[87, 0], [89, .5], [92, -.3], [95, 0]], RESTS = 87          // from this picture on it hangs, stands and looks as grander.js draws it
 // chin: where it sits on the neck, back: how far it's thrown back
 const there = (s, [x, y], k, back, draw) => { const c = Math.cos(back * R), q = Math.sin(back * R); s.straight(); s.m = [k * c, k * q, -k * q, k * c, x + 43.5 * k * q, y - 43.5 * k * c]; s.s = k; draw(); s.straight() }
 // The skin of the palm. Before it tears: stretched over the grand head that wants out, and one knows it already: its slanting brows, its fangs, the roots of horn and wing. No holes, the skin is still whole; only behind its eyes something glows. k: how far it bulges, seam: how far it has begun to split, 0 to 1
@@ -131,13 +130,13 @@ const remains = (s, n) => {
   for (const f of ["B", "F", "R", "L"]) { const l = fallen(f, n); if (l) s.group(() => { s.line(l.slice(0, 2), [3.4, 3], M.pelt, {lift: 1}); s.line(l.slice(1), [3.2, 2.4, 1.6, .7], M.claw, {tone: (x, y, t) => -1.6 + t}) }, M.batRim, -.7) }
 }
 export function bursting({n = 0, lit = 1, a = .5, b = .5} = {}) {
-  const s = new Sheet(W, H, 40, 194); if (n >= LONG) { s.lay(grander({lit, a, b}), 0, 0); remains(s, n); return s }
+  const s = new Sheet(W, H, 40, 194); if (n >= LONG) { s.lay(grander({lit, ...rests(0)}), 0, 0); remains(s, n); return s }
   const lean = keys([[56, LEAN], [64, 0]], n), old = draw => { s.turn(0, 0, lean); draw(); s.straight() }, front = keys(FRONT, n), burst = n >= TEARS, up = keys([[1, 0], [6, 40], [12, 40]], n), down = keys([[2, 0], [8, 26], [32, 26], [39, 60]], n)
   const size = keys(STONE, n), torn = f => (n < SNAPS[f] ? 0 : f === "B" ? 4 : 3), claw = f => { if (n >= DROPS[f]) return; finger(s, poseOf(f, n), {thin: f === "B" || f === "F" ? .4 : 0, torn: torn(f)}) }
   const new_ = (only, o = {}) => grander({lit, a, b, only, skins: false, ...o}), chin = keys(CHIN, n), back = keys(BACK, n), big = keys(BIG, n), spine = new_(["wood"]), hang = k => { const h = HIDES.find(o => o.key === k), u = n - RIPS[k].t; if (u >= 0) strip(s, h, u, RIPS[k].side, n, {signs: 2.4 * (u - 12)}) }
   const kc = big * Math.cos(back * R), kq = big * Math.sin(back * R), slid = keys(SLIDES, n), cheek = [kc * 15.6 - kq * (39 - 43.5) + chin[0], kq * 15.6 + kc * (39 - 43.5) + chin[1]]          // where the skin is held: at the corner of its jaw
   const top = ([x, y], up, k = 1) => [x + up * k * Math.sin(back * R), y - up * k * Math.cos(back * R)]
-  if (n >= RESTS) { s.lay(grander({lit, a, b, more: {upto: {narrow: Math.round(keys(BURNS, n))}}}), 0, 0); remains(s, n); return s }
+  if (n >= RESTS) { s.lay(grander({lit, ...rests((n - LONG) / 24), rock: keys(SETTLES, n), more: {upto: {narrow: Math.round(keys(BURNS, n))}}}), 0, 0); remains(s, n); return s }
   if (n >= 57) hides(s, {back: true, only: []}); if (n >= 80) strip(s, NARROW, 40, 1, n, {X: mix(cheek[0], HOME[0], clamp(slid * 1.2)), Y: mix(cheek[1], HOME[1], slid), tied: n >= 85, signs: Math.round(keys(BURNS, n))})
   if (n >= 73) s.lay(new_(["wing"], {wings: keys(WING, n)}), 0, 0)
   for (const k of ["long", "low"]) hang(k)
@@ -171,17 +170,8 @@ export function bursting({n = 0, lit = 1, a = .5, b = .5} = {}) {
   old(() => { chips(s, n, 13, 3, -118, 5, 3, [M.ember, M.eye]); chips(s, n, 18, 6, -126, 6, 11, [M.ember, M.claw]); for (const [i, t] of [41, 44, 47, 50, 53].entries()) chips(s, n, t, 0, -50 + i * 9, 5, 20 + i); chips(s, n, TEARS, 2, -108, 12, 40, [M.pelt, M.lining, M.eye]) })
   return s
 }
-// ---- what the room does with it: he reads, his hand leaves the book and closes round the staff, and what happens in it happens because he squeezes. His nearest head looks at it once. Then he lets go, takes the book again and turns a page
+// What lies on the boards afterwards. k: how far it has burnt
+export const litter = ({k = 0}) => { const s = new Sheet(W, 32, 40, 8); remains(s, LONG); return k ? ash(s, k) : s }
 // The light its stone throws: a little more with every crack, most when the skull breaks out. It swells and sinks slowly, never on and off
-const SHINE = [[0, .36], [8, .55], [18, .9], [24, 1.05], [30, .9], [50, .8], [61, .55], [65, 1.35], [70, 1.2], [84, .8], [98, .55]]
+const SHINE = [[0, .36], [8, .55], [18, .9], [24, 1.05], [30, .9], [50, .8], [61, .55], [65, 1.35], [70, 1.2], [84, .8], [98, .45]]
 export const glows = n => { const k = keys(SHINE, n), up = keys([[14, 123], [26, 122], [62, 120], [66, 152], [98, 152]], n); return [{x: 43, y: 194 - up, z: 14 + 6 * k, r: 10 + 18 * k, k, own: 1}] }
-export const HOLDS = {elbow: [57, -43], wrist: [75, -63]}
-const TO = [[[61, -54], [45, -39], "swing", {}, 2], [[61, -56], [63, -36], "swing", {}, 2], [[60, -52], [74, -46], "swing", {}, 1], [[57, -45], [76, -58], "staff", {up: true, whole: 0, own: [19, -13], loose: 2}, 2], [HOLDS.elbow, HOLDS.wrist, "staff", {up: true, whole: 0, own: [17, -11], loose: 1}, 1]]
-const OTHER = {elbow: [54, -48], wrist: [30, -50]}, LOW = {x: 7, y: -38}, FIST = {whole: 0, up: true, own: [17, -11], loose: 0}
-export function* bursts(me, {called = () => false, on = () => {}, seen = () => {}} = {}) {
-  const {s} = me, {left: l, armL: a, armR: r, book: k} = s, B = {x: k.x, y: k.y}, RR = {elbow: [...r.elbow], wrist: [...r.wrist]}
-  me.hush("left", "armR"); me.stop("stone"); let i = 0
-  for (const [e, w, what, o, long] of TO) { set(a, e, w, what, o); const q = ease(++i / TO.length); set(r, two(RR.elbow, OTHER.elbow, q), two(RR.wrist, OTHER.wrist, q), q > .3 ? "hold" : r.what); Object.assign(k, {x: Math.round(mix(B.x, LOW.x, q)), y: Math.round(mix(B.y, LOW.y, q))}); yield long }
-  s.gone_staff = true
-  for (let n = 0; n <= LONG; n++) { const jolt = [5, 13, 41, 44, 47, 50, 53, 64].includes(n); set(a, HOLDS.elbow, [HOLDS.wrist[0], HOLDS.wrist[1] + (jolt ? 1 : 0)], "staff", FIST); if (n === TEARS) on(); s.event = {key: "burst" + n, make: () => bursting({n}), x: 40, y: 194, once: true, lamps: glows(n)}; seen(n); yield 1 }
-}

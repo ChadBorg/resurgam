@@ -4,6 +4,7 @@ import {PLAYS as WALLED} from "./walled.js"
 // name: [recordings (one of them, never the same twice), volume, side (-1 left, 1 right), how much its pitch may wander, and how high it is played if not as it was recorded]
 import {BEGUN} from "./has.js"
 import {PLAYS as FUSED} from "./fused.js"
+import {PLAYS as BURSTS} from "./clenches.js"
 import {PLAYS as OPENS} from "./opening.js"
 export const HOW = {
   slam: [["slam"], 1, -.05, 0], strike: [["strike"], 1, -.4, 0], cloth: [["cloth"], .65, 0, .08], laid: [["laid"], 1, 0, .04], page: [["page1", "page2", "page3"], .68, -.05, .06],
@@ -37,7 +38,7 @@ const GUN = ["hooked", "pried", "boom", "click", "locks", "wet", "beat", "screec
 const GRAND = ["heave1", "heave2", "heave3", "heart", "heart2", "tugs", "snaps", "howls", "hooks", "gags", "squelch", "sets"]
 // And those of the scene that opens another screen (opening.js, PLAYS)
 const SWORD = ["joint1", "joint2", "joint3", "joint4", "joint5", "joint6", "joint7", "joint8", "shriek", "ribs", "strikes", "bite", "sings", "slices", "falls", "cleft", "takes", "eats", "loose"]
-export const FILES = [...new Set([...Object.entries(HOW).filter(([n]) => (BEGUN || !GUN.includes(n)) && (BEGUN && FUSED || !GRAND.includes(n)) && (OPENS || !SWORD.includes(n))).flatMap(([, h]) => h[0]), ...ALWAYS.map(a => a[0]), BURNS[0]])]
+export const FILES = [...new Set([...Object.entries(HOW).filter(([n]) => (BEGUN || !GUN.includes(n)) && (BEGUN && (FUSED || BURSTS) || !GRAND.includes(n)) && (OPENS || !SWORD.includes(n))).flatMap(([, h]) => h[0]), ...ALWAYS.map(a => a[0]), BURNS[0]])]
 // The recordings of the wall. They're only fetched where the wall is (walled.js)
 export const STRUCK = [...new Set(Object.values(WALL).flatMap(l => l.map(s => s[1])))]
 // The cave's ear: hears what he does and has the shell play it. The shell sees to the rest: the switch and the volume in the settings, silence when nobody looks, a whisper while music plays
