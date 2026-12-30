@@ -271,7 +271,7 @@ def delivered():
     id_, at = give("before.bin"); read(id_); p.off(); p.on(); p.serve("go", lambda a: {})
     want("the PC began anew in between: believed, not sent again, and kept", (says(id_)["state"], due(), os.path.exists(at)), ("done", [], True))
     want("so \"again\" can still send it", (p.ask("go", "POST", f"/look/copy/{id_}/again", {})[1]["state"], due()), ("waiting", [id_])); p.off(); p.on(); p.serve("go", lambda a: {}); says(id_)
-    with instead(time, "time", lambda: real() + 8 * 86400): p.box.sweep()
+    with instead(time, "time", lambda: real() + 7.5 * 86400): p.box.sweep()
     want("until the sweep", os.path.exists(at), False)
     # The other way: sent with Naberius
     where = lambda c: os.path.join(p.at, "files", c * 16 + ".bin"); took = lambda c: p.ask("thor", "POST", "/took/" + c * 16, {})[0]
@@ -279,7 +279,7 @@ def delivered():
     p.up("go", "a" * 16, "a.bin", data, "thor"); want("fetched and taken: it goes at once", (p.raw("thor", "GET", "/file/" + "a" * 16)[1] == data, took("a"), os.path.exists(where("a")), offered()), (True, 200, False, []))
     p.up("go", "b" * 16, "b.bin", data, "thor"); want("taken, but never seen to be fetched: believed, not offered again, and kept", (took("b"), offered(), os.path.exists(where("b"))), (200, [], True))
     want("whoever it was for can still have it", p.raw("thor", "GET", "/file/" + "b" * 16)[1] == data)
-    with instead(time, "time", lambda: real() + 2 * 86400): p.box.sweep()
+    with instead(time, "time", lambda: real() + 9 * 86400): p.box.sweep()
     want("until the sweep", os.path.exists(where("b")), False)
     # It takes no room from anything new
     p.up("go", "c" * 16, "c.bin", data, "thor"); took("c"); id_, at = give("kept.bin"); says(id_); p.up("go", "d" * 16, "d.bin", data, "thor"); there = lambda: [os.path.exists(x) for x in (where("c"), at, where("d"))]; want("kept", there(), [True] * 3)
@@ -288,8 +288,35 @@ def delivered():
     p.off()
 
 
+def wrong_clock():
+    """A PC whose clock jumps throws nothing away because of it. From then on everything has its full time again, in the new time."""
+    data, real, day = random.Random(6).randbytes(30_000), time.time, 86400; off = [0]
+    with instead(time, "time", lambda: real() + off[0] * day):
+        for n, (before, after) in enumerate(((0, 400), (400, 0), (-400, 0))):
+            off[0] = before; p = PC(f"clock{n}", "go", "thor")
+            p.up("go", "a" * 16, "a.bin", data, "thor"); j = p.copy("go", "go:/a.bin", 0)["id"]; e = {**L.Box.ERRAND, "id": "e" * 16, "from": "go", "to": ["go"], "words": "x", "state": "done", "made": time.time(), "ended": time.time()}
+            p.box.errands[e["id"]] = e; p.box.save(e); half = os.path.join(p.at, "files", "b" * 16 + ".part"); L.keep(half, 1); os.utime(half, (time.time(),) * 2)
+            there = lambda: ([f["gone"] for f in p.box.files.values()], p.box.desk.jobs[j]["state"] in p.box.desk.OPEN if j in p.box.desk.jobs else None, list(p.box.errands), os.path.exists(half))
+            all_ = ([False], True, [e["id"]], True); off[0] = after; p.off(); p.on()
+            want(f"the clock goes from {before} to {after} days: nothing is thrown away", there(), all_)
+            off[0] += .3; p.box.sweep(); want("nor at the second sweep", there(), all_)
+            p.off(); p.on(); off[0] += .3; p.box.sweep(); want("nor after a start", there(), all_)
+            for _ in range(9): off[0] += 1; p.box.sweep()
+            want("half files go after their two days in the new time, the others stay", there(), (*all_[:3], False))
+            for _ in range(6): off[0] += 1; p.box.sweep()
+            want("a copy after its two weeks", there()[:3], ([False], False, [e["id"]]))
+            for _ in range(46): off[0] += 1; p.box.sweep()
+            want("and the rest after its own time", there()[:3], ([True], None, []))
+            p.off()
+        off[0] = 0; p = PC("clock", "go"); p.box.work = lambda e: None
+        for n, days in enumerate((400, 5)):
+            e = {**L.Box.ERRAND, "id": f"{n}" * 16, "from": "go", "to": ["go"], "words": "x", "state": "waiting", "made": time.time(), "until": time.time() + days * day}; p.box.errands[e["id"]] = e
+        p.box.next(); want("an errand that waits for more than a week by a wrong clock goes on, another one waits", [e["state"] for e in p.box.errands.values()], ["working", "waiting"])
+        p.off()
+
+
 begun = time.monotonic()
-for test in (one_name, held_open, once, odd_pieces, other_size, delivered):
+for test in (one_name, held_open, once, odd_pieces, other_size, delivered, wrong_clock):
     if not [o for o in only if o[0] != "-"] or test.__name__ in only:
         try:
             test()

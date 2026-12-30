@@ -2934,17 +2934,20 @@ class Desk:
 
     def sweep(self):
         self.book.trim()
-        now = time.time()
+        now, age = time.time(), self.box.age
         with self.box.news:
-            for j in [j for j in self.jobs.values() if j["state"] in self.OPEN and now - j["made"] > 14 * 86400]:
+            for j in list(self.jobs.values()):
+                if late := {k: now for k in ("made", "ended") if (j[k] or 0) > now + 3600}:
+                    self.change(j, **late)
+            for j in [j for j in self.jobs.values() if j["state"] in self.OPEN and age(j["made"]) > 14 * 86400]:
                 self.change(j, state="failed", ended=now, problem="gone", words="It couldn't go on for two weeks, so I stopped it.")
             over = [j for j in self.jobs.values() if j["state"] not in self.OPEN]
-            for j in [j for n, j in enumerate(reversed(over)) if n >= 100 or now - (j["ended"] or now) > 7 * 86400]:
+            for j in [j for n, j in enumerate(reversed(over)) if n >= 100 or age(j["ended"] or now) > 7 * 86400]:
                 self.unstore(j); del self.jobs[j["id"]]; gone(self.box.path("copies", j["id"]))
         with contextlib.suppress(OSError):
             for n in os.listdir(os.path.join(self.box.at, "store")):
                 at = os.path.join(self.box.at, "store", n)
-                if n not in self.jobs and now - os.path.getmtime(at) > 2 * 86400:
+                if n not in self.jobs and age(os.path.getmtime(at), at) > 2 * 86400:
                     gone(at)
 
 
@@ -3248,21 +3251,39 @@ class Box:
             self.turn += 1; self.poured.update(dict.fromkeys(ids, self.turn))
             self.news.notify_all()
 
+    def age(self, when, at=""):
+        """How long ago that was. A clock that was wrong makes nothing older: what was before it jumped counts from there. at: a file whose time may lie in the future because of that."""
+        if at and when > time.time() + 3600:
+            os.utime(at)
+        return time.time() - max(when, self.trusted)
+
     def sweep(self):
         """Old things go. What he got stays in his own folders."""
-        now = time.time()
+        now, was = time.time(), read(self.path("swept"), {})
+        last, self.trusted = (was[k] if isinstance(was, dict) and isinstance(was.get(k), (int, float)) else 1e18 for k in ("last", "trusted"))
+        if not now - 8 * 86400 < last < now + 3600 or self.trusted > now + 3600:          # it can't be told from a PC that was off for long
+            self.trusted = now
+        with contextlib.suppress(OSError):
+            keep(self.path("swept"), {"last": now, "trusted": self.trusted})
+        age = self.age
         with self.lock:
+            for e in list(self.errands.values()):
+                if (e.get("ended") or 0) > now + 3600:
+                    self.change(e, ended=now)
+            for f in list(self.files.values()):
+                if f["made"] > now + 3600:
+                    self.moved(f, False, made=now)
             done = [e for e in self.errands.values() if e["state"] not in OPEN]
             due = lambda e: any(i in self.files and set(self.files[i]["to"]) - set(self.files[i]["took"]) for i in e["files"])
-            for e in [e for n, e in enumerate(reversed(done)) if n >= 200 or now - (e.get("ended") or now) > (60 if due(e) else 30) * 86400]:
+            for e in [e for n, e in enumerate(reversed(done)) if n >= 200 or age(e.get("ended") or now) > (60 if due(e) else 30) * 86400]:
                 del self.errands[e["id"]]; gone(self.path("errands", e["id"]))
             for f in list(self.files.values()):
                 left = set(f["to"]) - set(f["took"])
-                if left and not f["gone"] and now - f["made"] > 60 * 86400:         # nobody came for it. Who sent it hears about that
+                if left and not f["gone"] and age(f["made"]) > 60 * 86400:         # nobody came for it. Who sent it hears about that
                     if f["own"]:
                         gone(f["path"])
                     self.moved(f, gone=True)
-                if now - f["made"] > 70 * 86400 or f.get("errand") and f["errand"] not in self.errands or not f.get("errand") and not left and now - f["made"] > 86400:
+                if age(f["made"]) > 70 * 86400 or f.get("errand") and f["errand"] not in self.errands or not f.get("errand") and not left and age(f["made"]) > 86400:
                     if f.get("own"):
                         gone(f["path"])
                     del self.files[f["id"]]; gone(self.path("files", f["id"]))
@@ -3270,7 +3291,7 @@ class Box:
             for n in os.listdir(folder):
                 at = os.path.join(folder, n)
                 with contextlib.suppress(OSError):
-                    if not n.endswith(".json") and n.split(".")[0] not in self.files and now - os.path.getmtime(at) > 2 * 86400:
+                    if not n.endswith(".json") and n.split(".")[0] not in self.files and age(os.path.getmtime(at), at) > 2 * 86400:
                         os.unlink(at)
         self.desk.sweep()
         self.served = {(i, h) for i, h in self.served if i in self.files or i in self.desk.jobs}
@@ -3462,7 +3483,7 @@ class Box:
             for e in list(self.errands.values()):
                 if self.bye.is_set() or len(self.running) >= self.ALIVE or sum(o["state"] == "working" for o in self.errands.values()) >= self.ATONCE:
                     return
-                if e["state"] == "waiting" and e["id"] not in self.running and (e.get("until") or 0) <= time.time():
+                if e["state"] == "waiting" and e["id"] not in self.running and not time.time() < (e.get("until") or 0) < time.time() + 8 * 86400:       # Claude's plan never keeps anybody waiting for longer
                     self.running[e["id"]] = None
                     self.change(e, state="working", begun=e["begun"] or time.time(), doing="", until=None)
                     threading.Thread(target=self.work, args=(e,), daemon=True).start()
