@@ -49,18 +49,11 @@ export class Cave {
   }
   // Whatever was told before there was somebody to hear it comes at once, in the middle of the line that sets its ear. So first he gets his hands, then he listens
   wire() {
-<<<<<<< HEAD
-    Shell.onCopy = j => this.copy(j); Shell.onForgot = ids => { for (const id of ids || []) this.jobs.delete(id) }; Shell.onTell = w => this.told(w); Shell.onNews = n => { this.heard?.(n); has.heard(n); this.wakes() }; Shell.onHe = h => this.he(h); Shell.onState = () => {}
-    Shell.onSense = s => { this.felt = s; this.hands?.feels(s); const was = this.heat; this.heat = s.heat || 0; if (was > 1 && this.heat < 2) this.rested = Shell.clock() + 1000 * APART; if (this.life) this.life.hot = this.heat; this.low = !!s.saver || !s.plugged && s.battery != null && s.battery < 16 }; Shell.sense?.(true)
-    Shell.onTight = () => this.lets(600e3)
-    this.hands = new Hands(this.root); if (this.felt) this.hands.feels(this.felt); this.hands.covers = on => this.covers(on); this.hands.onSound = (...a) => this.ear.says(...a); const on = s => /^(on|again)$/.test(s?.state), looks = s => { if (on(this.look) && !on(s)) calendar.streamed(); this.look = s; if (!this.opening.sees(s)) this.sights() }; Shell.onSight = looks; Shell.onNumbers = n => this.hands.numbers(n); Shell.onKeyboard = k => { if (!this.opening.touched()) this.hands.types(k) }; if (Shell.sight) looks(Shell.sight())
-=======
     this.hands = new Hands(this.root); if (this.felt) this.hands.feels(this.felt); this.hands.covers = on => this.covers(on); this.hands.onSound = (...a) => this.ear.says(...a)
-    Shell.onCopy = j => this.copy(j); Shell.onForgot = ids => { for (const id of ids || []) this.jobs.delete(id) }; Shell.onTell = (w, when) => this.told(w, when); Shell.onNews = n => { this.heard?.(n); this.wakes() }; Shell.onHe = h => this.he(h); Shell.onState = () => {}
+    Shell.onCopy = j => this.copy(j); Shell.onForgot = ids => { for (const id of ids || []) this.jobs.delete(id) }; Shell.onTell = (w, when) => this.told(w, when); Shell.onNews = n => { this.heard?.(n); has.heard(n); this.wakes() }; Shell.onHe = h => this.he(h); Shell.onState = () => {}
     Shell.onSense = s => { this.felt = s; this.hands?.feels(s); const was = this.heat; this.heat = s.heat || 0; if (was > 1 && this.heat < 2) this.rested = Shell.clock() + 1000 * APART; if (this.life) this.life.hot = this.heat; this.low = !!s.saver || !s.plugged && s.battery != null && s.battery < 16 }; Shell.sense?.(true)
     Shell.onTight = () => this.lets(600e3)
-    const looks = s => { this.ear.quiet = /^(on|again)$/.test(s.state); this.hands.show(s) }; Shell.onSight = looks; Shell.onNumbers = n => this.hands.numbers(n); Shell.onKeyboard = k => this.hands.types(k); if (Shell.sight) looks(Shell.sight())
->>>>>>> c72b6be0
+    const on = s => /^(on|again)$/.test(s?.state), looks = s => { if (on(this.look) && !on(s)) calendar.streamed(); this.look = s; if (!this.opening.sees(s)) this.sights() }; Shell.onSight = looks; Shell.onNumbers = n => this.hands.numbers(n); Shell.onKeyboard = k => { if (!this.opening.touched()) this.hands.types(k) }; if (Shell.sight) looks(Shell.sight())
   }
   // The hands for the other screen, as it is just now. While he opens it they wait (opening.js)
   sights() { const s = this.look || {state: "none"}; this.ear.quiet = /^(on|again)$/.test(s.state); this.hands.show(s) }
