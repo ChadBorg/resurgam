@@ -68,7 +68,7 @@ export function draw(stage, s) {
     }
     const l = (s.glow || calm)[i]; lamps.push({x: g.x + l.x, y: g.y - 20 - l.y, z: g.z * .5 + 9, r: (i > 1 && i < 6 && (s.goer || s.shelf) ? -1 : 1) * g.r * (1 - .3 * mine), k: g.k * .83 * l.k * (1 - .5 * mine) * (1 - .62 * hush), own: hot ? 1 : 0})          // the light comes from the very flames one sees. r below 0: he stands right before these, see light.js
   })
-  candles(true); for (const b of s.bats) if (b.kind && (!b.on || b.loose)) hanging(b)
+  candles(true); for (const b of s.bats) if (b.kind && (!b.on || b.loose) && !s.flash) hanging(b)
   for (const b of s.bats) if (b.under) bat(b)
   if (s.gap) { put("gap", () => { const e = new Sheet(3, 11, 0, 0); for (let i = 0; i < 3; i++) for (let j = 0; j < 11; j++) e.put(i, j, M.dark, 0, 0, i ? -.6 : -2); return e }, X + GAP[0], Y + GAP[1]) }
   if (s.kept) { const {out = 0, lit = 0} = s.kept, o = {out: q(out, 5), lit}; put("kept" + pose(o), () => kept(o), X + AT + NICHE.x, FLOOR + 3 + NICHE.y) }          // his own book, in its place or on the way
@@ -80,7 +80,7 @@ export function draw(stage, s) {
     if (g.k !== 0) { const {up = 0, ...h} = g, c = even({k: 1, turn: 0, lit, ...h}); him("stone" + pose(c), () => crystal(c), X - 85 + a, F + b - up); const k = Math.max(shine, .4 * lit); if (k > 0 && s.poured == null) lamps.push({x: X - 85 + a + (all < 2 ? 9 * way : 0), y: F + b, z: 14, r: 13 + 7 * k, k: .9 * k, own: 1}) } }
   if (s.staffX == null) staffs()
   for (const [i, r] of (s.runs || []).entries()) if (r.k > .06) { const o = {...r, k: q(r.k ?? 1, 24)}; put("run" + i + JSON.stringify(o), () => runner(o), X, Y) }          // the room's shadows lie on the floor: whatever stands on it stands over them
-  const sleep = s.bats.filter(b => b.on && !b.loose), hung = sleep.map(b => b.on).sort().join("") + (s.spring || ""); for (const b of sleep) hanging(b); put("chair" + hung, () => chair(hung), X, Y - 4, {lift: s.chairLift || 0}); for (const b of sleep) holds(b); put("skull", skull, X - 66, Y + 3 - (s.hop || 0)); candles("arms"); if (fore) goer(s.goer)
+  const sleep = s.bats.filter(b => b.on && !b.loose), hung = sleep.map(b => b.on).sort().join("") + (s.spring || ""); for (const b of sleep) if (!s.flash) hanging(b); put("chair" + hung, () => chair(hung), X, Y - 4, {lift: s.chairLift || 0}); for (const b of sleep) holds(b); put("skull", skull, X - 66, Y + 3 - (s.hop || 0)); candles("arms"); if (fore) goer(s.goer)
   if (s.seat && !s.seat.front) seat(s.seat)
   if (hole) { const e = {...hole, own: s.rent.own ?? 1, beat: Math.floor(t * 8) % 4}; put("beyond" + pose(e), () => beyond(e), X, Y); if (hole.open > .5) lamps.push({x: X + 43, y: Y - 128, z: 17, r: 26, k: 1.1 * (.94 + .06 * Math.sin(t * 9)), own: 1}); if (s.rent.holds) inside = []; else seam() }
   for (const b of s.bats) if (b.back && !b.under) bat(b)
@@ -103,6 +103,8 @@ export function draw(stage, s) {
   if (s.staffX != null) staffs()
   // the long gun, once he has put it down beside him. x, y: the corner of its cylinder. near: it's still in his hand's way, then it's before him
   const stood = near => { const g = s.stood; if (!g || !!g.near !== near) return; const {x, y, near: n, ...o} = g, e = {...even(o), aim: q(o.aim, 1), lit: q(o.lit || 0, 5), shine: -2.6 + 4 * q(hush, 2)}; him("stood" + pose(e), () => alone(e), X + Math.round(x), Y + Math.round(y), {flip: true}); if (e.lit > .5) lamps.push({x: X + x, y: Y + y, z: 12, r: 14, k: .5 * e.lit, own: 1}) }; stood(false)
+  // the light of the shot stands behind him, so his heads are black before it
+  const blast = s.prey && (s.shot || []).find(f => f.what === "flash" && f.n !== 1); if (blast) put("glare" + blast.n, () => glare(blast.n > 0), X + Math.round(s.prey.x), Y + Math.round(s.prey.y), {lift: blast.n ? 0 : 2})
   // his body: the trunk, both sleeves from the neck on, the lapels and the mane over them, his lap
   const br = Math.round(s.breath), chest = Math.round(s.chest || 0), sway = s.stands != null ? chest : 0, up = s.stands != null && !s.away          // on his feet: a body of its own
   if (up) {
@@ -145,7 +147,7 @@ export function draw(stage, s) {
   if (sheetR && !s.away && !s.rent?.holds) { const o = {elbow: s.armR.elbow.map(n => q(n, 1)), wrist: s.armR.wrist.map(n => q(n, 1)), what: s.armR.what, half: q(s.armR.half || 0, 50)}; put("front" + pose(o), () => arm(o).front, X, U) }
   const nearest = () => { stood(true); if (front) { thing("under"); thing("tail"); arms(s.armL, -1); thing("over"); ringed() } }
   // the one that didn't stop: the barrel is before it, and its feet are before the barrel
-  const flares = (g, x = X + Math.round(g.x), y = Y + Math.round(g.y)) => { const big = s.prey ? 2 : 1; if (s.prey && g.n !== 1) put("glare" + g.n, () => glare(g.n > 0), X + Math.round(s.prey.x), Y + Math.round(s.prey.y), {lift: g.n ? 0 : 2}); else put(`flash${g.n},${g.aim},${big}`, () => flash(g.n, g.aim, big), x, y, {flip: true}); lamps.push({x: x - 12, y: y - 12, z: 24, r: [60, 70, 34][g.n], k: [1.6, 1.9, .7][g.n], own: 1}) }
+  const flares = (g, x = X + Math.round(g.x), y = Y + Math.round(g.y)) => { const big = s.prey ? 2 : 1; if (g !== blast) put(`flash${g.n},${g.aim},${big}`, () => flash(g.n, g.aim, big), x, y, {flip: true}); lamps.push({x: x - 12, y: y - 12, z: 24, r: [60, 70, 34][g.n], k: [1.6, 1.9, .7][g.n], own: 1}) }
   const caught = front => { const g = s.prey; if (!g) return; if (!front) for (const f of s.shot || []) if (f.what === "flash") flares(f); const {x, y, ...o} = g, e = {...o, pull: q(o.pull || 0, 2), jaw: q(o.jaw ?? 1, 3), sag: q(o.sag || 0, 8), beat: q(o.beat || 0, 2), sway: q(o.sway || 0, 2)}; if (!e.gap) delete e.gap; if (!front) { put("prey" + pose(e), () => prey(e), X + Math.round(x), Y + Math.round(y), {lift: e.n ? 0 : 1.1}); if (!e.n) lamps.push({x: X + x + 20, y: Y + y + 8, z: 6, r: 14, k: 1, own: 1}); if (e.n > 4) lamps.push({x: X + x - 8, y: Y + y + 7 + 15 * e.sag, z: 12, r: 20 + 4 * e.beat, k: .4 + .5 * e.beat, own: 1}) } else if (!e.n) { const f = {pull: e.pull, sag: e.sag}; put("grips" + pose(f), () => grips(f), X + Math.round(x), Y + Math.round(y)) } else if (e.n > 4 && e.gap) put("cage" + e.sag, () => cage({sag: e.sag}), X + Math.round(x), Y + Math.round(y), {lift: 1.1}) }; caught(false)
   // the fire that bursts out of his long gun stands behind it, and the gun is black before it
   for (const g of s.shot || []) if (g.what === "soul") { put(`soul${g.n},${g.aim}`, () => soul(g), X + Math.round(g.x), Y + Math.round(g.y), {flip: true, lift: 1}); lamps.push({x: X + g.x, y: Y + g.y, z: 26, r: g.n ? 40 : 74, k: g.n ? .7 : 1.7, own: 1}) }
@@ -160,7 +162,7 @@ export function draw(stage, s) {
   for (const p of s.bits || []) stage.dot(p.x, p.y, p.m, p.lift || 0, p.w || 1, p.h || p.w || 1)
   const f = s.fire || 0, l = s.letter, flick = .9 + .1 * Math.sin(t * 13) * Math.sin(t * 7.3)
   if (stage.spilled) { stage.spilled = false; return draw(stage, s) }          // no room was left on the sheet of parts, it began anew: so do we
-  stage.finish({time: t, floorY: FLOOR, pale: (s.pale ?? 1) * (1 - .55 * hush), lamps, shift: s.shift, from: s.from, gone: s.gone,
+  stage.finish({flash: s.flash, time: t, floorY: FLOOR, pale: (s.pale ?? 1) * (1 - .55 * hush), lamps, shift: s.shift, from: s.from, gone: s.gone,
     fire: f > 0 && l ? [l.x, l.y - 12, 36, f * 1.3 * flick] : null, blaze: f > 0 && l ? [l.x, l.y + 14, 20 + 9 * f, 62 * f * flick + 6] : null,
     book: b.none ? [X - 9, Y - 75, b.glow || 0] : b.shut || b.edge || b.tip != null || b.lift != null || up ? [0, 0, 0] : b.one ? [X + b.x, by - 26, (b.glow ?? 1) * (b.wide ?? 1) * (.9 + .1 * Math.sin(t * 2.3))] : [X, Y - 52, (b.glow ?? 1) * (1 - Math.min(1, b.k || 0)) * (.9 + .1 * Math.sin(t * 2.3))], ring: s.ring, rift: s.rift, rift2: s.rift2})
 }

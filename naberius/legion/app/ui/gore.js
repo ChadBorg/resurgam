@@ -13,8 +13,8 @@ export function flash(n = 0, aim = 65, big = 1) {          // big: something is 
 }
 // The same light with something large before it: it stands all round that, from one end to the other, torn at its edge. 0,0 is the mouth of the barrel. dies: what's left of it one moment later, dark red smoke with the last fire in it
 export function glare(dies) {          // it reaches down behind his fist: a revolver black on white, side-on, is something everybody knows
-  const s = new Sheet(230, 190, 90, 80); for (let y = -80; y < 110; y++) for (let x = -90; x < 140; x++) {
-    const n = (X, Y) => { const a = Math.atan2(Y, X); return Math.hypot(X, Y) + .34 * (cloud(9 + 2.2 * Math.cos(a), 9 + 2.2 * Math.sin(a), 3) - .5) + .16 * (cloud(x * .11 + 5, y * .11 + 5, 2) - .5) - .1 * Math.max(0, Math.cos(a * 9 + 1)) ** 6 }, r = Math.min(n((x - 16) / 84, (y + 14) / 54), n((x + 2) / 58, (y - 42) / 62)), v = grain(x >> 1, y >> 1); if (r > 1.02) continue
+  const s = new Sheet(240, 190, 104, 80); for (let y = -80; y < 110; y++) for (let x = -104; x < 136; x++) {
+    const n = (X, Y) => { const a = Math.atan2(Y, X); return Math.hypot(X, Y) + .34 * (cloud(9 + 2.2 * Math.cos(a), 9 + 2.2 * Math.sin(a), 3) - .5) + .16 * (cloud(x * .11 + 5, y * .11 + 5, 2) - .5) - .1 * Math.max(0, Math.cos(a * 9 + 1)) ** 6 }, r = Math.min(n((x - 10) / 98, (y + 14) / 62), n((x + 4) / 64, (y - 42) / 66)), v = grain(x >> 1, y >> 1); if (r > 1.02) continue
     if (dies) { const q = r + .2 * (cloud(x * .06 + 2, y * .06 + 9, 3) - .5), l = q < .5 ? -.9 : q < .68 ? -1.7 : q < .84 ? -2.6 : v > .5 ? -3.2 : 0; if (l) s.dot(x, y, M.ember, l); continue }
     r < .66 ? s.dot(x, y, M.ember, 7.9) : r < .74 ? s.dot(x, y, M.ember, 3) : r < .86 ? s.dot(x, y, M.ember, 1.6) : r < .94 ? s.dot(x, y, M.ember, v > .5 ? .2 : -.8) : v > .55 && s.dot(x, y, M.ember, -1.8)
   } return s

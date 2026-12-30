@@ -66,6 +66,8 @@ export class Air {
       if (w === "spark") spark = true; if (w === "low") low = true; if (f.out) { f.h = f.vH = 0; f.high = 0; continue } this.one(f, clamp(a, -1.5, 1.5), own ? 2 : f.big, spark, low, w === "tall" ? 1.35 : 1)          // wicks: what he does to a single one, see about.js
     } this.shines(g, this.glow[i]) })
   }
+  // Something bursts at x, y: in this very moment they all lie flat away from it, low, and then they have to find back by themselves
+  bursts(x, y) { for (const g of this.flames) for (const f of g) { const d = f.x - x, k = ramp(1.3 - Math.hypot(d, f.y - y) / 520); f.lean = (Math.sign(d) || 1) * (.7 + .5 * k); f.vLean = 0; f.h = .62 - .2 * k; f.vH = 0; f.lick = f.torn = 0; f.high = Math.max(LEAST + 1, Math.round(f.h * REST[f.size])); f.tip = Math.round(f.lean * 3.4); f.was = this.n } }
   // What a group gives: one sees it on wax, floor and wall. It follows its flames, but slower, as light in a big room does: never a jump. When he slams the book it follows the wind itself, at once
   shines(g, l) {
     const sum = how => g.reduce((a, f) => a + how(f), 0) / g.length
