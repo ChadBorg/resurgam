@@ -8,13 +8,13 @@ import {stands, HITS, SINKS} from "./blow.js"
 import {grows} from "./grows.js"
 import {Life} from "./room-life.js"
 import {draw} from "./scene.js"
-const PLANT = [-78, 7], UP = 8, LOOKS = 9          // UP: from this picture of the blow on the sword goes up. LOOKS: before it does he looks at us for so many pictures
+const PLANT = [-78, 7], UP = 8, LOOKS = 12          // UP: from this picture of the blow on the sword goes up. LOOKS: before it does he looks at us for so many pictures
 // From his chair onto his feet. The staff becomes the ring as fast as it becomes the staff again when somebody calls him (snaps in change.js), and the dark that carries him from one place to the other has him for half a second. made: the sword is made already, and he comes out of the dark with it over his heads
 export function* gathers(me, made = false) {
-  const {s} = me, stands = foot(KEY.stands, [OX, OY]), claw = foot(KEY.claw, [OX, OY]), above = foot(KEY.dives, [OX, OY - 26]), r = ringAt(s.armL), ring = [-Math.abs(r.x), r.y - (s.up || 0)], small = {...at(finer(KEY.flies), ring), size: .62, tilt: 14}
+  const {s} = me, staff = foot(KEY.stands, [OX, OY]), claw = foot(KEY.claw, [OX, OY]), above = foot(KEY.dives, [OX, OY - 26]), r = ringAt(s.armL), ring = [-Math.abs(r.x), r.y - (s.up || 0)], small = {...at(finer(KEY.flies), ring), size: .62, tilt: 14}
   let i = 0; const show = (pose, under = false) => { s.beast = {pose, x: OX, y: OY, under, t: i, id: "a" + i}; i++ }; me.up = true; me.hush("left", "mid", "right", "armR"); me.stop("stone"); s.breath = 0; Object.assign(s.stone, {s0: 1, s1: 1, s2: 1, s3: .6, s4: .6})
   const dark = {k: .1, foot: PLANT, heat: 1, inside: true}, climbs = k => { s.seals = [dark]; dark.k = Math.min(1.2, .2 + k * 1.2); s.grown = Math.round(24 * k) / 24; s.flame = i & 3; s.pale = 1 + .6 * k }
-  s.gone_staff = true; me.onSound?.("splinter"); me.onFeel?.("tap"); s.left.look = s.mid.look = -1; s.mid.read = 0; show({...claw, tilt: claw.tilt + .5}, true); yield 2; show(Object.assign(between(stands, {...claw, hard: 1.02}, .62, {}, soft), {hard: .85, heal: 1, bone: 1}), true); yield 2; show({...stands, hard: .3, crack: 1, bone: 1, heal: 1}, true); splits(me, OX, -40, 6, .5); yield 1
+  s.gone_staff = true; me.onSound?.("splinter"); me.onFeel?.("tap"); s.left.look = s.mid.look = -1; s.mid.read = 0; show({...claw, tilt: claw.tilt + .5}, true); yield 2; show(Object.assign(between(staff, {...claw, hard: 1.02}, .62, {}, soft), {hard: .85, heal: 1, bone: 1}), true); yield 2; show({...staff, hard: .3, crack: 1, bone: 1, heal: 1}, true); splits(me, OX, -40, 6, .5); yield 1
   me.onSound?.("wings"); me.onSound?.("dark"); climbs(.15); show(flap(above, .9, 1.1)); yield 1; const mid = mixed(small, above, .55); mid.way = mid.way.map(([x, y]) => [x, y - 10]); mid.size = 1; climbs(.35); show(flap(mid, .55, .8)); yield 1; climbs(.55); show(flap(small, -.4, -.7)); yield 1
   s.beast = null; s.band = {lit: 1, crack: 3}; for (const k of [.75, .92, 1]) { climbs(k); yield 1 } me.onFeel?.("thud"); yield 1
   const falls = function* (n) { for (let i = 0; i <= n; i++) { s.grown = Math.round(24 * (1 - i / n)) / 24; s.flame = i >> 1 & 3; dark.heat = 1 - i / n; s.pale = 1.6 - .6 * i / n; yield i } }
