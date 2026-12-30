@@ -12,6 +12,8 @@ import {Drips} from "./drip.js"
 import {lives} from "./roost.js"
 import {pants, innocent} from "./quirks.js"
 import {tries} from "./dom.js"
+import {matches} from "./fused.js"
+import {has} from "./has.js"
 const TURN = Math.PI * 2, BOOK = {one: true, none: false, edge: false, lies: false, tip: null, n: 0, wide: 1, turning: 0, x: -9, y: -49, k: 0, hot: 0, glow: 1}
 export const SIT = [63, -76]                                    // where a bat sits on his arm, from the ground between his feet
 export const GROWN = {down: 1, up: 1, bat: true, hit: 1, sag: 1, m: 1, blink: 1}                    // the staff as it is in the end
@@ -24,9 +26,9 @@ export class Life extends Play {
     this.busy = {}; this.held = false
     this.s = {time: 0, breath: 1, lowL: 0, lowR: 0, chest: 0, sag: 0, hem: 0, left: {tip: -10, lid: .5, x: 5, y: -4, br: 1}, mid: {down: 1, read: 1, lid: .4, look: 0, br: 1}, right: {tip: 8, x: 3, y: -1, lid: 0, look: 0, br: 1}, armL: set({}, UNDER.elbow, UNDER.wrist, "under"), armR: set({}, LIE.elbow, LIE.wrist, "lie"),
       book: {...BOOK}, bats: [], bits: this.bits, wind: -1, draught: {}, spring: "", staff: {down: 0, up: 0, bat: false, hit: 0, sag: 0, m: 0, stir: 0, fly: [0, 0, 0, 0], close: 0, one: -1, drop: -1, mouth: 0, blink: 0, bend: 0}, stone: {k: 0, turn: .3, up: 0, s0: 0, s1: 0, s2: 0, s3: 0, s4: 0}, tint: [], own: i => this.s.tint[i] || 0}
-    this.s.flames = this.air.flames; this.s.glow = this.air.glow; this.s.drips = this.drips; this.flock = ROOST.map((r, i) => ({i, r, mode: "hang", sway: 0, push: 0, nod: 0, wake: 0}))
+    this.s.flames = this.air.flames; this.s.glow = this.air.glow; this.s.drips = this.drips; this.flock = ROOST.map((r, i) => ({i, r, mode: i === has.bat ? "given" : "hang", sway: 0, push: 0, nod: 0, wake: 0}))          // one of them has given itself for what he has
     this.run(this.breathing()); this.run(this.dozing(), "left"); this.run(this.reading(), "mid"); this.run(this.watching(), "right"); this.run(this.drumming(), "armR"); for (const b of this.flock) this.run(this.hanging(b), "bat" + b.i)
-    this.run(this.draught(), "draught"); if (born) { Object.assign(this.s.staff, GROWN); this.s.stone.k = 1; this.run(this.alive(), "stone") }
+    this.run(this.draught(), "draught"); if (born) { Object.assign(this.s.staff, GROWN); this.s.stone.k = 1; this.run(this.alive(), "stone"); matches(this) }
   }
   // Back in his chair at once, whatever was going on, as if he had been reading all along. Only what the cave itself plays goes on
   sits() { for (const a of this.acts) if (a.name !== "show") { a.over = true; tries(() => a.g.return?.()) } this.acts = this.acts.filter(a => !a.over); this.bits.length = 0; this.up = this.calm = this.seen = this.flies = this.asleep = this.dozes = false; this.quirk = this.lost = null; this.raised = this.sunk = this.nipped = this.dipped = this.tossed = this.airing = 0; this.begins(true) }

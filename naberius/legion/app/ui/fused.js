@@ -3,6 +3,8 @@ import {set} from "./room-life.js"
 import {LIE, UNDER} from "./scene.js"
 import {life, rests, SOUNDS} from "./great.js"
 import {arise, CHANGE, LONG} from "./arise.js"
+import {has} from "./has.js"
+import {opens, resumes} from "./errand.js"
 // Whether all of this is there at all. false: the change never begins, the old staff stays, and none of its sounds is loaded
 export const PLAYS = true
 const lerp = (a, b, k) => a + (b - a) * k, mix = (a, b, k) => a.map((v, i) => lerp(v, b[i], k)), clamp = k => Math.max(0, Math.min(1, k)), soft = k => k * k * (3 - 2 * k)
@@ -14,32 +16,42 @@ const SAYS = {crack: m => m.onSound?.("crack"), splinter: m => m.onSound?.("spli
 const says = (me, list, n) => { for (const [i, w] of list) if (i === n) SAYS[w](me) }
 // How he holds it, and the book meanwhile in his other hand, a little lower, so that one sees his arm
 export const HOLDS = {elbow: [58, -57], wrist: [75, -63]}, OTHER = {elbow: [54, -48], wrist: [30, -50]}, LOW = {x: 7, y: -38}
-const FEELS = {16: "tap", 32: "tap", 48: "thud", 78: "thud"}, HOME = [[[58, -57], [67, -62], "swing"], [[59, -56], [56, -59], "swing"], [[59, -55], [44, -53], "swing"], [[59, -53], [32, -46], "under"], [UNDER.elbow, UNDER.wrist, "under"]]
+const FEELS = {16: "tap", 32: "tap", 48: "thud", 78: "thud"}, HOME = [[[60, -56], [76, -43], "swing", 0], [[61, -56], [63, -36], "swing", 0], [[61, -54], [45, -39], "swing", 0], [[60, -53], [37, -42], "under", 0], [UNDER.elbow, UNDER.wrist, "under", .3], [UNDER.elbow, UNDER.wrist, "under", .7], [UNDER.elbow, UNDER.wrist, "under", 1]]          // the number: how far his other hand and the book are back. It lets go only when this one is under it
+//   and when the book lies shut in his lap, as after the scene with the gun, his hand comes to lie on it: the way it takes in fury.js as well
+export const ONTO = [[[62, -54], [66, -76], "swing", {roll: 50}, 2], [[60, -53], [52, -73], "swing", {roll: 35}, 1], [[58, -52], [38, -67], "swing", {roll: 20}, 2], [[55, -54], [20, -66], "rests", {loose: 3}, 2], [[55, -54], [20, -64], "rests", {loose: 1}, 1], [[55, -54], [20, -64], "rests", {loose: 0}, 1]]
+// What the scene with the gun leaves on him, and nobody after it asks for
+const clean = (s, a) => { for (const k of ["gun", "free", "lit", "turns", "roll", "how", "out"]) delete a[k]; s.act = null; s.band = null; s.lowL = s.lowR = s.chest = s.hem = s.hop = 0; s.left.jaw = 0; s.mid.x = 0 }
 // From the gun's last picture on (its stone broken, held upright, aim 76) until the staff stands beside his chair and he reads as before. called: somebody wants him, then it goes six times as fast and he's free within a second or so
 export function* fuses(me, {called = () => false} = {}) {
-  if (!PLAYS) return; const {s} = me, {left: l, armL: a, armR: r, book: b} = s, was = {lid: l.lid, tip: l.tip}, reads = !b.none && !b.lies, B = {x: b.x, y: b.y}; let n = 0
-  me.hush("left", "armR"); me.stop("stone"); s.grand = null; s.gone_staff = true; set(a, HOLDS.elbow, HOLDS.wrist, "staff", {whole: 1})
+  if (!PLAYS) return; const {s} = me, {left: l, armL: a, armR: r, book: b} = s, was = {lid: l.lid, tip: l.tip}, reads = !b.none && !b.lies, shut = !b.none && b.lies, dark = s.hush || 0, B = {x: b.x, y: b.y}, R = {elbow: [...r.elbow], wrist: [...r.wrist]}; let n = 0, leap = 0
+  me.hush("left", "armR"); me.stop("stone"); s.grand = null; s.gone_staff = true; clean(s, a); set(a, HOLDS.elbow, HOLDS.wrist, "staff", {whole: 1})
   try {
     while (n < LONG) {
-      const m = n, k = soft(clamp(m / 10)); s.event = {key: "fused" + m, make: () => arise({n: m}), once: true}; if (reads) { set(r, mix(LIE.elbow, OTHER.elbow, k), mix(LIE.wrist, OTHER.wrist, k), k > .5 ? "hold" : "lie"); Object.assign(b, {x: Math.round(lerp(B.x, LOW.x, k)), y: Math.round(lerp(B.y, LOW.y, k))}) }
+      if (dark) s.hush = dark * (1 - clamp((n - 96) / 48))          // the cave gets its light back while the bone grows shut
+      const m = n, k = soft(clamp((m + 1) / 8)); s.event = {key: "fused" + m, make: () => arise({n: m}), once: true}; if (reads) { set(r, mix(R.elbow, OTHER.elbow, k), mix(R.wrist, OTHER.wrist, k), k > .3 ? "hold" : r.what); Object.assign(b, {x: Math.round(lerp(B.x, LOW.x, k)), y: Math.round(lerp(B.y, LOW.y, k))}) }
       // the head that sits next to it looks once, and shuts its eyes at the blow; the one in the middle reads on
       l.lid = ramp([[8, .5], [14, 0], [77, 0], [78, 1], [83, 1], [92, .3], [130, .5]], m); l.tip = Math.round(ramp([[8, -12], [16, -15], [77, -15], [79, -8], [90, -12]], m)); s.hop = m === 78 || m === 79 ? 1 : 0; s.hem = 2 * s.hop
-      const fast = called(); if (!fast) { says(me, CHANGE, m); if (FEELS[m]) me.onFeel?.(FEELS[m]) } yield 1; n += fast ? 6 : 1
+      const fast = called(); if (!fast) { says(me, CHANGE, m); if (FEELS[m]) me.onFeel?.(FEELS[m]) } if (fast) leap ||= Math.ceil((LONG - m) / 7); yield 1; n += fast ? leap : 1
     }
-    // he lets it down into its crack, and takes his book in both hands again
-    s.event = null; s.gone_staff = false; s.grand = rests(0); for (const [i, [e, w, what]] of HOME.entries()) { set(a, e, w, what, {whole: 0}); const k = soft((i + 1) / HOME.length); if (reads) { set(r, mix(OTHER.elbow, LIE.elbow, k), mix(OTHER.wrist, LIE.wrist, k), k < .5 ? "hold" : "lie"); Object.assign(b, {x: Math.round(lerp(LOW.x, B.x, k)), y: Math.round(lerp(LOW.y, B.y, k))}) } yield called() ? 1 : 2 }
+    // he lets go of it, his arm swings down about its elbow and in under the book, and he takes that in both hands again
+    s.event = null; s.gone_staff = false; s.grand = rests(0); if (shut) for (const [i, [e, w, what, o, long]] of ONTO.entries()) { if (called() && i % 2) continue; set(a, e, w, what, {whole: 0, ...o}); yield called() ? 1 : long } else for (const [i, [e, w, what, k]] of HOME.entries()) { if (called() && i % 2) continue; set(a, e, w, what, {whole: 0}); if (reads) { set(r, mix(OTHER.elbow, LIE.elbow, k), mix(OTHER.wrist, LIE.wrist, k), k < .5 ? "hold" : "lie"); Object.assign(b, {x: Math.round(lerp(LOW.x, B.x, k)), y: Math.round(lerp(LOW.y, B.y, k))}) } yield called() ? 1 : 2 }
   } finally {
-    s.event = null; s.gone_staff = false; s.hop = s.hem = 0; s.grand = rests(0); set(a, UNDER.elbow, UNDER.wrist, "under", {whole: 0}); if (reads) { set(r, LIE.elbow, LIE.wrist, "lie"); Object.assign(b, B) } Object.assign(l, was)
-    me.busy.left = me.busy.armR = false; me.run(me.dozing(), "left"); me.run(me.drumming(), "armR"); me.run(stands(me), "stone")
+    s.event = null; s.gone_staff = false; s.hop = s.hem = 0; s.grand = rests(0); s.hush = 0; if (shut) set(a, ONTO.at(-1)[0], ONTO.at(-1)[1], "rests", {whole: 0, loose: 0, roll: 0}); else set(a, UNDER.elbow, UNDER.wrist, "under", {whole: 0}); if (reads) { set(r, LIE.elbow, LIE.wrist, "lie"); Object.assign(b, B) } Object.assign(l, was)
+    if (!shut) { me.busy.left = me.busy.armR = false; me.run(me.dozing(), "left"); me.run(me.drumming(), "armR") } me.run(stands(me), "stone")
   }
+  if (shut) { for (let i = 0; i < 20 && !called(); i++) yield 1; if (called()) return; yield* opens(me); yield* resumes(me) }          // as after his walk (about.js): whoever calls finds it shut
 }
 // Beside his chair. Its struggle comes about once an evening, only while he sits there and reads, and never while the Thor is hot: seconds between two of them
 export const RARE = [1500, 3300]
 export function* stands(me, first = me.between(...RARE)) {
   const {s} = me; let n = 0, left = 24 * first; const free = () => !me.up && !me.called && !me.quirk && !me.asleep && !me.dozes && !s.away && s.staffX == null && !(me.hot > 1), calm = rests(0), near = g => Math.abs(g.a - calm.a) + Math.abs(g.b - calm.b) < .3
   while (s.grand) {
+    if (s.lent) { s.grand = {a: .125, b: .125, face: "beaten"}; yield 6; continue }          // its light is on his finger (lends.js): it hangs there and waits
     const g = s.grand = rests(n / 24); if (left <= 0 && free() && near(g)) { for (let i = 0; i < 192; i++) { s.grand = {...life(i / 24), once: i > 40 && i < 184}; says(me, SOUNDS, i); if (i === 124) me.onFeel?.("tap"); yield 1 } n = 0; left = 24 * me.between(...RARE); continue }
     n += 2; left -= 2; yield 2
   }
 }
+// What stands beside his chair is what he has (has.js): at the start, when something puts him back into his chair, and when another device has said so while nobody looked. Never in the middle of something
+export const his = () => PLAYS && has.what === "grand"
+export function matches(me) { const {s} = me; if (his() === !!s.grand || me.up || s.event || s.staffX != null || s.band || s.beast) return; me.stop("stone"); if (his()) { s.grand = rests(0); me.run(stands(me), "stone") } else { s.grand = null; me.run(me.alive(), "stone") } }
 export const plays = {fuses: (l, o) => l.run(fuses(l, o), "show"), fights: l => { l.stop("stone"); l.s.grand = rests(0); return l.run(stands(l, 0), "stone") }}
