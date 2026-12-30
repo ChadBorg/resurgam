@@ -12,6 +12,7 @@ import {DISC, G, INK, UG, UH, UW, UX, bones, grown, inBeam, lay, lifts, lights, 
 import {GREY, SHORT, SITS, sits, walks} from "./10-b.js"
 import {back, front} from "./10-t.js"
 import {bends, hangs, hums} from "./beside.js"
+import {brisk, down, quick} from "./ways.js"
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), lerp = (a, b, k) => a + (b - a) * k, ease = k => (k = clamp(k), k * k * (3 - 2 * k)), R = Math.round, dice = a => () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 }
 // One table for both. crumb: the first of it falls on his page, falls: the wall goes, looks: he looks up, cut: his claw is at the pillar, seed: it's in the crack, grown: as wide as it gets, digs: it's out again, shuts: he has seen enough, dust: nobody has ever died on that chair, comes: a staff, far away, sits: he's there, nods: he, then the other one, back: the years run back
 export const T = {crumb: 22, falls: 32, fallen: 78, looks: 52, reach: 82, cut: 97, cuts: 110, seed: 140, grown: 194, digs: 206, gone: 226, shuts: 230, dust: 392, comes: 444, there: 614, sits: 626, sat: 677, sees: 684, nods: 702, too: 736, back: 812, wall: 852, end: 954}
@@ -28,20 +29,20 @@ const paceAt = p => (p < 8 ? 0 : p < 19 ? .5 * ease((p - 8) / 11) : p < 21 ? .5 
 const onWay = p => { const t = paceAt(p), k = clamp(p / 8), s = p < 8 ? ease(k) : 1; return {t: (t + .5) % 1, gone: t, reach: 52 + STEP * s - STEP * t, lift: p < 8 ? R(5 * Math.sin(Math.PI * k)) : 0, sway: R(3 * Math.sin((p - 11) / ROUND * 2 * Math.PI))} }
 // How he sits down: slowly, as far as his knees hold him, then they don't. [how long, how far he's up, more]
 const DOWN = [[7, 24], [4, 23], [4, 22], [4, 20], [4, 19], [3, 18], [3, 17], [4, 16], [6, 15], [3, 14], [2, 13], [1, 11], [1, 7], [1, 3]]
-const nodAt = (n, at) => { const u = n - at; return u < 0 ? 0 : u < 9 ? 8 * ease(u / 9) : u < 16 ? 8 : u < 29 ? 8 * (1 - ease((u - 16) / 13)) : 0 }
+const NOD = 13, nodAt = (n, at) => { const u = n - at; return NOD * (u < 0 ? 0 : u < 10 ? ease(u / 10) : u < 17 ? 1 : u < 31 ? 1 - ease((u - 17) / 14) : 0) }          // deep enough to be seen from across a room
 const oldAt = n => {
   if (n < T.comes || n > T.wall + 4) return null; const u = n - T.comes, r = Math.floor(u / ROUND)
   if (r < WALKS) { const p = u % ROUND >> 1 << 1, w = onWay(p); return {k: "w" + p, x: UX + 4 + STEP * (WALKS - r - w.gone), y: 200 - R(9 * (r + w.gone) / WALKS)} }
   if (n < T.sits) { const i = Math.min(3, ((n - T.comes - WALKS * ROUND) / 3) | 0); return {k: "t" + i, x: UX + 4 - i, y: UG + (i < 2 ? 1 : 0)} }
   let at = T.sits; for (const [i, [l]] of DOWN.entries()) { if (n < at + l) return {k: "d" + i, x: UX, y: UG}; at += l }
-  const v = n - at; if (v < 7) return {k: "s" + [0, 0, 1, 1, 2, 2, 2][v], x: UX, y: UG}; const nod = n < T.sees ? 7 : n < T.nods ? 7 - 5 * ease((n - T.sees) / 9) : 2 + nodAt(n, T.nods), lag = n < T.nods ? 0 : nodAt(n - 4, T.nods) - nodAt(n, T.nods); return {k: "n" + R(nod) + "," + R(-lag / 2), x: UX, y: UG}
+  const v = n - at; if (v < 7) return {k: "s" + [0, 0, 1, 1, 2, 2, 2][v], x: UX, y: UG}; const nod = n < T.sees ? 7 : n < T.nods ? 7 - 5 * ease((n - T.sees) / 9) : 2 + nodAt(n, T.nods), lag = n < T.nods ? 0 : .7 * (nodAt(n - 4, T.nods) - nodAt(n, T.nods)); return {k: "n" + R(nod) + "," + R(-lag / 2), x: UX, y: UG}
 }
 const olds = function* () {
   for (let p = 0; p < ROUND; p += 2) { const w = onWay(p); yield ["w" + p, () => walks({t: w.t, reach: w.reach, lift: w.lift, sway: w.sway})] }
   for (const [i, a] of [.36, .22, .1, 0].entries()) yield ["t" + i, () => walks({still: true, turn: a || .001, reach: 58 + 6 * i, h: {nod: 1}})]
   for (const [i, [, up]] of DOWN.entries()) { const k = (up - 1) / 23, low = up < 14 ? 1 : 0; yield ["d" + i, () => sits({armL: {elbow: [52, -55 + up * .8], wrist: [68, -58 + up], what: "staff"}, armR: up > 22 ? {elbow: [56, -51], wrist: [56, up - 53], what: "hang"} : {elbow: [lerp(61, 55, k), lerp(-66, -51, k)], wrist: [53, up - 46], what: "press", wide: 1}, up, stands: (24 - up) / 12, tails: 1 - k, hunch: 1}, {nod: 2 + 3 * (1 - k) + 2 * low, sway: low ? -2 : 0})] }
   for (const [i, [sag, nod, sway]] of [[4, 9, 3], [2, 8, 1], [1, 7, 0]].entries()) yield ["s" + i, () => sits({...SITS, sag}, {nod, sway})]
-  const seen = new Set(); for (let n = T.sat - 4; n < T.wall; n++) { const o = oldAt(n); if (!o || o.k[0] !== "n" || seen.has(o.k)) continue; seen.add(o.k); const [nod, sway] = o.k.slice(1).split(",").map(Number); yield [o.k, () => sits(SITS, {nod, sway, lid: nod > 8 ? .8 : .2})] }
+  const seen = new Set(); for (let n = T.sat - 4; n < T.wall; n++) { const o = oldAt(n); if (!o || o.k[0] !== "n" || seen.has(o.k)) continue; seen.add(o.k); const [nod, sway] = o.k.slice(1).split(",").map(Number); yield [o.k, () => sits({...SITS, sag: nod > 11 ? 1 : 0}, {nod, sway, lid: nod > 11 ? 1 : nod > 8 ? .7 : .2})] }
 }
 // Nobody's wall, for when the true one can't be had
 const plain = () => { const o = new Uint32Array(UW * UH); for (let y = 0; y < UH; y++) for (let x = 0; x < UW; x++) o[y * UW + x] = INK[M.rock * 8 + clamp(2.2 + 2.4 * (cloud(x * .06, y * .09) - .5) + (grain(x, y) - .5), 1, 5) | 0]; return o }
@@ -87,7 +88,7 @@ LINES.forEach((l, i) => l.forEach(([x, y], j) => { const t = j / l.length, end =
     o.set(this.base); const cut = cutAt(n); if (cut > 0) for (const [i, c, t] of this.cuts) if (t < cut) o[i] = c
     if (k > 0) this.puts(this.parts.tb, 0, 0, k); const {up, deg} = lifts(k), d = Math.min(6, R(deg / 2) * 2); this.puts(this.parts["throne" + d], 0, -up); if (n < T.dust) this.puts(this.parts["bones" + d], 0, -up); else if (n < T.dust + 74) this.blows(n - T.dust)
     // The old one: first his staff is heard, then six eyes open in the dark, and then the moon finds him
-    const w = oldAt(n); if (w) { const p = this.olds.get(w.k); const u = n - T.comes; if (p) lay(o, p, R(w.x), w.y, {...(u < 12 ? {under: (x, y) => this.near.under(x, y) && grain(x, y) < u / 12} : this.near), ink: GREY, dim: 6.5 * (1 - ease((u - 26) / 60)), eyes: clamp((u - 10) >> 1, 0, 5)}) } if (k > 0) this.puts(this.parts.tf, 0, 0, k); this.airs(n, y); if (y < T.fallen + 14) this.walls(y, n); return o
+    const w = oldAt(n); if (w) { const p = this.olds.get(w.k); const u = n - T.comes; if (p) lay(o, p, R(w.x), w.y, {...(u < 5 ? {under: (x, y) => this.near.under(x, y) && grain(x, y) < (u + 1) / 6} : this.near), ink: GREY, carve: .9, dim: 6.5 * (1 - ease((u - 26) / 60)), eyes: clamp((u - 10) >> 1, 0, 5)}) } if (k > 0) this.puts(this.parts.tf, 0, 0, k); this.airs(n, y); if (y < T.fallen + 14) this.walls(y, n); return o
   }
   // Bones that have forgotten that they were ever there: the wind takes them, from the side where the moon is
   blows(u) {
@@ -116,20 +117,6 @@ const crack = full => { const s = new Sheet(30, 14, 15, 7); s.line([[-9, -2], [-
 // Its roots: they come through the hinge, that's all one sees of it down here. Each: where it comes in, how long, how thick
 const ROOTS = [[-106, 66, 7], [-93, 42, 4], [-80, 58, 5.4], [-62, 32, 3.4], [-34, 40, 3.6], [-6, 24, 3], [28, 34, 3.2], [56, 60, 4.6], [73, 84, 6.4], [90, 48, 4], [107, 74, 7]]
 const roots = k => { const s = new Sheet(W, 124, CX, 0); for (const [i, [x, l, w]] of ROOTS.entries()) { const u = clamp((k - .5 - .02 * (i * 3 % 7)) / .4); if (u <= 0) continue; const p = [], n = 8, d = x < 0 ? 1 : -1; for (let j = 0; j <= n * u; j++) p.push([x + d * (7 * Math.sin(j * .9 + i) * j / n + 5 * (j / n) ** 2), l * j / n - 2]); if (p.length < 2) p.push([x, 3]); s.group(() => { s.line(smooth(p, 4, false), p.map((_, j) => Math.max(1, w * (1 - .8 * j / n) * (.5 + .5 * u))), M.stick, {lift: 1.5, tone: (a, b) => (Math.sin(b * .9 + i) > .7 ? -.8 : 0)}); if (u > .5) for (const j of [2, 4, 5]) if (p[j]) { const q = grain(i, j) > .5 ? 1 : -1; s.line([p[j], [p[j][0] + q * 5, p[j][1] + 6], [p[j][0] + q * 6, p[j][1] + 12 * u]], [2, 1.5, 1], M.stick, {lift: 1.2}) } }, M.dark, -1) } return s }
-function* quick(g, k) { let t = 0, all = 0; for (;;) { const r = g.next(); if (r.done) return r.value; const v = r.value || 1; all += v; t += v / (k.call ? k(all) : k); const n = Math.floor(t); if (n) { t -= n; yield n } } }
-function* brisk(g, most = 6) { for (let r; !(r = g.next()).done;) yield Math.min(most, r.value || 1) }
-// Down the way he got up, only quicker: the book swings up from his side and tips over into his lap, and his hands come to lie where they lay before
-function* down(l) {
-  const s = l.s, {left: x, mid: m, right: y, armL: L, armR: a, book: b} = s, heads = k => { m.y = R(lerp(2, 14, k)); x.y = R(lerp(-4, 9, k)); y.y = R(lerp(-1, 10, k)); x.tip = R(-10 - 3 * k); y.tip = R(8 + 4 * k) }, beside = (k, x, y, lean = 0) => Object.assign(b, {lift: 90, k, x, y, lean}); l.onSound?.("cloth")
-  for (const up of [23, 20, 16, 11, 7, 4, 2]) { const k = (up - 1) / 23, w = [lerp(44, 43, k), R(lerp(-47, -36, k))]; heads(1 - k); Object.assign(s, {up, stands: (24 - up) / 12, tails: 1 - k, hunch: 1 - k}); m.down = .2 * (1 - k); set(L, [lerp(61, 55, k), lerp(-66, -51, k)], [53, up - 46], "press", {wide: 1}); set(a, [lerp(50, 47, k), lerp(-56, -50, k)], w, "case"); Object.assign(b, {lift: null, k: 1, x: 43, y: w[1] + 8, lean: 0}); yield 1 }
-  Object.assign(s, {up: 0, stands: null, tails: 0, bare: 1, drawn: [1, 1], sag: 3}); for (const c of [1, .85, .6, .35, .15, 0]) { heads(c); Object.assign(s, {hunch: c, belt: c, give: c, slide: c === 1 ? .85 : c === .85 ? .4 : 0, sag: c > .7 ? 3 : c > .2 ? 1 : 0}); set(L, [59 + 2 * c, -54 - 10 * c], [53, -46], "lie", {wide: c > .4 ? 1 : 0}); set(a, [50, -56], [44, -47], "case"); beside(1, 43, -39); yield 1 }
-  for (const [p, r] of [[1, .5], [1, 0], [.5, 0]]) { s.drawn = [p, r]; yield 1 } s.drawn = null; l.onSound?.("cloth"); m.look = 1; m.down = .5
-  for (const [k, u, v, e, w, what, lean, n] of [[.9, 44, -37, [50, -55], [45, -45], "case", 2, 1], [.8, 42, -41, [49, -58], [43, -49], "case", -2, 1], [.5, 35, -48, [46, -63], [39, -56], "case", -3, 1], [.3, 23, -59, [58, -55], [46, -56], "rests", -2, 1], [.1, 13, -64, [56, -55], [38, -61], "rests", -1, 2]]) { beside(k, u, v, lean); set(a, e, w, what); yield n } m.look = 0; m.down = 1
-  for (const [deg, u, v, w, bare] of [[72, 7, -67, [33, -64], 1], [56, 3, -68, [30, -65], .8], [40, 1, -69, [29, -66], .6], [28, 0, -68, [29, -65], .4]]) { Object.assign(b, {lift: deg, x: u, y: v, k: 0, lean: 0}); s.bare = bare; set(a, [55, -55], w, "rests"); yield 1 }
-  Object.assign(b, {lift: null, tip: null, edge: true, lies: true, x: -1, y: -34, k: 0, lean: 0}); Object.assign(s, {bare: 0, belt: null, sag: 2}); set(a, [55, -54], [30, -68], "rests"); l.onSound?.("laid"); yield 2; s.sag = 0; m.down = .2; yield 4
-  for (const [e, w, what, o, n] of [[[60, -55], [54, -51], "lie", {wide: 1}, 1], [[60, -58], [50, -58], "swing", {}, 2], [[59, -59], [42, -67], "swing", {}, 2], [[57, -57], [32, -71], "rests", {loose: 4}, 2], [[55, -55], [23, -69], "rests", {loose: 4}, 1], [[55, -54], [20, -64], "rests", {loose: 2}, 1]]) { set(L, e, w, what, o); yield n } L.loose = 0
-  for (const [e, w, what, o, n] of [[[56, -55], [33, -73], "rests", {loose: 4}, 2], [[57, -57], [40, -73], "rests", {loose: 4}, 2], [[59, -59], [46, -67], "swing", {}, 2], [[60, -59], [51, -60], "swing", {}, 1], [[60, -57], [54, -52], "lie", {wide: .5}, 1]]) { set(a, e, w, what, o); yield n } set(a, LIE.elbow, LIE.wrist, "lie"); m.y = 0; m.lid = .4
-}
 // Where he goes to: aside and a little towards us, round the foot of his chair and what lies beside it, so that nobody can say he's still sitting there
 const ASIDE = -47, NEARER = 11, HIS = /^(figure|sleeved|yoke|arm|side|mid|carried|front|ring|spark|neck|faces)/
 export class Below {
@@ -169,7 +156,7 @@ export class Below {
     yield* this.steps(1); yield 4
     both({ear: -.6, tip: 6, lid: 0}, {ear: -.6, tip: 8}); yield 3; both({ear: 0, tip: 18, y: -3}, {ear: 0, tip: 22, y: -2}); yield 3; for (const [d, v] of [[-.33, -1], [-.67, -2]]) { m.down = d; m.y = v; yield 3 } m.lid = 0; yield* wait(T.sat - 6); both({ear: .8}, {ear: .8}); yield* wait(T.sees + 6); both({ear: 0}, {ear: 0})
     // The other one nods. He too. And then nobody does anything for a long time
-    yield* wait(T.too); s.hunch = .25; for (let u = 0; u < 34; u++) { const k = nodAt(T.too + u, T.too) / 8; m.down = lerp(-.67, 1, k); m.y = R(lerp(-2, 7, k)); m.lid = k > .7 ? 1 : 0; const q = nodAt(T.too + u - 2, T.too) / 8; both({tip: R(lerp(18, -10, q)), y: R(lerp(-3, 2, q)), lid: q > .8 ? .5 : 0}, {tip: R(lerp(22, 0, q)), y: R(lerp(-2, 3, q))}); s.hunch = .25 * k; s.chest = 0; yield 1 } s.hunch = 0
+    yield* wait(T.too); s.hunch = .25; for (let u = 0; u < 34; u++) { const k = nodAt(T.too + u, T.too) / NOD; m.down = lerp(-.67, 1, k); m.y = R(lerp(-2, 7, k)); m.lid = k > .7 ? 1 : 0; const q = nodAt(T.too + u - 2, T.too) / NOD; both({tip: R(lerp(18, -10, q)), y: R(lerp(-3, 2, q)), lid: q > .8 ? .5 : 0}, {tip: R(lerp(22, 0, q)), y: R(lerp(-2, 3, q))}); s.hunch = .25 * k; s.chest = 0; yield 1 } s.hunch = 0
     yield* wait(T.back + 2); this.says("dark", .6); l.onFeel?.("thud"); this.crumbs(10, 0, 100, .3); yield* wait(T.back + 6); m.down = -.33; yield 2; m.lid = 1; yield 2; m.lid = .4; both({tip: -6, y: -2}, {tip: 6, y: -1}); m.down = 0; m.y = 0
     // Back to his chair, backwards, and down. Beside it the ring winds itself off his finger and is his staff
     yield* this.steps(-1); yield 1; yield* down(l); l.run(snaps(l), "snaps"); yield 3; yield* E.opens(l); yield* wait(T.end - 1); yield* E.resumes(l); yield 2

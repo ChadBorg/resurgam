@@ -29,6 +29,8 @@ const chins = {mid: [0, 7], side: [-21, 6]}
 // Everything of his heads, lowered and forward as somebody holds them who has carried them for so long. d: how he's turned, h: {tip, nod, far, lid, look, sway}
 function heads(s, X, Y, S, h) {
   const o = {jaw: 0, lid: h.lid ?? .5, look: h.look || 0, ear: h.ear ?? .5}, n = h.nod || 0
+  // behind them the long hair of his back, falling over his three necks. When they sink, that's what is to be seen
+  const B = X - 2 * S; s.group(() => { for (let i = -16; i <= 16; i++) { const x = i * 2.3, a = Math.abs(x), g = grain(i, 5), y = Y - 30 + (a / 36) ** 2 * 7 + 3 * g, l = 25 - a * .1; s.line([[B + x * .9, y], [B + x * 1.02, y + l * .5], [B + x * 1.04 + 2 * (g - .5), y + l + 5 * g]], [2.9, 2.8, 1.2], M.pelt, {lift: [.7, -.9, .2, -1.5, .4][(i + 20) % 5] + .5 * (g - .5)}) } }, M.pelt, -3)
   const sideAt = (x, y, tip, flip, seed, low) => { const a = tip * Math.PI / 180 * (flip ? -1 : 1), d = flip ? -1 : 1; const [cx, cy] = chins.side, r = R(tip / 2) * 2 * Math.PI / 180; into(s, beard({long: 38, wide: 5, sway: h.sway || 0, seed}), x + d * (cx * Math.cos(r) - cy * Math.sin(r)), y + cx * Math.sin(r) + cy * Math.cos(r)); into(s, side({...o, tip: R(tip / 2) * 2, low}), x, y, flip); void a }
   sideAt(X - 18 - 6 * S, Y + 1 + n * .8, h.tip ?? -14, false, 3, 0); sideAt(X + 18 - 13 * S, Y + n * .6, h.far ?? -12, true, 5, .24)
   into(s, beard({long: 54, wide: 9, sway: h.sway || 0, seed: 1}), X - 6 * S, Y + 8 + n + chins.mid[1]); into(s, middle({tip: 0, lid: h.lid ?? .5, look: h.look || 0, down: clamp((h.down ?? .35) + n / 9, -1, 1), read: 0}), X - 6 * S, Y + 8 + n)
