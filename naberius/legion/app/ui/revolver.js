@@ -71,6 +71,7 @@ export function works(s, k, {spin = 0, hot, glow, lit = 0, fire = false, air = f
   trigger(s, k); guard(s, k)
 }
 export const trigger = (s, {part, steel}) => part(() => steel(curve([[3.6, 12.6], [6.4, 12.6], [5, 14.4], [5, 16], [6.6, 18.4], [4.8, 18], [3.4, 16.2], [3, 14.4]]), .2, SILVER))
+export const RING = [[14, 12.6], [16.6, 16], [15, 21], [10, 24], [4, 23.6], [-.6, 20.6], [-2.8, 15]]
 // The ring round the trigger. When a finger is in it, it's drawn once more over the finger
 export const guard = (s, {part}) => part(() => s.line(arc(RING), 1.6, M.iron, {lift: 1.4}))
 // Shut it lies under the barrel as the lever does on the old ones: thick at the frame, tapering, two thirds of the barrel long, and its thumb's claw is the catch at the end. f: how far it's open, as when it was alive. l: how much of it there still is
@@ -96,18 +97,9 @@ export function edged(s, mine, shine) {
 }
 // In two places the dark swallows its edge
 export const sinks = (s, {over}) => { for (const [mat, lift, ...b] of [[M.pelt, -.6, 12, 6, 17, 12], [M.lining, 2.4, 13, 8, 40, 20]]) over(b, (x, y, a, c) => s.data[(c * s.w + a) * 4] === M.batRim ? [mat, lift] : null) }
-// Against its own fire it's an outline, side-on, and only what everybody knows is left of it: barrel and sight, the rod under it, the drum behind its gap, the hammer, the ring round the trigger, the grip. Whatever else it is lies flat against it
-export const RING = [[14, 12.6], [16.6, 16], [15, 21], [10, 24], [4, 23.6], [-.6, 20.6], [-2.8, 15]]
-function outline(s, k) {
-  const {part, steel} = k, box = (x, y, X, Y) => [[x, y], [X, y], [X, Y], [x, Y]]; part(() => {
-    steel(box(16, -2.6, END, 4), 0); steel([[END - 6.6, -2], [END - 5, -6.4], [END - 3.6, -2]], 0); steel([[16, 3], [35, 3], [34, 6], [29, 7], [16, 9]], 0); steel(box(-8, -4.4, 19.4, -2.4), 0); steel(box(-4, -3, 17, 0), 0); steel(box(12, -3, 17, 13), 0); steel([[14.8, -4], [19.4, -4], [20, 5], [18, 13], [14.8, 14]], 0); steel(box(-4, 11.6, 18, 14.6), 0); steel([[-3, -4], [-3, 15], [-6, 17], [-12, 8], [-11, 0], [-8, -4]], 0)
-    steel([[0, 0], [1.4, -1], [11.4, -1], [12.8, 0], [12.8, 11], [11.4, 12], [1.4, 12], [0, 11]], 0); steel(box(-3, -2.6, .6, 12.8), 0); steel(curve([[-6, -3], [-7.4, -8], [-11.4, -11.8], [-16, -12.6], [-16, -10.8], [-12.6, -8.6], [-11, -4], [-10, 3]]), 0)
-    s.line(arc(RING), 1.7, M.iron); steel(curve([[4, 13], [7, 13], [5.6, 15.6], [6.4, 19.4], [4.8, 19], [3.6, 16]]), 0)
-  }, 0); grip(s, k); return s
-}
 // cock: 0 to 1, how far the head is pulled back. spin: in chambers. lit: how much burns in it. air: its shadow alone, one sees through the slits
-export function revolver(s, {cock = 0, ears = cock, spin = 0, lit = 0, fire = false, air = false, shine = 0, eyes = 1, black = false} = {}) {
-  const k = kit(s); if (black) return outline(s, k); const [hot, glow] = glows(lit), was = s.mask, mine = s.mask = new Uint8Array(s.w * s.h); s.group(() => {
+export function revolver(s, {cock = 0, ears = cock, spin = 0, lit = 0, fire = false, air = false, shine = 0, eyes = 1} = {}) {
+  const k = kit(s), [hot, glow] = glows(lit), was = s.mask, mine = s.mask = new Uint8Array(s.w * s.h); s.group(() => {
     lever(k, s); barrel(k, 14, END, -2, 4); ends(k, END); works(s, k, {spin, hot, glow, lit, fire, air}); grows(s, PIN, SMALL, () => head(s, k, cock, ears, hot, glow, lit, eyes)); grip(s, k)
   }, M.batRim, 0); s.mask = was; if (was) for (let i = 0; i < mine.length; i++) if (mine[i]) was[i] = 1
   clear(s, air ? 0 : M.dark); if (air) return s

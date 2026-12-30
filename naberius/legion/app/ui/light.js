@@ -105,7 +105,8 @@ int see(vec2 a){ ivec2 i = ivec2(floor(a)); return i.x < 0 || i.y < 0 || i.x >= 
 vec3 flashed(vec3 col, vec2 q, int m, int layer, vec2 n){
   vec2 d = flash.xy - q; float far = max(1., length(d)); vec2 u = d / far; if (m == 25 && layer == 3 && far < 1.35 * flash.w) return col; float fall = 1. / (1. + far * far / (flash.w * flash.w)), v = 1.25 * dot(col, vec3(.35, .45, .2)) * fall * (m == 43 ? .2 : 1.);
   if (layer == 3) { int mine = kind(m); if (mine < 0) mine = see(q - u * 2.); if (mine == 1 || mine == 2) { int to = see(q + u * 1.5); if (to < 0) to = see(q + u * 2.6); if (to < 0) to = see(q + u * 3.6); if (to != mine && !(mine == 2 && to == 1)) v += .85 * fall; else v += .5 * fall * max(0., dot(n, u) - .2); } }
-  return mix(col, v < .045 ? vec3(.02, .008, .014) : v < .1 ? tone[0] * .55 : v < .19 ? tone[0] : v < .36 ? tone[1] * .7 : v < .6 ? tone[1] : v < .84 ? tone[2] : v < 1. ? tone[3] : tone[4], min(1., flash.z)); }
+  vec3 lit = v < .045 ? vec3(.02, .008, .014) : v < .1 ? tone[0] * .55 : v < .19 ? tone[0] : v < .36 ? tone[1] * .7 : v < .6 ? tone[1] : v < .84 ? tone[2] : v < 1. ? tone[3] : tone[4]; float k = clamp((far - .55 * flash.w) / (.75 * flash.w), 0., 1.);          // further off it's still his room: gold, red cloth, black
+  return mix(col, max(lit * (1. - .35 * k), col * .8 * k), min(1., flash.z)); }
 void main(){
   ivec2 p = ivec2(gl_FragCoord.x, size.y - gl_FragCoord.y); vec2 q = vec2(p) + .5; float b = bayer(p);
   float cut = -99.; vec4 which = rift; if (tear.x > 0.) cut = claw(q, rift, tear.x); if (tear.y > 0.) { float e = claw(q, rift2, tear.y); if (e > cut) { cut = e; which = rift2; } }
