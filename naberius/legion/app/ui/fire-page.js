@@ -30,7 +30,7 @@ Object.assign(Main.prototype, {
     const c = this.pair ||= canvas(96, 66); this.pairs = pages; if (!c.drawn) { c.drawn = true; sticks(c, {l: [0, 0, 0], r: [0, 0, 0]}) }
     Shell.onRings = r => { if (this.over || !this.pairs.includes(this.page)) { Shell.onRings = null; return Shell.rings(false) } const f = this.burns(); sticks(c, f && f.other && !f.on ? {l: [0, 0, 0], r: [0, 0, 0]} : r) }; Shell.rings?.(true); return c
   },
-  fireRow() { return this.burns() && ["Fire in the sticks", () => this.burns()?.on ? "on" : "off", () => this.open(this.firePage()), "sticks", "His fire burns in the rings of light round the sticks. How bright, which colour, and what it answers to."] },
+  fireRow() { return this.burns() && ["Fire in the sticks", () => this.burns()?.on ? "on" : "off", () => this.open(this.firePage()), "sticks", "His fire burns in the rings of light round the sticks. How bright, which colour, and what it answers to.", false, "Open"] },
   firePage() {
     const M = this, f = () => M.burns() || {}, next = (list, now, way) => list[(list.indexOf(now) + way + list.length) % list.length], upto = n => Array.from({length: n}, (_, i) => i + 1), hue = () => HUES.find(h => h[0] === f().hue) || HUES[0]
     const both = () => f().other && (f().on ? "Bifrost may be at them as well, and both can't run at once. Press X for its page in Android's settings: stop it there or uninstall it." : "Bifrost colours them just now, and both can't run at once. Press X for its page in Android's settings: stop it there or uninstall it, then this one lights itself.")

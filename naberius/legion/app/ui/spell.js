@@ -6,7 +6,7 @@
 import {el} from "./dom.js"
 import {fine, fits, WIDER} from "./beside.js"
 const reads = k => { try { return JSON.parse(localStorage.getItem(k)) } catch { return null } }, keeps = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} }
-const REST = 50, SEEN = 200                                  // ms: the candle stands still that long before anything turns. SEEN: that long a word has to stand there before a press on it switches something
+const REST = 50                                             // ms: the candle stands still that long before anything turns
 const FIRST = [130, 180, 235], KNOCK = 130, BACK = 220, RATE = 12 / 1000     // when the first three stop, counted from the moment the candle stands; how long one swings when it's caught, a little past its place and back; the way back; signs for each ms
 const FLAT = Math.PI / 3                                    // how far one sign is from the next on the drum
 // How long a closed letter's sign stays on average until it becomes another: the only number there is for it. Each has dice of its own, and never less than LEAST lies between two turns of the same one:
@@ -51,13 +51,13 @@ export class Spell {
   // It turns back only when everything of this moment is done: a press in the rail takes the candle away and opens the page, and on the page one is on the word stays
   // tone: how near the candle is, for its signs are a little lighter beside it
   light(v, hurry, tone) { v = !!v; if (tone != null && tone !== this.tone) { this.tone = tone; if (this.face) this.tints() } if (this.lit === v) return this; this.lit = v; this.goes(false, hurry); return this }
-  goes(quick, hurry) { clearTimeout(this.waits); this.waits = 0; const to = this.lit || open || !!this.held; if (to === this.known) return; if (hurry && to) this.since = performance.now(); if (hurry || !spells.on || !this.e.isConnected) return this.settles(); if (to) this.waits = setTimeout(() => { this.waits = 0; this.turns(true, quick) }, REST); else this.waits = setTimeout(() => { this.waits = 0; this.turns(false) }) }
+  goes(quick, hurry) { clearTimeout(this.waits); this.waits = 0; const to = this.lit || open || !!this.held; if (to === this.known) return; if (hurry || !spells.on || !this.e.isConnected) return this.settles(); if (to) this.waits = setTimeout(() => { this.waits = 0; this.turns(true, quick) }, REST); else this.waits = setTimeout(() => { this.waits = 0; this.turns(false) }) }
   // It stands there as a word until then, and only then it closes
   until(t) { clearTimeout(this.held); this.held = setTimeout(() => { this.held = 0; this.goes() }, t - performance.now()); this.settles() }
-  // Can one read it, so that a press means what it says?
-  get told() { const now = performance.now(); return !spells.on || this.known && now >= (this.run?.told || 0) && now >= (this.since || 0) + SEEN }
+  // Can one read it, so that a press means what it says? From the moment its last letter stands, and not a moment later: a press that does nothing is a lost one
+  get told() { return !spells.on || this.known && performance.now() >= (this.run?.told || 0) }
   // A press while it still turns: there's the word, at once. leads: the press only leads somewhere, so it counts; if it would switch something, only the next one does
-  press(leads) { if (this.told) return true; this.since = 0; this.settles(true); return !!leads }
+  press(leads) { if (this.told) return true; this.settles(true); return !!leads }
   // Drawn again: while it was out of sight the switch may have been turned
   again() { if (this.e.classList.contains("spell") !== spells.on) this.settles(); return this }
   // As it is when nothing turns
