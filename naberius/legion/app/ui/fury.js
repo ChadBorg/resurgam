@@ -172,10 +172,10 @@ export const homes = (me, shot = null, late = 60) => me.flock.filter(b => b.mode
   })(), "bat" + b.i)
 })
 // ---- painted beforehand, while he still sits there: a second life of him goes through all of it once, without a screen, and what takes long is kept (stage.js). When the scene comes, those parts are only laid down.
-//   One part after each yield, whoever asks takes as many as there's time for. next: as in plays, so that what the gun becomes is painted in the same go
-const DEAR = 2, OURS = /^(act|wretch|remains|clad|splatback|splat|pond|iron|forge|grasp|clings|gap|burst|glove)/, ROOM = /^(near[\d.]*)?(hang|toes|fl|spark|wax|stone|chair|skull|feet|falls|all|drops)/, NOTHING = {w: 1, h: 1, ox: 0, oy: 0, data: new Uint8Array(4), more: {heart: [0, 0]}}
-export function* paints(stage, next = null) {
-  if (!PLAYS) return; const l = new Life(7, {born: true}), todo = [], seen = new Set(), part = (key, make, once) => { if (!seen.has(key) && !ROOM.test(key) && (!once || OURS.test(key)) && !stage.needs(key)) todo.push([key, make]); seen.add(key); return NOTHING }, dry = {part, drawn: part, start() {}, dot() {}, sprite() {}, finish() {}}
+//   One part after each yield, whoever asks takes as many as there's time for. next: as in plays, so that what the gun becomes is painted in the same go. born: how he breathes and what he does by chance hangs on it, and some of his sheets on that; the file that comes along is painted for several (legion/ahead/make.mjs)
+const DEAR = 2, OURS = /^(act|holds|restsfinger|wretch|remains|clad|splatback|splat|pond|iron|forge|grasp|clings|gap|burst|glove)/, ROOM = /^(near[\d.]*)?(hang|toes|fl|spark|wax|stone|chair|skull|feet|falls|all|drops)/, NOTHING = {w: 1, h: 1, ox: 0, oy: 0, data: new Uint8Array(4), more: {heart: [0, 0]}}
+export function* paints(stage, next = null, born = 7) {
+  if (!PLAYS) return; const l = new Life(born, {born: true}), todo = [], seen = new Set(), part = (key, make, once) => { if (!seen.has(key) && !ROOM.test(key) && (!once || OURS.test(key)) && !stage.needs(key)) todo.push([key, make]); seen.add(key); return NOTHING }, dry = {part, drawn: part, start() {}, dot() {}, sprite() {}, finish() {}}
   lap(l.s); l.s.band = {lit: 1, crack: 3}; l.s.gone_staff = true; const act = l.run(plays(l, {next}), "show")
   while (!act.over) { l.step(); if (act.over) break; draw(dry, l.state); yield; while (todo.length) { const [key, make] = todo.shift(), t = performance.now(), sheet = make(); if (performance.now() - t > DEAR) { stage.needs(key); stage.drawn(key, () => sheet) } yield } }
 }
