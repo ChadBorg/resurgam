@@ -28,18 +28,18 @@ const has = me => { const {s} = me; s.event = null; s.gone_staff = false; s.gran
 // What the claw was lies there for a while, then it turns to embers and is gone; at once when he gets up
 function* tidies(me) { const {s} = me; for (let i = 0; i < 500 && !me.up; i += 5) yield 5; for (let k = .02; k < .3; k += .02) { s.litter = {k: Math.round(k * 50) / 50}; yield 3 } s.litter = null }
 export function* bursts(me, {called = () => false, on = () => {}, seen = () => {}} = {}) {
-  const {s} = me, {left: l, armL: a, armR: r, book: k} = s, B = {x: k.x, y: k.y}, RR = {elbow: [...r.elbow], wrist: [...r.wrist], what: r.what}, was = {lid: l.lid, tip: l.tip, ear: l.ear, lip: l.lip}, stay = {elbow: [...a.elbow], wrist: [...a.wrist], what: a.what}; let i = 0, n = -1
+  const {s} = me, {left: l, armL: a, armR: r, book: k} = s, B = {x: k.x, y: k.y}, RR = {elbow: [...r.elbow], wrist: [...r.wrist], what: r.what}, was = {lid: l.lid, tip: l.tip, ear: l.ear, lip: l.lip}, stay = {elbow: [...a.elbow], wrist: [...a.wrist], what: a.what}; let i = 0, n = -1, his = false
   const lies = q => { set(r, two(RR.elbow, OTHER.elbow, q), two(RR.wrist, OTHER.wrist, q), q > .3 ? "hold" : RR.what); Object.assign(k, {x: Math.round(mix(B.x, LOW.x, q)), y: Math.round(mix(B.y, LOW.y, q))}) }
   me.hush("left", "armR", "litter"); me.stop("stone"); s.litter = null
   try {
     for (const [e, w, what, o] of TO) { if (called()) return; set(a, e, w, what, o); lies(ease(++i / TO.length)); yield 1 }
     s.gone_staff = true
     for (n = 0; n < LONG; n++) {
-      if (called()) return; const u = n; set(a, HOLDS.elbow, [HOLDS.wrist[0], HOLDS.wrist[1] + (BLOWS.includes(u) ? 1 : 0)], "staff", FIST); if (u === TEARS) on(); s.event = {key: "burst" + u, make: () => bursting({n: u}), x: 40, y: 194, once: true, lamps: glows(u)}
+      if (called()) return; const u = n; set(a, HOLDS.elbow, [HOLDS.wrist[0], HOLDS.wrist[1] + (BLOWS.includes(u) ? 1 : 0)], "staff", FIST); if (u === TEARS) { his = true; on() } s.event = {key: "burst" + u, make: () => bursting({n: u}), x: 40, y: 194, once: true, lamps: glows(u)}
       l.lid = keys(LID, u); l.tip = Math.round(keys(TIP, u)); l.ear = keys(EAR, u); l.lip = keys(LIP, u); s.hop = u === 64 || u === 65 ? 1 : 0; s.hem = s.hop * 2; for (const [at, w, v] of SOUNDS) if (at === u) SAYS[w](me, v); if (FEELS[u]) me.onFeel?.(FEELS[u]); seen(u); yield 1
     }
     has(me); me.onSound?.("claws", .4); for (const [e, w, what, q, o = OPEN] of HOMEWARD) { if (called()) return; set(a, e, w, what, o); lies(1 - q); yield 1 }
   } finally {
-    s.event = null; s.gone_staff = false; s.hop = s.hem = 0; if (n >= TEARS && n < LONG) for (const w of ["howls", "howls2"]) SAYS[w](me, 0); if (n >= TEARS && !s.grand) has(me); if (n < 0) set(a, stay.elbow, stay.wrist, stay.what, OPEN); else set(a, UNDER.elbow, UNDER.wrist, "under", {...OPEN, how: 0, out: 0}); lies(0); Object.assign(l, was); me.busy.left = me.busy.armR = false; me.run(me.dozing(), "left"); me.run(me.drumming(), "armR"); if (!s.grand) me.run(me.alive(), "stone")
+    s.event = null; s.gone_staff = false; s.hop = s.hem = 0; if (his && n < LONG) for (const w of ["howls", "howls2"]) SAYS[w](me, 0); if (his && !s.grand) has(me); if (n < 0) set(a, stay.elbow, stay.wrist, stay.what, OPEN); else set(a, UNDER.elbow, UNDER.wrist, "under", {...OPEN, how: 0, out: 0}); lies(0); Object.assign(l, was); me.busy.left = me.busy.armR = false; me.run(me.dozing(), "left"); me.run(me.drumming(), "armR"); if (!s.grand) me.run(me.alive(), "stone")
   }
 }
