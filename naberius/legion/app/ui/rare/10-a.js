@@ -47,7 +47,7 @@ function block(s, x, y, w, h, seed) {
 // The edge of what's left of the roof, seen from below: from here up it's gone
 const gap = x => { const u = (x - 158) / 88; if (Math.abs(u) >= 1) return -9; return 40 * Math.pow(1 - u * u, .6) + 5 * wob(x, .11, 3) + 2.5 * wob(x, .45, 5) }
 // The far side of the hole, over which one sees the sky
-const brink = x => 25 + 5 * wob(x, .05, 21) + 3 * wob(x, .23, 22)
+const brink = x => 25 + 5 * wob(x, .05, 21) + 3 * wob(x, .23, 22) + Math.exp(-(((x - 106) / 26) ** 4)) * (3.4 - .3 * (x - 94) + 2.4 * wob(x, .42, 26) - (x > 95 && x < 124 ? [0, 1, 3, 1, 0, 0, 2, 0, 0, 0, 1, 2, 4, 2, 1, 0, 0, 0, 1, 0, 1, 3, 5, 3, 1, 0, 0, 1, 2][R(x) - 95] || 0 : 0))
 // ---- everything that never moves, in five layers laid into one
 export function* old() {
   const all = new Sheet(UW, UH), c = cave(248, UH, {cx: 124, floorY: FLOOR, groundY: UG}); carve(c.rock, c.slab, MARKS.seere.strokes); yield
@@ -76,6 +76,7 @@ export const grown = (s, much, seed, not) => mossy(s, much, seed, 0, not)
 export function* lights(base, stars = true) {
   const o = new Uint32Array(UW * UH), {all: {data: d}, depth} = base; for (let y = 0, i = 0; y < UH; y++) { for (let x = 0; x < UW; x++, i++) { const j = i * 4; if (d[j + 3]) { const f = depth[i], v = f === 1 ? (d[j + 3] - 128) / 16 * .7 + 1.2 + 3.4 * shine(x, y) * lerp(1, .45, y / UH) + MIX[(y & 3) * 4 + (x & 3)] * .5 : level(x, y, d[j + 1] / 127.5 - 1, d[j + 2] / 127.5 - 1, (d[j + 3] - 128) / 16, f === 2 ? 3 : f === 3 ? 2 : f === 5 ? -.4 : .4); o[i] = INK[d[j] * 8 + clamp(v | 0, 0, 7)]; continue }
     const r = Math.hypot(x - DISC[0], y - DISC[1]), v = 1.6 + 3.6 / (1 + r * r / 900) + 1.2 * cloud(x * .03, y * .09, 3) - .5 + MIX[(y & 3) * 4 + (x & 3)] * .8; o[i] = INK[G.sky * 8 + clamp(v | 0, 0, 7)]; if (stars && r > 24 && grain(x * 3 + 7, y * 5) > .985) o[i] = STAR[1 + Math.floor(2.99 * grain(x, y))] } if (y % 24 === 23) yield }
+  for (let y = 0; y < DISC[1] + 22; y++) for (let x = DISC[0] - 26; x < DISC[0] + 27; x++) { const k = y * UW + x, u = Math.hypot(x - DISC[0], y - DISC[1]) - DISC[2]; if (d[k * 4 + 3] || u < -1) continue; const v = 7.2 - .98 * Math.max(0, u) ** .7 + MIX[(y & 3) * 4 + (x & 3)] * .9; if (v > 3) o[k] = INK[G.sky * 8 + clamp(v | 0, 0, 6)] }          // its light in the air close round it
   { const p = disc(-14, DISC[2]); for (let j = 0; j < p.n; j++) for (let i = 0; i < p.n; i++) { const v = p.o[j * p.n + i], x = DISC[0] + i - p.m, y = DISC[1] + j - p.m, k = y * UW + x; if (v !== 255 && y >= 0 && !d[k * 4 + 3]) o[k] = MOON[v] } } return o
 }
 export const lit = (base, what = [], stars = true) => { const g = lights(base, stars); let r = g.next(); while (!r.done) r = g.next(); for (const w of what) lay(r.value, ...w); return r.value }
@@ -106,7 +107,7 @@ export function profile(s, x, y, deg, d = 1, jaw = 16) {
   s.line(t([[-22, 1], [-22.8, 4.4], [-21.6, 7.4]]), [2.6, 2, 1], B, {lift: 1.4}); for (const [a, h] of [[-25, 2], [-18, 1.8], [-15, 2.4], [-11.6, 3], [-8, 2.2], [-5, 1.6]]) s.line(t([[a, 2], [a, 2 + h]]), 1.2, B, {lift: .8})
 }
 const rags = (a, b, n, deep, seed) => { const out = [a]; for (let i = 0; i < n; i++) { const t = (i + .5) / n, u = (i + 1) / n, l = deep * (.35 + .9 * grain(i, seed)); out.push([lerp(a[0], b[0], t) + 2 * (grain(i, seed + 4) - .5), lerp(a[1], b[1], t) + l], [lerp(a[0], b[0], u), lerp(a[1], b[1], u) + (i < n - 1 ? l * .2 : 0)]) } return out }
-export function bones(deg = 0) {
+export function bones(deg = 0, book = 0) {
   const s = new Sheet(180, 170, 90, 160).turn(0, -80, deg), B = G.bone, C = G.rag, cloth = (p, o = {}) => s.group(() => s.poly(p, C, {puff: 5, bump: (x, y) => 1.5 * Math.sin(x * .55 + y * .12), ...o}), M.dark, -2)
   // what's left of the coat behind him, and the spine
   cloth([[-30, -90], [-20, -96], [20, -96], [30, -90], [32, -60], [26, -44], [-26, -44], [-32, -60]], {lift: -1.9}); s.group(() => { for (let y = -96; y < -46; y += 4.4) s.line([[-1.8, y], [1.8, y]], 3.4, B, {lift: -1.6}) }, M.dark, -2)
@@ -122,7 +123,12 @@ export function bones(deg = 0) {
   for (const d of [-1, 1]) { cloth([[d * 13, -98], [d * 24, -99], [d * 38, -93], [d * 43, -84], ...rags([d * 43, -84], [d * 24, -84], d > 0 ? 4 : 5, d > 0 ? 15 : 11, 7 + d), [d * 17, -88]], {lift: .1}); s.line([[d * 13, -98], [d * 18, -88], [d * 16, -78]], 1.4, M.gold, {lift: -.6}); cloth([[d * 38, -80], [d * 45, -74], [d * 52, -62], ...rags([d * 52, -62], [d * 40, -66], 3, 13, 12 + d)], {lift: -.3}) }
   cloth([[-20, -50], [-8, -53], [9, -53], [21, -50], ...rags([21, -50], [-20, -50], 7, 27, 31)], {lift: -.2}); for (const [x, l] of [[-40, 30], [-34, 18], [39, 24], [44, 34]]) cloth([[x - 4, -52], [x + 4, -52], ...rags([x + 4, -52], [x - 4, -52], 2, l, x + 90)], {lift: -.5})
   // the book, where it sank: open, face up, and swollen
-  s.group(() => { s.poly([[-27, -58], [-24, -64], [-2, -59], [0, -57], [2, -59], [25, -63], [28, -57], [24, -52], [2, -49], [0, -48], [-2, -49], [-24, -52]], M.tome, {puff: 4, lift: .2}); for (const d of [-1, 1]) { s.poly([[d * 1, -58], [d * 11, -63.4], [d * 23, -64], [d * 25, -58.6], [d * 12, -57], [d * 1, -52.6]], M.sheet, {puff: 5, lift: -2.2}); for (const y of [0, 2.4]) s.line([[d * 4, -57.6 + y], [d * 12, -60.6 + y], [d * 20, -61 + y]], 1, M.sheet, {lift: -4.4}) } }, M.dark, -2)
+  if (!book) s.group(() => { s.poly([[-27, -58], [-24, -64], [-2, -59], [0, -57], [2, -59], [25, -63], [28, -57], [24, -52], [2, -49], [0, -48], [-2, -49], [-24, -52]], M.tome, {puff: 4, lift: .2}); for (const d of [-1, 1]) { s.poly([[d * 1, -58], [d * 11, -63.4], [d * 23, -64], [d * 25, -58.6], [d * 12, -57], [d * 1, -52.6]], M.sheet, {puff: 5, lift: -2.2}); for (const y of [0, 2.4]) s.line([[d * 4, -57.6 + y], [d * 12, -60.6 + y], [d * 20, -61 + y]], 1, M.sheet, {lift: -4.4}) } }, M.dark, -2)
+  else s.group(() => {
+    if (book === 1) { s.poly([[-27, -58], [-24, -64], [-2, -59], [0, -57], [1, -50], [0, -48], [-2, -49], [-24, -52]], M.tome, {puff: 4, lift: .2}); s.poly([[-1, -58], [-11, -63.4], [-23, -64], [-25, -58.6], [-12, -57], [-1, -52.6]], M.sheet, {puff: 5, lift: -2.2}); s.poly([[0, -50], [2, -72], [9, -80], [12, -76], [6, -56]], M.tome, {puff: 3, lift: .6}); s.poly([[0, -53], [1, -71], [6, -77], [3, -58]], M.sheet, {flat: true, tilt: [-.5, -.4], lift: -1.4}) }
+    if (book === 2) { s.poly([[-27, -58], [-24, -64], [-2, -59], [0, -57], [1, -50], [0, -48], [-2, -49], [-24, -52]], M.tome, {puff: 4, lift: .2}); s.poly([[-1, -58], [-11, -63.4], [-23, -63], [-24, -57.6], [-12, -56], [-1, -52.6]], M.sheet, {puff: 5, lift: -2.8}); s.poly([[1, -51], [-4, -66], [-19, -75], [-24, -73], [-10, -60], [-2, -50]], M.tome, {puff: 3, lift: .8}) }
+    if (book === 3) { s.poly([[-26, -56.4], [-25, -61], [-1, -58], [0, -50], [-2, -48.4], [-24, -51]], M.sheet, {puff: 3, lift: -2.6}); for (const y of [0, 2.2, 4.2]) s.line([[-25, -58.4 + y], [-13, -57.2 + y], [-2, -55 + y]], 1, M.sheet, {lift: -4.4}); s.poly([[-27.6, -61], [-24, -66.6], [-3, -64], [1.4, -60], [1, -55.4], [-2, -58], [-25, -60]], M.tome, {puff: 4, lift: .8}); s.line([[-26, -51.6], [-2, -48.6], [1.6, -51], [1.4, -59]], 2, M.tome, {lift: .4}); s.line([[-20, -64], [-8, -62.6]], 1, M.tome, {lift: 2}) }
+  }, M.dark, -2)
   // three necks, and what they held up
   const neck = (p, z = 2.4) => s.group(() => { const c = smooth(p, 4, false); c.forEach(([x, y], i) => { if (i % 2) return; const [u, v] = c[Math.min(c.length - 1, i + 1)], [a, b] = c[Math.max(0, i - 1)], l = Math.hypot(u - a, v - b) || 1; s.line([[x - (v - b) / l * z, y + (u - a) / l * z], [x + (v - b) / l * z * .6, y - (u - a) / l * z * .6]], 2.6, B, {lift: -.5 - .7 * (i % 4 / 2)}) }) }, M.dark, -2)
   neck([[-6, -96], [-16, -104], [-25, -106], [-34, -100]]); neck([[6, -96], [16, -103], [25, -104], [33, -97]]); s.poly([[-10, -92], [10, -92], [8, -68], [0, -64], [-8, -68]], M.dark, {flat: true, lift: -2})
