@@ -16,7 +16,7 @@ export const HANDS = {push: [[1, .06], [0, 1], [5, 4.8], 2.4, 11], scratch: [[-.
 export const gape = what => max(8.2, max(...HANDS[what][2]) + 2.8)          // how wide the cuff is at its mouth, to each side: always wider than the arm in it
 // His hands while he sits
 Object.assign(HANDS, {
-  slide: [[-1, .05], [.05, 1], [5, 5], 1], turn: [[-1, .05], [.05, 1], [5, 5], 1], grasp: [[-1, .08], [.08, 1], [4.2, 4.2], 1, 8], rests: [[-1, 0], [0, 1], [4.2, 4.2], 1],
+  slide: [[-1, .05], [.05, 1], [5, 5], 1], turn: [[-1, .05], [.05, 1], [5, 5], 1], grasp: [[-1, .08], [.08, 1], [4.2, 4.2], 1, 8], rests: [[-1, 0], [0, 1], [5.8, 5.4], 1, 13],
   perch: [[1, .1], [-.1, 1], [4.6, 4.4], 2], take: [[.2, -.98], [.98, .2], [5.6, 5.6], 1], grip: [[.2, -.98], [.98, .2], [5.6, 5.6], 1],
   lie: [[0, 1], [1, 0], [5.4, 5], 0, 5], press: [[0, 1], [1, 0], [5.4, 5], 1]
 })
