@@ -6,7 +6,10 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
 import java.util.LinkedHashSet;
 import java.util.Set;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.json.JSONArray;
@@ -30,6 +33,7 @@ final class Shown {
     }
 
     private static final int ASK = 60000, LATE = 150, FIRST = 1000, AGAIN = 60000;     // ms: for a yes; a picture may be under way, and at the beginning; how long a broken line is remembered
+    private static final int GOODBYE = 1000;            // ms: so long the word may take that it's over
     private static final int CROWD = 3;                 // so many under way are no jam, however old they are: a decoder may keep one back until the next one comes, through a whole still moment
     private final Line line;
     private final ExecutorService hands;
@@ -95,6 +99,7 @@ final class Shown {
         private final Halt halt = new Halt();
         private final AtomicBoolean over = new AtomicBoolean();
         private final Scene scene = home.scene();
+        private final Object pressing = new Object();   // what is pressed over there comes before the end, or not at all: nobody would lift it any more
         private volatile Ray ray;
         private boolean yes, going, held, resting;
         private byte[] room = new byte[1 << 18];
@@ -175,13 +180,18 @@ final class Shown {
 
         /** Once, whoever comes first. aloud: the other ends don't know it yet. */
         void finish(String why, boolean aloud) {
-            if (!over.compareAndSet(false, true)) return;
-            scene.end();
+            synchronized (pressing) {
+                if (!over.compareAndSet(false, true)) return;
+                scene.end();
+            }
             Ray r = ray;
             if (r != null && aloud && !why.equals("broken")) try {
-                r.say(Ray.WORD, Text.object("state", "bye", "why", why, "words", ""));
-            } catch (IOException e) {
-                // gone already
+                hands.submit(() -> {
+                    r.say(Ray.WORD, Text.object("state", "bye", "why", why, "words", ""));
+                    return null;
+                }).get(GOODBYE, TimeUnit.MILLISECONDS);
+            } catch (ExecutionException | TimeoutException | InterruptedException | RuntimeException e) {
+                // gone already, or stuck: then closing it says so
             }
             halt.stop();
             if (r != null) r.close();
@@ -308,6 +318,18 @@ final class Shown {
 
         // ------------------------------------------------------------ from the other side
 
+        private void pressed(int kind, ByteBuffer b, byte[] data, int size) {
+            synchronized (pressing) {
+                if (over.get()) return;
+                if (kind == Ray.TEXT) scene.type(new String(data, 0, size, StandardCharsets.UTF_8));
+                if (kind == Ray.KEY && size == 3) scene.press(b.getShort() & 0xffff, b.get() != 0);
+                while (kind == Ray.POINT && b.remaining() >= 6) {
+                    int what = b.get() & 255, finger = b.get() & 255, x = b.getShort() & 0xffff, y = b.getShort() & 0xffff;
+                    if (what < 4) scene.touch(what, finger, x, y);
+                }
+            }
+        }
+
         @Override public void got(int kind, int flags, long time, byte[] data, int size) throws IOException {
             ByteBuffer b = ByteBuffer.wrap(data, 0, size);
             switch (kind) {
@@ -326,16 +348,9 @@ final class Shown {
                     if (free) free(false);
                     break;
                 case Ray.POINT:
-                    while (b.remaining() >= 6) {
-                        int what = b.get() & 255, finger = b.get() & 255, x = b.getShort() & 0xffff, y = b.getShort() & 0xffff;
-                        if (what < 4) scene.touch(what, finger, x, y);
-                    }
-                    break;
                 case Ray.KEY:
-                    if (size == 3) scene.press(b.getShort() & 0xffff, b.get() != 0);
-                    break;
                 case Ray.TEXT:
-                    scene.type(new String(data, 0, size, StandardCharsets.UTF_8));
+                    pressed(kind, b, data, size);
                     break;
                 case Ray.WISH:
                     wish(data, size);

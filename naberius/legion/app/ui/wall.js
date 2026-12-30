@@ -42,8 +42,8 @@ export class Wall {
   flick(k) { if (this.lamps.length && this.wave !== k) { this.wave = k; this.draw() } }
   // Light runs over the whole wall, stone by stone, from the left to the right
   dawn(head, long = 480) { this.run = {t0: performance.now(), long, head}; this.draw(); this.fade() }
-  draw() {
-    this.size(); if (!this.w) return; const {w, h, pix, tone} = this, T = stones(w), W = T.w, P = this.part, now = performance.now(), at = (y, s) => (((y - this.top + s) % TALL) + TALL) % TALL * W
+  draw() {          // the page may have got narrower or lower before lay() has told where the names are now: only what's still on it counts
+    this.size(); if (!this.w) return; const {w, h, pix, tone} = this, T = stones(w), W = T.w, cut = this.part && [Math.max(0, this.part[0]), Math.max(0, this.part[1]), Math.min(w, this.part[2]), Math.min(h, this.part[3])], P = cut && cut[2] > cut[0] && cut[3] > cut[1] ? cut : null, now = performance.now(), at = (y, s) => (((y - this.top + s) % TALL) + TALL) % TALL * W
     for (let y = 0; y < h; y++) { const v = at(y, 0); pix.set(T.dark.subarray(v, v + w), y * w); if (P && y >= P[1] && y < P[3]) { const s = at(y, this.scroll); pix.set(T.dark.subarray(s + P[0], s + P[2]), y * w + P[0]) } }
     if (this.lamps.length || this.run) tone.fill(0)
     for (const l of this.lamps) {

@@ -430,7 +430,7 @@ final class Fake implements Phone, org.resurgam.legion.Files.Shelf, Pictures {
 
     @Override public String version(InputStream in) {
         try {
-            return in instanceof Picked ? java.nio.file.Files.getLastModifiedTime(((Picked) in).of.toPath()).toString() + "-" + ((Picked) in).of.length() : "";
+            return in instanceof Picked ? java.nio.file.Files.getLastModifiedTime(((Picked) in).of.toPath()).to(java.util.concurrent.TimeUnit.SECONDS) + "." + java.nio.file.Files.getLastModifiedTime(((Picked) in).of.toPath()).toInstant().getNano() + "-" + ((Picked) in).of.length() : "";
         } catch (IOException e) {
             return "";
         }
