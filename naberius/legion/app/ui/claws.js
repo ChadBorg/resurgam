@@ -1,7 +1,7 @@
-// The glove his gun turns into: black iron plates with cracks, a stone in the back of the hand, claws in front and torn ones at the cuff.
+// The glove his gun turns into: black iron plates with cracks, a stone in the back of the hand, claws in front and five more at the cuff.
 // It's drawn for the near view of his whole picture (near {z: 1.667, x: 0, y: 22}), on the arm on the left of the picture; flip turns it over for the other one
 import {MAT as M, Sheet, zoomed} from "./paint.js"
-import {BOX, DRIPS, LETTERS, NAMED, PLATES, POINTS, RUNS, SLEEVE, TONES, VEINS} from "./claws-dots.js"
+import {BARE, BOX, DRIPS, LETTERS, NAMED, PLATES, POINTS, RUNS, SLEEVE, TONES, VEINS} from "./claws-dots.js"
 export {PLATES, POINTS}
 export const STAGE = [248, 216]
 // Plates that go together. Every plate is in exactly one of them
@@ -34,6 +34,7 @@ export function glove({only = null, flip = false, beat = 0, run = null} = {}) {
     if (run !== null) for (let i = 0; i < VEINS.length; i += 3) { const d = run - VEINS[i], k = VEINS[i + 2] * W + VEINS[i + 1]; if (at[k] && d >= 0 && d < 18) redder(k, d < 7 ? 2 : 1, 0) }
     const on = i => at[i] ? 1 : 0, solid = i => at[i] && (at[i] - 1 & 63) !== BACK ? 1 : 0, rim = new Uint8Array(W * H)
     for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { const i = y * W + x; if (solid(i)) continue; const late = solid(i + 1) || solid(i + W), early = solid(i - 1) || solid(i - W); if (late || early) rim[i] = late ? early ? 2 : 1 : 3 }
+    for (let i = 0; i < BARE.length; i += 2) { const k = BARE[i + 1] * W + BARE[i]; if (rim[k]) { rim[k] = 0; if (!at[k]) at[k] = BACK + 1 } }
     const black = i => { if (!at[i] && !rim[i]) s.put(i % W, i / W | 0, M.dark, 0, 0, -2) }; if (only) for (let i = W; i < rim.length - W; i++) if (rim[i]) for (const j of [i - 1, i + 1, i - W, i + W]) black(j)          // a single plate has no black of its own on the sides where others lay
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const i = y * W + x; if (rim[i]) { const o = j => on(j) && !rim[j] ? 1 : 0; s.put(x, y, M.rim, o(i - 1) - o(i + 1), o(i - W) - o(i + W), [0, 1.2, 0, -1.2][rim[i]]) } else if (at[i]) { const [m, lift] = TONES[at[i] - 1 & 63]; s.put(x, y, M[m], 0, 0, lift) }
