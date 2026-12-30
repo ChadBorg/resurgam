@@ -568,21 +568,25 @@ class Cage:
     """Everything an errand starts goes in here, and all of it ends with the errand, even if this program is killed."""
 
     def __init__(self):
-        self.started, self.job, self.shut, self.door = [], None, False, threading.Lock()
+        self.started, self.job, self.shut, self.door, self.apart = [], None, False, threading.Lock(), {}         # apart: the commands, each in a cage of its own within this one
         if not WIN:
             return
         k = self.k = ctypes.WinDLL("kernel32", use_last_error=True)
         k.CreateJobObjectW.restype = k.OpenProcess.restype = ctypes.c_void_p
         for f in (k.CloseHandle, k.TerminateJobObject, k.SetInformationJobObject, k.AssignProcessToJobObject):
             f.argtypes = None
-        self.job = ctypes.c_void_p(k.CreateJobObjectW(None, None))
+        self.job = self._cage()
+
+    def _cage(self):
+        job, k = ctypes.c_void_p(self.k.CreateJobObjectW(None, None)), self.k
         rules = (ctypes.c_byte * (144 if ctypes.sizeof(ctypes.c_void_p) == 8 else 112))()     # JOBOBJECT_EXTENDED_LIMIT_INFORMATION; the switches lie behind two 64-bit times
         ctypes.c_uint32.from_buffer(rules, 16).value = 0x2000                                  # KILL_ON_JOB_CLOSE
-        if not k.SetInformationJobObject(self.job, 9, ctypes.byref(rules), ctypes.sizeof(rules)):
+        if not k.SetInformationJobObject(job, 9, ctypes.byref(rules), ctypes.sizeof(rules)):
             log.warning("the job object has no rules (%s)", ctypes.get_last_error())
+        return job
 
-    def start(self, command, **how):
-        """Popen without a window, politely behind a game, and in the cage."""
+    def start(self, command, apart=False, **how):
+        """Popen without a window, politely behind a game, and in the cage. apart: what it leaves running can be ended on its own."""
         if WIN:
             how["creationflags"] = 0x08000000 | 0x00004000                                     # CREATE_NO_WINDOW, BELOW_NORMAL_PRIORITY_CLASS
         else:
@@ -594,7 +598,38 @@ class Cage:
             self.started.append(p)
             if WIN and not self.k.AssignProcessToJobObject(self.job, ctypes.c_void_p(int(p._handle))):
                 log.warning("a program isn't in the cage (%s)", ctypes.get_last_error())
+            if apart:
+                self.apart[p] = job = self._cage() if WIN else None
+                if WIN and not self.k.AssignProcessToJobObject(job, ctypes.c_void_p(int(p._handle))):
+                    log.warning("a command isn't in a cage of its own (%s)", ctypes.get_last_error())
         return p
+
+    def left(self, p):
+        """How many programs a command has left running."""
+        with self.door:
+            if p not in self.apart:
+                return 0
+            if not WIN:
+                n = 0
+                for d in filter(str.isdigit, os.listdir("/proc")):
+                    with contextlib.suppress(OSError, ValueError, IndexError), open(f"/proc/{d}/stat", encoding="utf-8", errors="replace") as f:
+                        s = f.read().rpartition(")")[2].split(); n += s[0] != "Z" and int(s[2]) == p.pid
+                return n
+            facts = (ctypes.c_uint32 * 12)()    # JOBOBJECT_BASIC_ACCOUNTING_INFORMATION: four 64-bit times, the page faults, how many in all, how many still run
+            return facts[10] if self.k.QueryInformationJobObject(self.apart[p], 1, ctypes.byref(facts), ctypes.sizeof(facts), None) else 0
+
+    def clear(self):
+        """Ends what the commands so far have left running."""
+        with self.door:
+            apart, self.apart = self.apart, {}
+            for p, job in apart.items():
+                if WIN:
+                    self.k.TerminateJobObject(job, 1); self.k.CloseHandle(job)
+                else:
+                    try:
+                        os.killpg(p.pid, signal.SIGKILL)
+                    except OSError:
+                        pass
 
     @staticmethod
     def below(pid):
@@ -632,6 +667,7 @@ class Cage:
             log.warning("a program doesn't end")
 
     def close(self):
+        self.clear()
         with self.door:
             self.shut, started, self.started = True, self.started, []
             if self.job:
@@ -733,7 +769,7 @@ TOOLS = {       # name: (what for, what goes in, what must be there)
              {"pairs": {"type": "array", "items": {"type": "object", "properties": {"from": TEXT_IN, "to": TEXT_IN}, "required": ["from", "to"]}}, "files": FILES_IN, "last": LAST, "folder": {**TEXT_IN, "description": "May contain {year}, {month}, {day} and {kind}, filled in for each file"}, "copy": YES_NO}, []),
     "make_folder": ("Make an empty folder.", {"folder": TEXT_IN}, ["folder"]),
     "recycle": ("Put files or folders into the Recycle Bin, all in one call. The person is asked once, and once more for what doesn't fit in there and would be gone for good.", {"files": FILES_IN, "last": LAST}, []),
-    "run": ("Run one short PowerShell command on this PC. The person is always asked and sees the command, so only when no other tool can do it, one purpose for each, and readable.", {"command": TEXT_IN, "why": {**TEXT_IN, "description": "What it does, for somebody who doesn't know commands, such as: Make the video smaller"}, "minutes": {**NUM, "description": "How long it may take, 10 unless you say otherwise, at most 50"}}, ["command", "why"]),
+    "run": ("Run one short PowerShell command on this PC. The person is always asked and sees the command, so only when no other tool can do it, one purpose for each, and readable. A program it starts doesn't stay open; what the person wants to have open is for open_on_pc.", {"command": TEXT_IN, "why": {**TEXT_IN, "description": "What it does, for somebody who doesn't know commands, such as: Make the video smaller"}, "minutes": {**NUM, "description": "How long it may take, 10 unless you say otherwise, at most 50"}}, ["command", "why"]),
     "open_on_pc": ("Open a file, a program or a web page on the PC's own screen. The person is asked.", {"what": TEXT_IN}, ["what"]),
     "hand_over": ("Give finished or found files to the person's devices. Without this they get only your words. Folders are taken with everything in them.", {"files": FILES_IN, "last": LAST, "to": {**FILES_IN, "description": "go, thor, phone, box. Leave out for the device they are speaking on"}}, []),
     "remember": ("Keep one fact that you found out and that will be useful later, for all devices. Never passwords, codes or numbers of cards.", {"text": TEXT_IN}, ["text"]),
@@ -1041,6 +1077,8 @@ class Errand:
     def _yes(self, what, detail="", hint=""):
         """Returns only after a plain yes. It counts for exactly this."""
         what, key = f"{what} {hint}".strip(), (what, detail)
+        if self.cage:
+            self.cage.clear()                   # while they read, nothing an earlier command has started changes what they say yes to
         with self.one_question:
             if self._late():
                 raise No("The errand was stopped.")
@@ -1448,6 +1486,7 @@ class Errand:
         return lie, said + texts, hints
 
     def do_run(self, a):
+        self.cage.clear()                       # what is still running could change what the question is about
         _, command, hint = self.guard.command(a.get("command"))
         # Anything in his folder that can run, or that the command names: the person sees what is in it, and hears about the rest.
         beside = self._beside(command)
@@ -1462,17 +1501,22 @@ class Errand:
                 base64.b64encode(("[Console]::OutputEncoding=[Text.Encoding]::UTF8;$ProgressPreference='SilentlyContinue'\n" + command).encode("utf-16-le")).decode()] if WIN else ["bash", "-c", command]
         until = time.monotonic() + 60 * (number(a.get("minutes"), 10, 50) or 10)
         with tempfile.TemporaryFile() as out:
-            p = self.cage.start(line, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, cwd=self.folder, env={**clean_env(), "NABERIUS_ERRAND": "1"})         # Legion's own commands look for that and refuse
+            p = self.cage.start(line, apart=True, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, cwd=self.folder, env={**clean_env(), "NABERIUS_ERRAND": "1"})         # Legion's own commands look for that and refuse
             while p.poll() is None and time.monotonic() < until and not self._late():
                 time.sleep(0.1)
             late = p.poll() is None
             if late:
-                self.cage.end(p)
+                self.cage.end(p); self.cage.clear()
+            soon = time.monotonic() + 1         # what is only just ending isn't left running
+            while (left := self.cage.left(p)) and time.monotonic() < soon:
+                time.sleep(0.05)
             end = out.seek(0, 2); out.seek(max(0, end - 60000))
             text = out.read().decode("utf-8", "replace").strip()
-        return INSIDE + (text[-20000:] or "(it said nothing)") + ("\nIt took too long and was ended." if late else f"\nEnded with {p.returncode}.")
+        return INSIDE + (text[-20000:] or "(it said nothing)") + ("\nIt took too long and was ended." if late else f"\nEnded with {p.returncode}.") + ("\nWhat it has started still runs. That is ended before the next question, and with the errand. What the person wants to have open is opened with open_on_pc." if left else "")
 
     def do_open_on_pc(self, a):
+        if self.cage:
+            self.cage.clear()
         what = str(a.get("what") or "").strip()
         if re.match(r"https?:", what, re.I):
             _, full, hint = self.guard.site(what)

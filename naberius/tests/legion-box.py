@@ -555,7 +555,13 @@ gate = threading.Event(); begun = time.time(); r, h = errand({"use": ["recycle",
 want("stopped while a question waits: a late yes does nothing", (r["problem"], os.path.exists(f"{H}/Desktop/a.txt")), ("Stopped.", True))
 def fell(): os.kill(json.loads(open(f"{top}/pretend{turn}/run0.jsonl").readline())["me"], 9)
 r, h = errand({"use": ["recycle", {"files": [f"{H}/Desktop/a.txt"]}]}, {"say": "x"}, more=[[{"sleep": 2}, {"say": "x"}]], answers=[lambda: fell() or time.sleep(1.5) or "yes"]); want("a yes from before he fell over does nothing", (r["ok"], len(r["runs"]), os.path.exists(f"{H}/Desktop/a.txt")), (True, 2, True))
+def rests():
+    file = f"{H}/Documents/Legion/e{turn}/ticks"; one = open(file).read(); time.sleep(.5); return open(file).read() == one
 begun = time.time(); r, h = errand({"use": ["run", {"command": "sleep 77", "why": "x"}]}, answers=["yes"], after=1.2); want("a command is stopped too", (time.time() - begun < 5, os.system("pgrep -f 'sleep 7[7]' > /dev/null") != 0), (True, True))
+
+r, h = errand({"use": ["run", {"command": "(while sleep .1; do date +%N > ticks; done) & echo hello", "why": "x"}]}, {"use": ["write_file", {"file": f"{H}/Desktop/after.txt", "text": "x"}]}, {"say": "x"}, answers=["yes", lambda: rests() and "yes" or "no"])
+want("what a command leaves running is ended before the next question, and he hears of it", (ok(r), "still runs" in text(r)), ([True, True], True))
+r, h = errand({"use": ["run", {"command": "sleep .3 & echo hello", "why": "x"}]}, {"say": "x"}, answers=["yes"]); want("what ends by itself isn't left running", (ok(r), "still runs" in text(r)), ([True], False))
 
 # cut off, and going on
 r, h = errand({"use": ["find", {"name": "lease"}]}, {"exit": 1}, more=[[{"use": ["WebFetch", {"url": "https://x.example/", "prompt": "x"}]}, {"say": "Finished."}]]); second = r["runs"][1]
