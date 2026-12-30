@@ -47,12 +47,12 @@ Object.assign(Main.prototype, {
       ["How quickly", () => QUICK[f().quick - 1], w => M.fires({quick: next([1, 2, 3], f().quick, w)}), "quick", "How soon it follows the candles, and how long a breath takes: nine seconds, seven or five."],
       ["What it answers to", () => { const n = (f().to || []).length; return n === TO.length ? "everything" : n ? `${n} of ${TO.length}` : "nothing" }, () => M.open(Q), "answers", "Eight things, each on or off.", "Open"]]
     const has = k => (f().to || []).includes(k), S = TO.map(([k, name, pic, words]) => [name, () => has(k) ? "on" : "off", () => M.fires({to: TO.map(t => t[0]).filter(t => t === k ? !has(k) : has(t))}), pic, words])
-    // names: when they are to be seen as words. x: what X does in this line, if anything, and whether that only opens something
+    // names: when they are to be seen as words. x: what X does in this line, if anything
     const page = (name, way, rows, names, x = () => null) => ({tool: "gear", under: true, count: () => rows.length, item: () => null, title: () => ({name, way, spell: true}), draw(r, i) { const [name, now, , pic] = rows[i], is = now(), key = "fire " + name, mark = is === "off" ? pic + "-" : pic, c = r.key === key ? r.sign : sign(mark); r.key = key; const was = r.word; row(r, c, name, "", is, false, true); r.firstChild.classList.add("wide"); turned(c, mark); names.shut(r, was, i, M.list) }, side: i => [el("div", {class: "view"}, M.two(P, Q)), el("p", {}, rows[i][4].call ? rows[i][4]() : rows[i][4])],
       keys: i => [["a", rows[i][5] || "Change"], x(i) && ["x", x(i)[0]], ["b", "Back"]].filter(Boolean), now: () => true, again: () => M.sided(), comes: names.comes, leaves: names.leaves,
-      // As in the settings: with the stick a press before one can read the line only shows the word where it switches something. What only opens something counts at once
-      press(b, i) { if (b === "b") return M.back(); const [, does, opens] = b === "a" ? ["", () => rows[i][2](1), rows[i][5]] : b === "x" && x(i) || []; if (does && (M.touched || M.list.rows.get(i)?.word?.press(opens) !== false)) does() }})
-    const Q = page("What it answers to", ["Settings", "Fire in the sticks"], S, NAMES[1]), P = page("Fire in the sticks", ["Settings"], R, NAMES[0], i => i > 0 && i < 5 ? ["One back", () => R[i][2](-1)] : !i && f().other ? ["Show Bifrost", () => M.bifrost(), true] : null)
+      // As in the settings: a press counts at once, also before one can read the line
+      press(b, i) { if (b === "b") return M.back(); const does = b === "a" ? () => rows[i][2](1) : b === "x" && x(i)?.[1]; if (!does) return; if (!M.touched) M.list.rows.get(i)?.word?.press(); does() }})
+    const Q = page("What it answers to", ["Settings", "Fire in the sticks"], S, NAMES[1]), P = page("Fire in the sticks", ["Settings"], R, NAMES[0], i => i > 0 && i < 5 ? ["One back", () => R[i][2](-1)] : !i && f().other ? ["Show Bifrost", () => M.bifrost()] : null)
     return P
   },
   // Something about the fire has become different, and nobody has pressed anything here: the other app is gone, the battery is nearly empty. The settings and their pages say it at once

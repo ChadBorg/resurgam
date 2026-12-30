@@ -93,9 +93,9 @@ Object.assign(Main.prototype, {
       NAMES.shut(r, was, i, M.list)
     }, side: i => [first && spells.on && el("h2", {}, "These signs are his writing. Go to one and it turns into words."), R()[i]?.[4] && el("p", {}, R()[i][4].call ? R()[i][4]() : R()[i][4])], keys: i => [["a", R()[i]?.[6] || "Change"], ["b", "Back"]], now: () => true,
       comes: NAMES.comes, leaves: NAMES.leaves,
-      // With the stick a press before one can read the line only shows the word, where that one press switches something. What has a word of its own for A opens something or only asks, and that counts at once,
-      // however short the candle has stood there. A finger presses what it sees
-      press(b, i) { if (b === "a") { if (!M.touched && M.list.rows.get(i)?.word?.press(R()[i]?.[6]) === false) return; return R()[i]?.[2]() } if (b === "b") M.back() }}
+      // A press counts at once, however short the candle has stood there, and with the stick the word is there with it. That's only right because nothing here is lost by it: what one switches one can switch back,
+      // what gives somebody a right is never a spell, and what can't be undone asks first
+      press(b, i) { if (b === "a") { if (!M.touched) M.list.rows.get(i)?.word?.press(); return R()[i]?.[2]() } if (b === "b") M.back() }}
   },
   async search() {
     const M = this, h = M.headNow, at = M.page?.files ? M.page.at : h + ":/", w = await M.layers.ask("Search", {text: `In ${at === h + ":/" ? YOUR[h] : last(at)}`, hint: "Part of a name", ok: "Search"}); if (!w) return
