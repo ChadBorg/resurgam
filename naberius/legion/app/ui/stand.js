@@ -48,8 +48,25 @@ export const turned = (a, stir = null, lean = 0) => (x, y) => {
 const far = (a, y) => between(ROUND, y) * Math.hypot(Math.cos(a), DEEP * Math.sin(a))          // how far his outline goes from the middle
 // Round the corner it's still the same cloth: no light line there, a dark one. d: on which side the corner is
 const seam = (s, d) => { for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) { const i = (y * s.w + x) * 4; if (s.data[i] !== M.rim || (x - s.ox) * d < 0) continue; let out = 0; for (let k = 1; k < 5; k++) if (!s.has(x + k * d, y)) out = 1; if (!out && s.data[i + 4] === M.coat && s.data[i - 4] === M.coat) s.put(x, y, M.coat, 0, 0, -3) } }
-export function figure({breath: b = 0, hem: blow = 0, drop = 0, bend = 0, sway = 0, tails = 0, turn = 0, stir = null, legs = null, lean = 0} = {}) {
-  const s = new Sheet(132, 128, 66, 122), cloth = turn ? aside(s, turned(turn, stir, lean)) : bend || sway || tails ? bent(s, bend, sway, tails) : () => {}, up = p => p.map(([x, y]) => [x, y < -82 ? y - b : y]), W = blow, wind = p => p.map(([x, y]) => (y > -30 && W ? [x + Math.sign(x) * W * (y + 30) / 24, y - Math.abs(W) * .5 * (y + 30) / 24] : [x, y]))
+// How he stands when he fights, after a real cut (30 pictures a second, looked at one by one). chest, hips: how far they're moved, to the right and down; the coat hangs from the hips. wide: how far the hem goes along with the legs, on the left and on the right; dip: how far it comes down with them. tilt: the shoulder on the left and the one on the right, down. knee: on which side the bent one pushes the coat out, and how far.
+// We see him from the front, so whoever puts a foot forward puts it down lower in the picture.
+// loaded: drawn back. All of him stands on the leg on the right, its hip pushed out; the other knee is already up under the coat, only its toes touch. struck: the foot on the side of the sword has gone forward and carries him, the other leg is stretched far behind. spent: the same feet, nothing of them moves; only the shoulder has come down with the arm
+const LUNGE = s => { bones(s, 30, 33, -3, [[-6, 1], [-1, 3], [5, 3], [9, 0]]); bones(s, -18, -18, 8, [[-11, 1], [-4.6, 4], [3, 4.6], [10, 1.4]])
+  leg(s, [[7, -57, 9], [15, -46, 8.4], [23, -35, 7.2], [27.4, -27, 6], [30.6, -18, 6]], -.4, -1.2); leg(s, [[-8, -56, 10], [-14, -44, 10.8], [-19, -30, 10], [-18.8, -20, 8], [-18, -7, 8]], 3) }
+export const STANCES = {
+  loaded: {chest: [-4, 2], hips: [6, 2], wide: [-2, 1], dip: [1, 0], tilt: [-2, 3], knee: [-1, 9], legs: s => { bones(s, 17, 17, 0, [[-10, 1], [-3, 4], [4, 3.6], [10, .6]]); bones(s, -15, -13, 5, [[-5, 0], [-1.6, 2.4], [2.4, 2.6], [5.6, .4]])
+    leg(s, [[11, -60, 9.4], [14.6, -47, 9.2], [16.4, -34, 8], [16.8, -26, 6.8], [17, -16, 7]], 1); leg(s, [[-3, -60, 9.4], [-11, -51, 10.2], [-18, -42, 9.8], [-17, -32, 7.4], [-15, -20, 6.8]], 3) }},
+  struck: {chest: [0, 7], hips: [-3, 7], wide: [-3, 7], dip: [6, -2], tilt: [2, -1], knee: [-1, 5], legs: LUNGE},
+  spent: {chest: [2, 7], hips: [-3, 7], wide: [-3, 7], dip: [6, -2], tilt: [4, -2], knee: [-1, 5], legs: LUNGE}}
+const loads = (s, {chest, hips, wide, dip, knee}) => {
+  const {poly, line, dot} = Sheet.prototype, way = ([x, y]) => { const side = Math.min(1, Math.abs(x) / 24), j = x < 0 ? 0 : 1, low = between([[-66, 0], [-8, 1]], y)
+    return [x + between([[-112, chest[0]], [-74, hips[0]], [-50, hips[0] * .9], [-8, hips[0] * .5]], y) + wide[j] * side * low + (x * knee[0] > 6 ? knee[0] * knee[1] * side * between([[-62, 0], [-40, 1], [-30, .8], [-10, 0]], y) : 0), y + between([[-112, chest[1]], [-74, hips[1]], [-34, hips[1] * .3], [-10, 0]], y) + dip[j] * side * low] }
+  const on = () => { s.poly = (p, ...a) => poly.call(s, p.map(way), ...a); s.line = (p, ...a) => line.call(s, p.map(way), ...a); s.dot = (x, y, ...a) => dot.call(s, ...way([x, y]), ...a) }; on()
+  return (hem, cloth, plain) => { if (plain) { delete s.poly; delete s.line; delete s.dot } else on() }
+}
+export function figure({breath: b = 0, hem: blow = 0, drop = 0, bend = 0, sway = 0, tails = 0, turn = 0, stir = null, legs = null, lean = 0, stance = null} = {}) {
+  const how = STANCES[stance]; if (how) legs = how.legs
+  const s = how ? new Sheet(156, 140, 78, 122) : new Sheet(132, 128, 66, 122), cloth = how ? loads(s, how) : turn ? aside(s, turned(turn, stir, lean)) : bend || sway || tails ? bent(s, bend, sway, tails) : () => {}, up = p => p.map(([x, y]) => [x, y < -82 ? y - b : y]), W = blow, wind = p => p.map(([x, y]) => (y > -30 && W ? [x + Math.sign(x) * W * (y + 30) / 24, y - Math.abs(W) * .5 * (y + 30) / 24] : [x, y]))
   // the coat's inside, behind his legs: dark red, not a hole
   cloth(false, true)
   s.poly(wind([[-26, -66], [26, -66], [32, -40], [36, -14], ...ragged([36, -10], [-34, -10], 9, 4, 0, 3), [-34, -11], [-30, -40]]), M.lining, {flat: true, lift: -2.4, tone: (x, y) => (Math.abs(((x + 60) * .9 + y * .1) % 9 - 4) < 1.3 ? -1.2 : 0)})
@@ -69,7 +86,7 @@ export function figure({breath: b = 0, hem: blow = 0, drop = 0, bend = 0, sway =
       const F = d < 0 ? [[[[-24, -67], [-31, -50], [-37, -28], [-41, -8]], 2.6], [[[-19, -67], [-24, -48], [-29, -26], [-33, -7]], 2.8], [[[-13.6, -67], [-17.6, -48], [-22, -26], [-25.6, -7]], 2.2]] : [[[[25, -65], [32, -50], [38, -28], [43, -7]], 2.6], [[[19.6, -65], [28, -48], [34, -28], [37.6, -6]], 2.4], [[[13, -65], [20.6, -53], [27, -42]], 1.8]]
       for (const [way, w] of turn > .5 && d < 0 ? F.slice(1, 2) : F) fall(s, wind(way), w, d)          // seen from the side there's only room for one
       for (const [x, l] of [[27, 8], [22.6, 6], [18, 7], [14, 5]]) s.line([[d * x, BELT[0] - 1], [d * (x + 1.4), BELT[0] - 1 - l]], 1, M.coat, {lift: -1.6})          // and above it the same cloth is drawn together
-      if (d > 0) s.poly([[21, -46], [27, -40], [30.6, -34], [30, -28], [28.6, -31], [25.6, -38]], M.coat, {flat: true, lift: 1.4})          // the knee is under here
+      if (how ? how.knee[0] === d : d > 0) s.poly([[21, -46], [27, -40], [30.6, -34], [30, -28], [28.6, -31], [25.6, -38]].map(([x, y]) => [d * x, y]), M.coat, {flat: true, lift: 1.4})          // the knee is under here
       s.line(wind(open), 1.5, M.gold, {tone: (x, y) => (Math.round(y) % 4 === 0 ? -1.2 : 0)}); const [h0, h1] = d < 0 ? [[-47, -11.6], [-21, -10.6]] : [[48.6, -10.6], [30.6, -9.6]]; s.line(wind([h0, h1]), 1, M.gold, {lift: -.5})
       if (!(turn > .5 && d < 0)) for (const p of d < 0 ? [[[-43, -15], [-42, -24], [-39, -28], [-38, -36]], [[-36, -14], [-35, -20]]] : [[[44.6, -14], [43.6, -23], [40.6, -27], [39.6, -35]], [[37.6, -13], [37, -19]]]) s.line(wind(p), 1, M.gold, {lift: -.3})
     })
