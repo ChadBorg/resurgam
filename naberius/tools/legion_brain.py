@@ -71,6 +71,11 @@ def plain(text, most=0):
     return text if not most or len(text) <= most else text[:most * 2 // 3].rstrip() + " … " + text[-(most // 3 - 3):].lstrip()
 
 
+def shown(text, most):
+    """The beginning of something a yes is asked for. What is left out is said: nobody may think they have read all of it."""
+    return text if len(text) <= most else f"{text[:most].rstrip()}\n... and {len(text) - len(text[:most].rstrip())} more letters that aren't shown here"
+
+
 def secret(name, folder=False):
     """Does this name belong to something that is nobody's business?"""
     n = unicodedata.normalize("NFKC", name).casefold().rstrip(". ")
@@ -1185,7 +1190,7 @@ class Errand:
         if os.path.isdir(full):
             raise ValueError("that is a folder")
         if verdict == "ask":
-            self._yes(f"{'Add to' if there and a.get('add') else 'Replace' if there else 'Save'} the file {plain(os.path.basename(full), 80)} in {plain(os.path.basename(os.path.dirname(full)) or os.path.dirname(full), 60)}?", f"{plain(full, 400)}\n{text[:1200]}", hint)
+            self._yes(f"{'Add to' if there and a.get('add') else 'Replace' if there else 'Save'} the file {plain(os.path.basename(full), 80)} in {plain(os.path.basename(os.path.dirname(full)) or os.path.dirname(full), 60)}?", f"{plain(full, 400)}\n{shown(text, 1200)}", hint)
             if there:
                 self._keep(full)
             elif os.path.lexists(full):         # hours may have gone by, and the yes was to a new file
@@ -1205,7 +1210,7 @@ class Errand:
         if not old or text.count(old) != 1:
             raise ValueError(f"the old passage is in it {text.count(old) if old else 0} times, it must be once")
         if verdict == "ask":
-            self._yes(f"Change the file {plain(os.path.basename(full), 80)}?", f"{plain(full, 400)}\nOld: {old[:600]}\nNew: {new[:600]}", hint)
+            self._yes(f"Change the file {plain(os.path.basename(full), 80)}?", f"{plain(full, 400)}\nOld: {shown(old, 600)}\nNew: {shown(new, 600)}", hint)
             with open(full, encoding="utf-8", newline="") as f:
                 if f.read() != text:            # somebody wrote in it while the question stood
                     raise ValueError("the file has changed while the question stood, so nothing was written. Read it again, then ask again")
@@ -1308,16 +1313,20 @@ class Errand:
     def do_run(self, a):
         _, command, hint = self.guard.command(a.get("command"))
         # Anything in his folder that can run, or that the command names: the person sees what is in it, and it is held to the same rules.
-        hints, texts = [hint], []
+        hints, texts, more = [hint], [], 0
         for path, s, folder in self._walk([self.folder], time.monotonic() + 5):
             name = os.path.basename(path)
-            if folder or name.casefold() not in command.casefold() and ending(name) not in RUNS or ending(name) not in RUNS | TEXT or len(texts) > 4:
+            if folder or name.casefold() not in command.casefold() and ending(name) not in RUNS or ending(name) not in RUNS | TEXT:
                 continue
             with open(path, encoding="utf-8", errors="replace") as f:
                 text = f.read(20001)
-            hints.append(self.guard.command(text or "#", 20000)[2]); texts.append(f"--- {plain(name, 80)}\n{text}")
+            hints.append(self.guard.command(text or "#", 20000)[2])
+            if len(texts) > 4:
+                more += 1
+            else:
+                texts.append(f"--- {plain(name, 80)}\n{text}")
         hint = " ".join(say for _, say in WARNINGS if any(say in h for h in hints))
-        self._yes(f"Run a command on the PC? It is meant to: {plain(a.get('why') or 'not said', 160)}.", "\n".join([command, *texts]), hint)
+        self._yes(f"Run a command on the PC? It is meant to: {plain(a.get('why') or 'not said', 160)}.", "\n".join([command, *([f"There are {more} more files in the errand's folder that can run and aren't shown here."] if more else []), *texts]), hint)
         self.guard.private = True
         self._doing(plain(a.get("why") or "Running a command", 80))
         line = [system("WindowsPowerShell", "v1.0", "powershell.exe"), "-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand",
@@ -1373,7 +1382,7 @@ class Errand:
             raise ValueError("that are more than 1000 files; put them into fewer, or ask which ones they want")
         total = sum(os.path.getsize(f) for f in fresh)
         if total > 2e9 and to != ["box"]:
-            self._yes(f"Send {len(fresh)} {'file' if len(fresh) == 1 else 'files'}, {size(total)}? That takes a while and needs the room.", "\n".join(plain(f, 200) for f in fresh[:10]))
+            self._yes(f"Send {len(fresh)} {'file' if len(fresh) == 1 else 'files'}, {size(total)}? That takes a while and needs the room.", "\n".join(plain(f, 200) for f in fresh[:10]) + (f"\n... and {len(fresh) - 10} more" if len(fresh) > 10 else ""))
         self.files = [(f, sorted(set(t) | set(to), key=list(HEADS).index) if f in new else t) for f, t in self.files] + [(f, to) for f in fresh]
         self.chosen = list(dict.fromkeys(self.chosen + to))
         return f"{len(new)} {'file goes' if len(new) == 1 else 'files go'} to {' and '.join(HEADS[h] for h in to)}." + (" That is where they said it should go." if self.to else "") + " Don't say so yourself, that is added to your answer."

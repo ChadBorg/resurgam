@@ -527,6 +527,11 @@ def cap(text):
     return text[:1].upper() + text[1:]
 
 
+def told(text, most):
+    """The beginning of what a yes is asked for. What is left out is said, for the yes counts for all of it."""
+    return text if len(text) <= most else f"{text[:most].rstrip()}\n... and {len(text) - len(text[:most].rstrip())} more letters that aren't shown here"
+
+
 def brief(text, most):
     """The first sentences that fit."""
     text = re.sub(r"\s+", " ", text).strip()
@@ -3795,7 +3800,7 @@ class Box:
                     self.spoken = now; self.news.notify_all()
 
     def question(self, e, what, detail):
-        q = {"id": secrets.token_hex(4), "what": tidy(what, 400), "detail": tidy(detail, 4000), "at": [e["from"]] if e["from"] != "box" and self.on(e["from"]) else list(HEADS), "time": time.time()}
+        q = {"id": secrets.token_hex(4), "what": tidy(what, 400), "detail": told(tidy(detail, 10**6), 3900), "at": [e["from"]] if e["from"] != "box" and self.on(e["from"]) else list(HEADS), "time": time.time()}
         end, wider = time.monotonic() + self.ASK, time.monotonic() + self.WIDER
         with self.news:
             if self.bye.is_set():
