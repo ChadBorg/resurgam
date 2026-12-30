@@ -110,6 +110,9 @@ WARNINGS = (
 )
 
 
+BEFORE = "Before"           # in the errand's folder: copies of their files, from before something was written over them
+
+
 class Guard:
     """What Claude may touch. read(), change(), site() and command() answer (free|ask, the checked thing, a hint) or raise Refused.
 
@@ -281,6 +284,8 @@ class Guard:
         if self.ours(full):
             if self.same(full) == self.same(self.folder):
                 raise Refused("that is the errand's own folder")
+            if self.under(full, self.way.join(self.folder, BEFORE)):
+                raise Refused(f"under {BEFORE} lies what their files were like before. It can be read and copied, nothing else")
             return "free", full, ""
         whole = [self.home, *self.places.values(), *(p for p in (self.way.dirname(self.folder),) if p)]
         if self.way.dirname(full) == full or any(self.under(w, full) for w in whole):
@@ -1180,7 +1185,7 @@ class Errand:
     def _keep(self, full):
         """A copy of what was there before, in the errand's folder. It stays theirs."""
         self.guard.private = True
-        to = os.path.join(self.folder, "Before")
+        to = os.path.join(self.folder, BEFORE)
         os.makedirs(to, exist_ok=True)
         shutil.copy2(full, self._free_name(os.path.join(to, os.path.basename(full))))
 

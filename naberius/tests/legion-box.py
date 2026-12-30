@@ -152,6 +152,12 @@ CHANGE = f"""
 free  new.txt
 free  {OWN}\\sub\\page.html
 free  {OWN}\\tool.ps1
+free  {OWN}\\Beforehand\\x.txt
+free  {OWN}\\sub\\Before\\x.txt
+never {OWN}\\Before
+never {OWN}\\Before\\lease.pdf
+never before\\LEASE.pdf
+never sub\\..\\Before.\\lease.pdf
 ask   {ME}\\Documents\\lease.pdf
 ask   {ME}\\Documents\\Legion\\another errand\\x.txt
 ask   {ME}\\Desktop\\new.txt
@@ -453,6 +459,8 @@ half = json.loads('"smile \\ud83d"'); r, h = errand({"use": ["change_file", {"fi
 want("a text that can't be written down, with half a sign in it: no file is emptied for it, and none left behind", (ok(r), open(f"{H}/Desktop/list.txt").read(), os.path.exists(f"{H}/Desktop/half.txt")), ([False, False], "oat milk\nbread\neggs\n", False))
 os.makedirs(f"{H}/Documents/Legion/From your Go", exist_ok=True); make("Documents/Legion/From your Go/beach.webp", when="2019-07-01"); r, h = errand({"use": ["find", {"kind": "pictures", "sort": "newest", "show": 1}]}, {"say": "x"})
 want("the newest picture is the one that was sent just now, though it was taken long ago", "beach.webp" in text(r) and "2019-07-01 | came " + time.strftime("%Y-") in text(r)); os.unlink(f"{H}/Documents/Legion/From your Go/beach.webp")
+make("Desktop/new.txt", "theirs"); r, h = errand(save, {"use": ["write_file", {"file": "Before/new.txt", "text": ""}]}, {"use": ["change_file", {"file": "Before/new.txt", "old": "theirs", "new": "x"}]}, {"use": ["move", {"files": ["Before/new.txt"], "folder": "."}]}, {"use": ["move", {"pairs": [{"from": "Before", "to": "old"}]}]}, {"use": ["recycle", {"files": ["Before/new.txt"]}]}, {"use": ["recycle", {"files": ["Before"]}]}, {"use": ["move", {"files": ["Before/new.txt"], "folder": "again", "copy": True}]}, {"say": "x"}, answers=["yes"])
+want("the copy of what was there before is theirs: he can read it and copy it back, nothing else", (ok(r), len(h.asked), kept("new.txt"), open(f"{H}/Documents/Legion/e{turn}/again/new.txt").read()), ([True] + [False] * 6 + [True], 1, "theirs", "theirs"))
 
 # nobody may think they have read all of it when they haven't
 r, h = errand({"use": ["write_file", {"file": f"{H}/Desktop/long.txt", "text": "a" * 1190 + " " * 10 + "b" * 50}]}, {"use": ["change_file", {"file": f"{H}/Desktop/long.txt", "old": "b" * 50, "new": "c" * 700}]}, {"say": "x"}, answers=["yes", "yes"])
