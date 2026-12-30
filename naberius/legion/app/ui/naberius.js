@@ -3,7 +3,7 @@
 // He sits. 0,0 is the ground between his feet, up is minus. The heads have their neck at 0,0.
 import {MAT as M, Sheet, soft} from "./paint.js"
 import {sleeve} from "./body.js"
-import {iron, rimmed, gap as black, cuffed, shaded, sleeved} from "./gauntlet.js"
+import {iron, rimmed, gap as black, cuffed, shaded, sleeved, weighs} from "./gauntlet.js"
 
 const K = .8
 const flip = p => p.map(([x, y]) => [-x, y])
@@ -325,7 +325,7 @@ function cramps(s, [x, y], how, roll, out, glow) {
       h.plane([[8, -5], [12, -8], [14.4, -13], [13.6, -17.6], [10, -19], [8, -12]], -1); h.plane([[-11, -13], [-11, -20], [-9.6, -21.6], [-6.4, -21.6], [-5.6, -25], [0, -25.4], [1, -26], [5, -26], [6, -24], [11, -23.6], [11.8, -21], [11.4, -13]], 0); h.plane(steel ? PLATE : PALM)
       h.plane([[-8, -11], [-4, -14], [3, -15], [8, -12.6], [6, -7], [0, -4.6], [-5, -6.4]], 2); h.plane(steel ? [[-8.2, -1.4], [-1, -2.4], [5, -2.8], [9.2, -5.2], [6, -.6], [5.6, .4], [-8.2, .4]] : [[-4.4, 3], [-5, -2], [-1, -3], [4, -3.4], [9, -5.4], [5, -.6], [4.4, 3]], -1.4)
       if (steel) { for (const [u, v, top, w] of [[-8.8, -14, -19, 4], [8.2, -16, -24.4, 6], [-3.8, -17, -23.4, 5], [2.2, -18, -25.8, 6]]) h.finger([[u, v], [u, top + 1.4], [u, top - .6]], w, {claw: false}); h.finger([[11.6, -5.6], [14.4, -11], [13.4, -15.6], [6.4, -21]], 5, {line: 1}) } else for (const [u, v, top] of J) { h.plane([[u - 2, v], [u + 2, v], [u + 2, top + 1.4], [u - 2, top + 1.4]], 1.2); h.plane([[u - 2.6, top + 2.4], [u - 1.6, top], [u + 1.6, top], [u + 2.6, top + 2.4]], 4); h.plane([[u - 2.4, v + 1.6], [u - 1.2, v - .6], [u + 1.2, v - .6], [u + 2.4, v + 1.6]], 4) }
-      if (!steel) for (const [a, b, c] of [[5.8, -15.4, -24], [0, -16, -25], [-5.8, -14.4, -23]]) h.seam([[a, b], [a, c]]); for (const [a, b] of [[-5.4, -3], [0, .2], [5.6, 3]]) h.seam([[a, -12.6], [b, -6]]); h.seam([[11.4, -9], [11, -17]]); h.wing?.([0, -6], J.map(([u, v]) => [[u * .96, v + 1.6], [u, v - 4]]), {w: 2.4, cap: 3}); lames()
+      if (!steel) for (const [a, b, c] of [[5.8, -15.4, -24], [0, -16, -25], [-5.8, -14.4, -23]]) h.seam([[a, b], [a, c]]); for (const [a, b] of [[-5.4, -3], [0, .2], [5.6, 3]]) h.seam([[a, -12.6], [b, -6]]); h.seam([[11.4, -9], [11, -17]]); h.wing?.([0, -6], J.map(([u, v]) => [[u * .96, v + 1.6], [u, v - 4]]), {w: 2.4, cap: 3, tones: [-2.6, -1.8, -2.2]}); lames()
     }, {gap: 1}); return
   }
   solid(s, 1, () => {
@@ -381,7 +381,7 @@ export function arm({elbow, wrist, what = "hold", tap = -1, wide = 0, half = 0, 
     s.group(() => { fingers(s, [H([[1, 8], [-4, 13.6], [-9, 14.4], [-11.6, 11.6]]), H([[-2, 8], [-8, 12.6], [-14, 13.8], [-17, 10.6]]), H([[-4, 7], [-12, 11], [-19, 12.6], [-22, 9.4]])], 3) }, M.rim, -1.6)
     s.group(() => { s.poly(H([[4, -3], [-3, -4], [-8, -1], [-8.6, 4], [-6, 8.6], [-1, 11], [4, 8], [6, 2]]), M.pelt, {flat: true, lift: 0}); s.poly(H([[2, -1], [-4, -2], [-6.4, 2], [-4, 6], [0, 3]]), M.pelt, {flat: true, lift: 1.6}); fingers(s, [H([[-4, 0], [-9, -3], [-13.6, -4.4], [-18.6, -3.4]])], 3.4) }, M.rim, -1.6)
   }
-  if (what === "under" || what === "grasp") { if (steel) cuffed(front, elbow, wrist, steel); carries(front, what === "grasp", wrist, {half, loose, leaf}); s.front = front }          // the book in one hand: the whole hand stands before it, see below
+  if (what === "under" || what === "grasp") { if (steel) cuffed(front, elbow, wrist, steel); carries(front, what === "grasp", wrist, {half, loose, leaf}); if (steel) weighs(front); s.front = front }          // the book in one hand: the whole hand stands before it, see below
   if (what === "case") clamps(s, wrist, loose)
   if (what === "lie" || what === "press") lies(s, wrist, tap, wide)
   if (what === "page") s.group(() => { s.poly(F([3, -5], [8, -5.6], [12, -3], [12, 3], [8, 5], [3, 5]), M.pelt, {puff: 4}); fingers(s, [F([10, -3], [17, -5], [22, -4], [27, -1]), F([10, 0], [15, 0], [17, 3], [16, 6]), F([10, 3], [14, 4], [15, 7], [13, 9])]) }, M.rim, -1.6)
