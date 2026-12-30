@@ -26,12 +26,12 @@ export function* gathers(me, made = false) {
 }
 // Half a second before the blow the cave holds its breath, and one hears only the blade in the air
 const breathless = me => { me.s.holds = true; me.onSound?.("wings", 0); me.onSound?.("dark", 0); me.onSound?.("falls") }          // 0 breaks off what still sounds: his breath is really held
-// The blow, picture by picture (blow.js). It rages in his fist; his other hand closes under the first, and he looks at us. Up over his heads with it, and the whole cave holds its breath. Then it comes down the middle. s.split: how far the picture is split (eaten.js), 0 is the moment in which his blade is through, and with that he has done it: the rest is a picture that falls apart. s.holds: the fires are to be silent. from: he has it in both hands already
+// The blow, picture by picture (blow.js). While the sword goes up a gust runs over the candles (wind). In the short form the blade glows as it lands: dark in between it would flash. It rages in his fist; his other hand closes under the first, and he looks at us. Up over his heads with it, and the whole cave holds its breath. Then it comes down the middle. s.split: how far the picture is split (eaten.js), 0 is the moment in which his blade is through, and with that he has done it: the rest is a picture that falls apart. s.holds: the fires are to be silent. from: he has it in both hands already
 export function* blow(me, from = 0, brief = false) {
   const {s} = me, T = brief ? SHORT : LONG; me.hush("left", "mid", "right", "armR")
   for (let n = from; n <= HITS; n++) {
-    if (n === 1) me.onSound?.("cloth"); if (n === 5) { me.onSound?.("claws", .7); me.onFeel?.("tap") } if (n === UP) me.onSound?.("cloth"); if (n === HITS - 12) breathless(me); if (n === HITS) me.onFeel?.("thud")
-    stands(s, n); if (n >= HITS - STILL) { s.cut = n - HITS; s.split = s.cut - T.opens; s.sounds = T.sounds } yield 1; if (n === UP - 1) for (let i = 0; i < LOOKS; i++) { stands(s, n); s.mid.lid = Math.min(.5, .2 + i * .06); s.left.jaw = i > 3 ? .2 : 0; yield 1 }
+    if (n === 1) me.onSound?.("cloth"); if (n === 5) { me.onSound?.("claws", .7); me.onFeel?.("tap") } if (n === UP) me.onSound?.("cloth"); if (n === HITS - 12) breathless(me); if (!brief && n === HITS - 9) s.wind = 0; if (n === HITS) me.onFeel?.("thud")
+    stands(s, n, brief && n === HITS ? 1 / 3 : 0); if (n >= HITS - STILL) { s.cut = n - HITS; s.split = s.cut - T.opens; s.sounds = T.sounds } yield 1; if (n === UP - 1) for (let i = 0; i < LOOKS; i++) { stands(s, n); s.mid.lid = Math.min(.5, .2 + i * .06); s.left.jaw = i > 3 ? .2 : 0; yield 1 }
   }
   yield* vanishes(me, T)
 }
