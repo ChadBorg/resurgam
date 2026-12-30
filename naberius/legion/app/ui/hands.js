@@ -84,7 +84,7 @@ export class Hands {
   ups() { for (const up of [...this.held]) up() }
   lets() { this.ups(); this.typing?.lets() }
   // A tap on its button is none on the pad behind it, or it would click over there
-  maps(n) { this.nth = n; this.first.textContent = n ? "First five" : "All buttons"; fill(this.map, MOUSE[n].map(([k, w]) => el("div", {}, key(k), w)), this.others) }
+  maps(n) { this.nth = n; this.first.textContent = n ? "The first five" : "All buttons"; fill(this.map, MOUSE[n].map(([k, w]) => el("div", {}, key(k), w)), this.others) }
   // Whether the sentence is to be seen
   helping(on) { if (this.says.hidden === !on) return; this.says.hidden = !on; this.panel(); this.hung() }
   // What the buttons do and the sentence below it are one panel. It's there as long as one of them is
