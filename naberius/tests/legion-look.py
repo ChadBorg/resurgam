@@ -1,5 +1,5 @@
 """Tries Legion in the terminal in a real pty, with a pretend Legion behind it: keys, mouse, sizes, colours, odd names, broken pictures, and a terminal that is left clean however it ends."""
-import bisect, contextlib, ctypes, fcntl, http.client, io, itertools, json, lzma, math, os, pty, random, re, select, shutil, signal, socket, struct, subprocess, sys, tempfile, termios, threading, time, types, unicodedata, zlib
+import bisect, contextlib, ctypes, fcntl, http.client, io, itertools, json, lzma, math, operator, os, pty, random, re, select, shutil, signal, socket, struct, subprocess, sys, tempfile, termios, threading, time, types, unicodedata, zlib
 here = os.path.dirname(os.path.realpath(__file__)); path = os.path.join(here, "../legion/look.py")
 os.environ["PATH"] = f"{here}/apart:{os.environ['PATH']}"          # never the real services of whoever runs this
 sys.dont_write_bytecode = True
@@ -374,7 +374,7 @@ class Tube:
     missed = threading.local()
 
     def __init__(self, plan=None, args=(), w=80, h=24, env=None, real=None, can=False, tall=True, still=True):
-        self.w, self.h, self.can, self.tall, self.still, self.seen_, self.later = w, h, can, tall, still, {}, []; self.canvas, self.owed = [], []           # can: whether it draws real pictures, tall: also of dots that are higher than wide. still: whether it says when it has shown everything
+        self.w, self.h, self.can, self.tall, self.still, self.seen_, self.later = w, h, can, tall, still, {}, []; self.canvas, self.owed, self.drawn, self.new = [], [], 0, 0           # can: whether it draws real pictures, tall: also of dots that are higher than wide. drawn, new: how many dots it was told to draw, and how many of them weren't there like that before. still: whether it says when it has shown everything
         self.master, slave = pty.openpty()
         self.resize(w, h, False)
         self.before = termios.tcgetattr(slave)
@@ -561,7 +561,8 @@ class Tube:
                     dots = [ink] * many
                     for b in range(6):
                         if bits >> b & 1:
-                            for line in self.canvas[top + y + b * high:top + y + (b + 1) * high]: line[left + x:left + x + many] = dots
+                            for line in self.canvas[top + y + b * high:top + y + (b + 1) * high]:
+                                self.drawn += many; self.new += many - sum(map(operator.eq, line[left + x:left + x + many], dots)); line[left + x:left + x + many] = dots
                 x += many
 
     def pump(self, seconds=0.):
@@ -1154,7 +1155,9 @@ def fluid():
         n = len(t.raw); began = time.monotonic(); os.write(t.master, b"\x1b[B" if _ % 2 else b"\x1b[A")
         while not re.search("▌".encode(), t.raw[n:]) and time.monotonic() < began + 1: t.pump(.001)
         slow.append(time.monotonic() - began); t.pump(.03)
-    want("a key is answered at once", sorted(slow)[4] < .04); want("each picture is said as one", (pictures(t), t.raw.count(b"\x1b[?2026l")), (pictures(t),) * 2); want("nothing odd", (len(t.pics) > 1000, t.odd), (True, [])); t.send("q"); t.end(); t.close()
+    want("a key is answered at once", sorted(slow)[4] < .04); ends = lambda: t.raw.count(b"\x1b[?2026l"); end = time.monotonic() + 1
+    while ends() != pictures(t) and time.monotonic() < end: t.pump(.01)          # one may be on its way just now
+    want("each picture is said as one", (pictures(t), ends()), (pictures(t),) * 2); want("nothing odd", (len(t.pics) > 1000, t.odd), (True, [])); t.send("q"); t.end(); t.close()
     t = Tube(w=120, h=32, can=True); t.see("answers in"); t.pump(1); n = pictures(t); t.pump(3); want("reading: about 24, as the rest", 17 <= (pictures(t) - n) / 3 <= 27)
     t.still = "slow"; n = pictures(t); t.pump(3); want("a slow terminal gets fewer, and no heap of them", (3 <= pictures(t) - n <= 25, len(t.owed) < 3), (True, True)); t.still = False; t.owed = []; n = pictures(t); t.pump(4); want("one that never answers is no trouble", pictures(t) - n > 12); t.send("q"); want("clean", t.end(), (0, True)); t.close()
     for tall, h in (True, 36), (True, 34), (False, 32), ("windows", 34):       # at 34 and 32 a bit is left at the bottom that is too low for a point: point by point what the app has drawn, whether the terminal knows dots that are higher than wide or not, and on Windows, which answers with a key instead
@@ -1167,7 +1170,7 @@ def fluid():
                     for i, dot in enumerate(line):
                         X, Y = x0 + (x * 10 + i) // k, y0 + ((y - 1) * 20 + j) // k
                         if X < p.columns[-1][1] - 16: c = cave.inks[0][now[Y * cave.w + X]] if Y < y0 + p.high else 0x0F0D12; dot = dot or (0x0F, 0x0D, 0x12); wrong += max(abs(a - b) for a, b in zip(dot, (c >> 16, c >> 8 & 255, c & 255))) > 3
-        want(f"he sleeps just as the app has drawn him {tall}", (wrong, t.odd, "answers in" in t.text()), (0, [], True)); want("and only what has changed was sent", (len(t.raw) / max(1, pictures(t)) < 3e4) == bool(tall)); t.send("q"); t.end(); t.close()
+        want(f"he sleeps just as the app has drawn him {tall}", (wrong, t.odd, "answers in" in t.text()), (0, [], True)); want("and only what has changed was sent", (t.new > .9 * t.drawn > 0, t.new, t.drawn), (bool(tall), t.new, t.drawn)); t.send("q"); t.end(); t.close()
 
 
 def other_versions():

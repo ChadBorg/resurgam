@@ -531,6 +531,45 @@ def still_written():
         with open(path, "r+b", buffering=0) as f: was = e._lying(); time.sleep(.05); f.write(data); want(f"a file that is still being written, now {how}, isn't the same any more", e._lying() != was)
 
 
+def marked_scripts():
+    """A script that one errand has put somewhere is an errand's for the next one, too. One of the owner's own stays theirs. Nothing is really opened."""
+    b = L.brain(); home = os.path.join(top, "marked"); desk = os.path.join(home, "Desktop"); state = os.path.join(home, "state"); os.makedirs(desk); os.makedirs(state); n = [0]; opened = []
+    box = types.SimpleNamespace(lock=threading.RLock(), path=lambda *p: os.path.join(state, *p) + ".json"); at = lambda *p: os.path.join(desk, *p); real = getattr(b.os, "startfile", None); b.os.startfile = opened.append
+    def errand(*steps):
+        n[0] += 1; own = os.path.join(home, "Documents", "Legion", f"e{n[0]}"); os.makedirs(own); asked = []
+        h = types.SimpleNamespace(ask=lambda what, detail="": asked.append(what) or "yes", doing=lambda w: None, theirs=lambda p: None, eyes=None)
+        if hasattr(L.Hooks, "marks"): h.marks = lambda new=None, gone=(): L.Hooks.marks(types.SimpleNamespace(box=box, MOST=L.Hooks.MOST), new, gone)
+        e = b.Errand({"id": "e" * 16, "words": "x"}, own, h); e.guard = b.Guard(own, {"Desktop": desk, "Documents": os.path.join(home, "Documents")}, home, drives=[]); e.cage = b.Cage(); e.guard.hidden = lambda full: False        # on Windows the test itself lies where settings do
+        try: return [e._use(*s) for s in steps], asked
+        finally: e.cage.close()
+    write = lambda p, text="sudo ls": ("write_file", {"file": p, "text": text}); move = lambda p, to, **a: ("move", {"pairs": [{"from": p, "to": to}], **a}); marks = lambda: L.read(box.path("marks"), {}).get("made", {})
+    def put(p, text="sudo ls"):
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p, "w") as f: f.write(text)
+    def held(what, p, right=True):
+        opened.clear(); [(said, no)], asked = errand(("open_on_pc", {"what": p})); want(what + (": held to the rules" if right else ": shown and asked about"), (no, len(asked), len(opened)), (True, 0, 0) if right else (False, 1, 1))
+    try:
+        errand(write(at("a.bat"))); held("one an earlier errand wrote", at("a.bat")); put(at("own.bat"), "sudo ls -l"); held("the owner's own beside it", at("own.bat"), False)
+        errand(move(at("a.bat"), at("b.bat"))); held("renamed by a later one", at("b.bat")); put(at("a.bat"), "sudo make"); held("what the owner puts in its old place", at("a.bat"), False)
+        errand(move(at("b.bat"), at("in", "c.bat"))); errand(move(at("in"), at("out"))); held("in a folder that was moved as a whole", at("out", "c.bat"))
+        errand(move(at("out", "c.bat"), at("d.bat"), copy=True)); held("a copy", at("d.bat")); held("and what was copied", at("out", "c.bat"))
+        os.replace(at("d.bat"), at("e.bat")); held("moved by the owner themselves", at("e.bat")); put(at("out", "c.bat"), "sudo ls -a"); held("changed since, by whomever", at("out", "c.bat"))
+        errand(write("made.bat", "sudo du"), move("made.bat", at("made.bat"))); held("made in an errand's own folder and moved out", at("made.bat")); errand(write(at("words.txt"), "sudo df")); errand(move(at("words.txt"), at("words.bat"))); held("a text that became a script", at("words.bat"))
+        put(at("old", "tool.bat"), "sudo top"); errand(move(at("old"), at("new"))); errand(move(at("new", "tool.bat"), at("tool.bat"))); held("the owner's own, which errands have only moved", at("tool.bat"), False)
+        errand(write("two.bat", "sudo ps"), ("move", {"pairs": [{"from": "two.bat", "to": at("two.bat")}, {"from": "two.bat", "to": at("2", "two.bat")}], "copy": True})); held("copied to two places, the first", at("two.bat")); held("the second", at("2", "two.bat")); want("both stand there with their fingerprint", [v[:2] for k, v in marks().items() if k.endswith("two.bat")], ["7-", "7-"])
+        errand(*(write(f"many/{i}.bat", f"sudo ls {i}") for i in range(205)), move("many", at("many"))); held("one of two hundred in a folder", at("many", "204.bat")); want("they are one mark together", sum("many" in m for m in marks()), 1)
+        L.keep(box.path("marks"), {"made": {**marks(), "": "x", "odd": 7, "list": [1]}}); held("with odd entries among them", at("e.bat"))
+        L.keep(box.path("marks"), {"made": {f"x{i}": "" for i in range(2500)}}); errand(write(at("last.bat"))); want("the list doesn't grow without end, and the oldest go", (len(marks()), "x0" in marks()), (2000, False)); held("the newest stays", at("last.bat"))
+        for name, data in (("cut off", '{"made": {"a'), ("something else", "[1, 2]"), ("empty", "")):
+            with open(box.path("marks"), "w") as f: f.write(data)
+            put(at("x.bat")); held(f"the list is {name}, so nobody knows any more", at("x.bat"), False); errand(write(at("y.bat"), "sudo id")); held("a new one begins", at("y.bat"))
+        os.unlink(box.path("marks")); os.makedirs(box.path("marks")); held("nobody can read the list just now", at("x.bat"))
+        put(at("plain.txt")); errand(move(at("plain.txt"), at("moved.txt")), move(at("x.bat"), at("z.bat"))); want("ordinary files still move then, and a script stays where it is", [os.path.exists(at(f)) for f in ("moved.txt", "z.bat", "x.bat")], [True, False, True])
+    finally:
+        if real: b.os.startfile = real
+        else: del b.os.startfile
+
+
 def plain_facts():
     """What a device says about a piece is passed on if it is what it should be: three numbers and a version."""
     p = PC("facts", "go", "thor"); says = [""]; p.serve("go", Film(b"abc", lambda first, asked, b: (b, says[0])))
@@ -797,7 +836,7 @@ def shorter():
 
 
 begun = time.monotonic()
-for test in (one_name, held_open, once, odd_pieces, other_size, delivered, wrong_clock, room_for_all, says_why, odd_entries, damaged, there_again, odd_lists, still_the_same, odd_numbers, always_heard, whole_questions, still_written, plain_facts, settings, updated, missing, big_ones, own_dates, shorter):
+for test in (one_name, held_open, once, odd_pieces, other_size, delivered, wrong_clock, room_for_all, says_why, odd_entries, damaged, there_again, odd_lists, still_the_same, odd_numbers, always_heard, whole_questions, still_written, marked_scripts, plain_facts, settings, updated, missing, big_ones, own_dates, shorter):
     if not [o for o in only if o[0] != "-"] or test.__name__ in only:
         try:
             test()
