@@ -4,6 +4,7 @@ import fs from "node:fs"
 import vm from "node:vm"
 const src = fs.readFileSync(process.argv[2], "utf8"), code = src.slice(src.indexOf("<script>") + 8, src.lastIndexOf("</script>"))
 let bad = 0, tried = 0
+const own = Date.prototype.toLocaleTimeString; Date.prototype.toLocaleTimeString = function (where, how) { return own.call(this, typeof where === "string" ? where : "de-DE", how) }     // this phone is set to 24 hours
 const want = (what, got, need) => { ++tried; got = JSON.stringify(got); need = JSON.stringify(need); if (got !== need) { ++bad; console.log(`WRONG ${what}\n      got  ${got}\n      not  ${need}`) } }
 
 class Thing {
@@ -38,7 +39,7 @@ async function world(pc) {
   const c = {document: doc, window: {}, localStorage: {getItem: () => null, setItem() {}, removeItem() {}}, fetch: fetch_, addEventListener() {}, crypto: globalThis.crypto, AbortController, URL, Blob, console, Uint8Array, Date, Intl,
     setTimeout: (f, ms) => { if (ms < 1000) setImmediate(f); else later.push(f); return ++n }, clearTimeout() {}, setInterval: f => { every.set(++n, f); return n }, clearInterval: i => every.delete(i)}
   vm.createContext(c); vm.runInContext(code, c); await rest()
-  const list = ids.illlist, w = {ids, asked, later, every, doc, text: () => list.textContent, days: () => list.all(k => k.tag === "article"), buttons: () => list.all(k => k.tag === "button").map(b => b.textContent + (b.disabled ? " -" : "")),
+  const its = vm.runInContext("typeof oclock === 'undefined' ? {when, oclock: () => ''} : {when, oclock}", c), list = ids.illlist, w = {its, ids, asked, later, every, doc, text: () => list.textContent, days: () => list.all(k => k.tag === "article"), buttons: () => list.all(k => k.tag === "button").map(b => b.textContent + (b.disabled ? " -" : "")),
     async press(words) { const b = list.all(k => k.tag === "button" && k.textContent === words && !k.disabled)[0]; if (!b) throw new Error("no button: " + words + " but " + w.buttons()); b.onclick(); await rest() },
     async open() { ids.ill.onclick(); await rest() }, async tick() { for (const f of [...every.values()]) f(); await rest() }}
   return w
@@ -57,11 +58,13 @@ want("the list isn't asked for before it's opened", w.asked, [])
 await w.open()
 want("opened: the page behind it is out of reach", [w.ids.ills.hidden, w.ids.all.inert], [false, true])
 want("a card for each day", w.days().map(d => d.kids[0].textContent), ["Today", new Date(old + "T12:00Z").toLocaleDateString([], {weekday: "long", day: "numeric", month: "long", timeZone: "UTC"})])
-const at = t => new Date("2026-01-05T" + t + "Z").toLocaleTimeString([], {hour: "numeric", minute: "2-digit", timeZone: "UTC"})
-want("the place's own time, and how often", [w.text().includes(`Your Thor, ${at("21:02")}, 5 times since ${at("09:14")}`), w.text().includes(`Your Thor, ${at("00:05")}Copy`) || w.text().includes(`“a.jpg” didn't arriveYour Thor, ${at("00:05")}From your Go to your Thor. It broke`)], [true, true])
+const at = t => t.replace(" ", "\u00a0")
+want("the place's own time, and how often", [w.text().includes(`Your Thor, ${at("9:02 PM")}, 5 times since ${at("9:14 AM")}`), w.text().includes(`Your Thor, ${at("00:05")}Copy`) || w.text().includes(`“a.jpg” didn't arriveYour Thor, ${at("12:05 AM")}From your Go to your Thor. It broke`)], [true, true])
 want("what a stranger wrote is only text", [w.text().includes("<img src=x onerror=alert(1)> & Maria"), w.ids.illlist.all(k => k.tag === "img" || k.tag === "a").length], [true, 0])
 want("and what isn't in the list is counted", w.text().includes("And 3 more that aren't in the list."), true)
 await w.tick(); await w.tick()
+const {when, oclock} = w.its; want("midnight, noon, one digit, on a phone that is set to 24 hours", ["00:12", "09:14", "12:00", "14:20", "23:59"].map(t => oclock(new Date("2026-01-05T" + t + "Z"), "UTC")), ["12:12 AM", "9:14 AM", "12:00 PM", "2:20 PM", "11:59 PM"].map(at))
+want("and so everywhere else on the page", [/^\d+:\d\d\u00a0[AP]M$/.test(when(now - 7200)), (src.match(/toLocaleTimeString/g) || []).length], [true, 1])
 want("nobody has pressed: nothing was sent, only asked for", posts(w), [])
 
 await w.press("Try again")

@@ -1067,7 +1067,7 @@ def looks():
 
 def book():
     t = Tube({"book": 450}, ["go:/Downloads"], 120, 36); t.see("Clip 12-24"); t.send("4"); want("what has passed through", t.see("450 entries", "Yesterday", "► ", "in the app", "Goes back to February 19", "(broke off)"))
-    t.send("d"); want("only the Go", t.see("D Legion Go")); t.send("i"); want("only what came in", t.see("I came in")); t.pump(.2); rows = [r for r in t.text().split("\n") if " ► " in r and re.match(r".\d\d:", r)]; want("and it is", all(r.rsplit(" ► ", 1)[1].startswith("Legion Go") for r in rows) and len(rows) > 5)
+    t.send("d"); want("only the Go", t.see("D Legion Go")); t.send("i"); want("only what came in", t.see("I came in")); t.pump(.2); rows = [r for r in t.text().split("\n") if " ► " in r and re.match(r".[ \d]\d:\d\d [AP]M ", r)]; want("and it is", all(r.rsplit(" ► ", 1)[1].startswith("Legion Go") for r in rows) and len(rows) > 5)
 
     t.send("esc"); t.see("D every device"); t.send("/", "manual", "enter"); want("searched", t.see('"manual"')); t.pump(.2); want("only those", "holiday" not in t.text()); t.send("esc"); t.see("holiday")
     t.send("end"); t.pump(.4); t.send("end"); t.pump(.3); t.send("end"); want("all the way back", t.see("songs.zip")); t.send("home")

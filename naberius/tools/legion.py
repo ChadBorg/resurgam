@@ -1731,8 +1731,7 @@ def day_of(when, now=None):
 
 def said(e, now=None):
     """One line of the list, with the day."""
-    t = time.localtime(e["time"])
-    return f"{sentence(e)}, {day_of(e['time'], now)} {t.tm_hour:02}:{t.tm_min:02}" + (f". {e['why']}" if e.get("why") else "")
+    return f"{sentence(e)}, {day_of(e['time'], now)} {oclock(time.localtime(e['time']))}" + (f". {e['why']}" if e.get("why") else "")
 
 
 # ------------------------------------------------------------------ who asks: only the owner's own programs
@@ -4322,7 +4321,7 @@ class Box:
         until = out.get("again_at")             # Claude's plan is used up until then
         if not out.get("ok") and isinstance(until, (int, float)) and 0 < until - time.time() < 8 * 86400:
             day = "" if until - time.time() < 43200 else time.strftime("%A ", time.localtime(until))
-            return self.change(e, state="waiting", again=True, until=until + 30, question=None, doing=f"Claude's plan is used up until {day}{time.strftime('%I:%M %p', time.localtime(until)).lstrip('0')}. The mother box goes on then by itself.")
+            return self.change(e, state="waiting", again=True, until=until + 30, question=None, doing=f"Claude's plan is used up until {day}{oclock(time.localtime(until))}. The mother box goes on then by itself.")
         named = lambda what: [h for h in heads(what) if self.linked(h)]
         given = [f for f in (out.get("files") or [])[:1000] if isinstance(f, dict)]
         to = e["to"] if e["sure"] else named(out.get("to")) or heads([h for f in given for h in named(f.get("to"))]) or e["to"]

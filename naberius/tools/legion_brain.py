@@ -809,7 +809,7 @@ def check_claude():
 def clock(when):
     t = time.localtime(when)
     day = "" if t[:3] == time.localtime()[:3] else time.strftime(" on %A", t)
-    return f"{t.tm_hour % 12 or 12}:{t.tm_min:02} {'PM' if t.tm_hour > 11 else 'AM'}{day}"
+    return f"{t.tm_hour % 12 or 12}:{t.tm_min:02}\u00a0{'PM' if t.tm_hour > 11 else 'AM'}{day}"
 
 
 # ---------------------------------------------------------------- the tools

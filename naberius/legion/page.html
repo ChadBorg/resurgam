@@ -74,7 +74,8 @@ const YOUR = {phone: "this phone", go: "your Go", thor: "your Thor", box: "the P
 const kept = {get(k) { try { return JSON.parse(localStorage.getItem("legion-" + k)) } catch { return null } }, set(k, v) { try { v == null ? localStorage.removeItem("legion-" + k) : localStorage.setItem("legion-" + k, JSON.stringify(v)) } catch {} }}
 const and = list => list.length < 2 ? list.join("") : list.slice(0, -1).join(", ") + " and " + list.at(-1)
 const size = n => n < 1e3 ? n + " bytes" : n < 1e6 ? Math.round(n / 1e3) + " KB" : n < 1e9 ? (n / 1e6).toFixed(n < 1e7 ? 1 : 0) + " MB" : (n / 1e9).toFixed(1) + " GB"
-const when = t => { const s = Date.now() / 1000 - t, d = new Date(t * 1000); return s < 60 ? "just now" : s < 3600 ? Math.floor(s / 60) + " min ago" : s < 43200 ? d.toLocaleTimeString([], {hour: "numeric", minute: "2-digit"}) : d.toLocaleDateString([], {weekday: "long"}) + (s > 6 * 86400 ? ", " + d.toLocaleDateString([], {month: "short", day: "numeric"}) : "") }
+const oclock = (d, timeZone) => d.toLocaleTimeString("en-US", {hour: "numeric", minute: "2-digit", hour12: true, timeZone}).replace(/\s/, "\u00a0")        // 9:14 AM, however this phone is set, and AM never alone on the next line
+const when = t => { const s = Date.now() / 1000 - t, d = new Date(t * 1000); return s < 60 ? "just now" : s < 3600 ? Math.floor(s / 60) + " min ago" : s < 43200 ? oclock(d) : d.toLocaleDateString([], {weekday: "long"}) + (s > 6 * 86400 ? ", " + d.toLocaleDateString([], {month: "short", day: "numeric"}) : "") }
 const PICTURE = {jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", gif: "image/gif", webp: "image/webp", heic: "image/heic"}
 const ending = name => name.includes(".") ? name.split(".").pop().toLowerCase() : ""
 
@@ -209,7 +210,7 @@ function errand(e) {
     }
     c.append(el("div", "now", el("span", "when", busy[e.id] == "answer" ? "Sending your answer" : "It waits for you"), stop()))
   } else if (going) {
-    const words = e.state == "working" ? e.doing || "Working" : e.until && e.until > Date.now() / 1000 ? "Goes on at " + new Date(e.until * 1000).toLocaleTimeString([], {hour: "numeric", minute: "2-digit"}) : e.before ? `Waits its turn, ${e.before} before it` : "About to start"
+    const words = e.state == "working" ? e.doing || "Working" : e.until && e.until > Date.now() / 1000 ? "Goes on at " + oclock(new Date(e.until * 1000)) : e.before ? `Waits its turn, ${e.before} before it` : "About to start"
     c.append(el("div", "now", el("i"), el("span", "", words), stop()))
   } else {
     if (e.answer) c.append(el("p", "", e.answer))
@@ -264,7 +265,7 @@ function save(url, name) { const a = el("a"); a.href = url; a.download = name ||
 const ill = {all: null, words: "", mark: "", every: 0, open: false}, letters = {}, notes = {}, sends = {}
 const dayOf = t => { const d = new Date(t * 1000), two = n => String(n).padStart(2, "0"); return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}` }
 const dayName = (day, now) => day == dayOf(now) ? "Today" : day == dayOf(now - 86400) ? "Yesterday" : new Date(day + "T12:00Z").toLocaleDateString([], {weekday: "long", day: "numeric", month: "long", timeZone: "UTC"})
-const clockOf = wall => new Date(wall + "Z").toLocaleTimeString([], {hour: "numeric", minute: "2-digit", timeZone: "UTC"})        // the time of the place where it happened, wherever this phone is now
+const clockOf = wall => oclock(new Date(wall + "Z"), "UTC")        // the time of the place where it happened, wherever this phone is now
 const some = (n, what) => `${n} ${what}${n == 1 ? "" : "s"}`
 const capital = s => s[0].toUpperCase() + s.slice(1)
 async function ills() {

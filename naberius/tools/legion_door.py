@@ -315,7 +315,7 @@ class Door:
                 for e in r["entries"]:
                     if (now := self.L.day_of(e["time"])) != day:
                         day = now; lines += ["", self.L.cap(day)]
-                    lines.append(f"  {time.strftime('%H:%M', time.localtime(e['time']))}  {self.L.sentence(e)}" + (f". {e['why']}" if e.get("why") else ""))
+                    lines.append(f"  {self.L.oclock(time.localtime(e['time'])):>8}  {self.L.sentence(e)}" + (f". {e['why']}" if e.get("why") else ""))
                 if not r["more"] or not r["entries"]:
                     break
                 before = r["entries"][-1]["n"]

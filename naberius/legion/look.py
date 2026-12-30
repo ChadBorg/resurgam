@@ -179,11 +179,16 @@ def day(t, now=None):
     return f"{MONTHS[at.tm_mon - 1]} {at.tm_mday}" + (f", {at.tm_year}" if at.tm_year != today.tm_year else "")
 
 
+def oclock(at):
+    """9:14 AM, 12:12 AM, 2:20 PM: 8 places at most. folded() doesn't break a line in it."""
+    return f"{at.tm_hour % 12 or 12}:{at.tm_min:02} {'PM' if at.tm_hour > 11 else 'AM'}"
+
+
 def when(t):
-    """Short enough for a column: 21:14, Fri, Jul 12, Aug 2024."""
+    """Short enough for a column of 8: 9:14 PM, Fri, Jul 12, Aug 2024."""
     said, at = day(t), clock(t)
     if said == "Today":
-        return time.strftime("%H:%M", at)
+        return oclock(at)
     if said in DAYS or said == "Yesterday":
         return DAYS[at.tm_wday][:3]
     return said if len(said) < 8 else f"{MONTHS[at.tm_mon - 1]} {at.tm_year}"
@@ -2468,14 +2473,14 @@ def folded(text, width):
     """Lines that fit, broken between words where that works."""
     out = []
     for line in text.replace("\r\n", "\n").replace("\r", "\n").split("\n"):
-        line = safe(line.expandtabs(4)[:20000])
+        line = re.sub(r"(?<=\d) (?=[AP]M\b)", "\u00a0", safe(line.expandtabs(4)[:20000]))      # a time stays together
         while long(line) > width:
             n = width if line.isascii() else len(cut(line, width + 1)) - 1
             space = line.rfind(" ", max(1, n // 2), n + 1)
             n = max(1, space if space > 0 else n)
             out.append(line[:n]); line = line[n:].lstrip(" ") if space > 0 else line[n:]
         out.append(line)
-    return out
+    return [line.replace("\u00a0", " ") for line in out]
 
 
 def none(wish, everywhere):
@@ -3348,7 +3353,7 @@ def told(entry):
     if hasattr(legion, "said"):
         with contextlib.suppress(Exception):
             return legion.said(entry)
-    return f"{entry.get('say', '')}, {day(entry.get('time')).lower()} {time.strftime('%H:%M', clock(entry.get('time')) or time.localtime(0))}"
+    return f"{entry.get('say', '')}, {day(entry.get('time')).lower()} {oclock(clock(entry.get('time')) or time.localtime(0))}"
 
 
 def own_folder():
@@ -3581,7 +3586,7 @@ class App(Work):
 
     def full_time(self, t):
         at = clock(t)
-        return f"{day(t)}, {time.strftime('%H:%M', at)}" if t and at else ""
+        return f"{day(t)}, {oclock(at)}" if t and at else ""
 
     KEYS = {
         "home": (("←→", "choose", "right"), ("Enter", "open", "enter"), ("Space", "call it", "space"), ("F", "find a file", "f"), ("4", "passed through", "4"), ("?", "all keys", "?"), ("Q", "quit", "q")),
@@ -3713,9 +3718,9 @@ class App(Work):
                 s.put(x - 1, y, "▌", RED)
             a, b = (CALLED.get(e.get(k), "?") for k in ("from", "to"))
             way = long(a) + long(b) + 3
-            s.put(x, y, pad(when(e.get("time")), 6, True), DUST)
-            s.put(x + 7, y, FOLDER if (e.get("files") or 1) > 1 or e.get("kind") == "folder" else SIGN.get(kind(e.get("name", "")), DOT), BLOOD)
-            s.put(x + 9, y, squeeze(shown(e), max(8, wide_ - way - 11)), SKIN if e.get("state") == "done" else DUST)
+            s.put(x, y, pad(when(e.get("time")), 8, True), DUST)
+            s.put(x + 9, y, FOLDER if (e.get("files") or 1) > 1 or e.get("kind") == "folder" else SIGN.get(kind(e.get("name", "")), DOT), BLOOD)
+            s.put(x + 11, y, squeeze(shown(e), max(8, wide_ - way - 13)), SKIN if e.get("state") == "done" else DUST)
             k = s.put(end - way, y, a, FIRE.get(e.get("from"), FIRE["thor"])[2])
             s.put(s.put(k, y, " ► ", DUST), y, b, SKIN)
             self.spot(x, y, wide_, 1, lambda *_, e=e: self.book_entry(e))
@@ -4278,7 +4283,7 @@ class App(Work):
         b["top"] = max(b["top"], b["cursor"] - room + 1)
         way_w = 26 if w >= 76 else 0
         who_w = 21 if w >= 110 else 0
-        name_w = w - 9 - way_w - 9 - who_w - 2
+        name_w = w - 12 - way_w - 9 - who_w - 2
         for n, e in enumerate(rows[b["top"]:b["top"] + room], b["top"]):
             at = y + n - b["top"]
             if isinstance(e, str):
@@ -4290,11 +4295,11 @@ class App(Work):
                 s.fill(0, at, w, 1, WINE)
             how = PICK if on else 0
             s.put(0, at, "▌" if on else " ", RED, None, how)
-            s.put(1, at, time.strftime("%H:%M", clock(e.get("time")) or time.localtime(0)), DUST if not on else SKIN, None, how)
-            s.put(7, at, FOLDER if (e.get("files") or 1) > 1 or e.get("kind") == "folder" else SIGN.get(kind(e.get("name", "")), DOT), BLOOD if not on else RED, None, how)
+            s.put(1, at, pad(oclock(clock(e.get("time")) or time.localtime(0)), 8, True), DUST if not on else SKIN, None, how)
+            s.put(10, at, FOLDER if (e.get("files") or 1) > 1 or e.get("kind") == "folder" else SIGN.get(kind(e.get("name", "")), DOT), BLOOD if not on else RED, None, how)
             bad = "" if good else {"going": " (on its way)", "waiting": " (waiting)", "stopped": " (stopped)"}.get(e.get("state"), " (broke off)")
-            s.put(9, at, squeeze(shown(e), name_w - 1 - len(bad)) + bad, (BONE if on else SKIN) if good else RED if not bad.startswith((" (on", " (w")) else COLD, None, how, 9 + name_w)
-            c = 9 + name_w
+            s.put(12, at, squeeze(shown(e), name_w - 1 - len(bad)) + bad, (BONE if on else SKIN) if good else RED if not bad.startswith((" (on", " (w")) else COLD, None, how, 12 + name_w)
+            c = 12 + name_w
             short = lambda h: {"phone": "phone", "app": "Thor"}.get(h, CALLED.get(h, "?"))
             if way_w:
                 k = s.put(c, at, pad(short(e.get("from")), 11, True), DUST if not on else SKIN, None, how)

@@ -771,6 +771,32 @@ def the_letter():
     want("and still goes", [l["id"] for l in wait()], [day + "-2"]); p.box.unpair("go", True); broken_copy(p, "x"); want("no Go, no letter", post("send", day=day, seal=post("letter", day=day)[1]["seal"])[1]["problem"], "nobody"); p.off()
 
 
+def load(name):
+    """One of Legion's other parts."""
+    made = importlib.util.spec_from_file_location(os.path.basename(name)[:-3], os.path.join(here, name)); part = importlib.util.module_from_spec(made); made.loader.exec_module(part)
+    return part
+
+
+def time_of_day():
+    """Wherever the owner reads a time it's 9:14 AM, 12:12 AM, 2:20 PM, and AM never stands alone on the next line."""
+    at = lambda h, m: time.mktime((2026, 12, 30, h, m, 0, 0, 0, -1)); times = ((0, 5), (0, 12), (9, 14), (11, 59), (12, 0), (12, 41), (14, 20), (23, 59)); right = ["12:05 AM", "12:12 AM", "9:14 AM", "11:59 AM", "12:00 PM", "12:41 PM", "2:20 PM", "11:59 PM"]; hard = [t.replace(" ", "\u00a0") for t in right]
+    want("midnight, noon, one digit", [L.oclock(time.localtime(at(*t))) for t in times], hard)
+    e = {"by": "app", "name": "a.txt", "files": 1, "state": "done", "from": "go", "to": "thor"}; want("a line of what passed through", [L.said({**e, "time": at(*t)}, at(12, 0)) for t in times], [f"a.txt, copied from your Go to your Thor, today {t}" for t in hard])
+    b = load("../tools/legion_brain.py"); now = time.time(); want("until when Claude's plan is used up", b.clock(now), L.oclock(time.localtime(now)))
+    d = load("../tools/legion_door.py"); told = [{**e, "time": at(*t), "n": n} for n, t in enumerate(times)]; door = types.SimpleNamespace(L=L, text=(-1e9, b""), look=types.SimpleNamespace(ledger=lambda **_: {"late": 0, "says": "", "entries": told, "more": False}))
+    want("the whole list in the Go's file manager, the names under each other", [l[:12] for l in d.Door.list_txt(door).decode().split("\n") if "a.txt" in l], [f"  {t:>8}  " for t in hard])
+    T = load("../legion/look.py"); T.time = types.SimpleNamespace(**{**vars(time), "time": lambda: at(23, 59)})
+    try:
+        want("the window: a column", [T.when(at(*t)) for t in times], right); want("with the day", T.App.full_time(None, at(0, 12)), "Today, 12:12 AM")
+        long = [T.folded(f"{'x' * n} this happened today {t}. And more of it", w) for t in ("9:14 AM", "2:20\u00a0PM") for n in range(20) for w in range(12, 40)]; want("wherever a line is broken, AM and PM stay with their time", [l for lines in long for l in lines if re.match(r"\s*[AP]M", l) or "\u00a0" in l], [])
+        window = type("Window", (), {**{k: getattr(T.App, k) for k in ("booking", "rule", "middle")}, "spot": lambda *_: None})()
+        for w in (40, 80, 120):
+            window.screen, window.body, window.book = T.Screen(w, 16), (1, 13), {"rows": [{**e, "time": at(*t), "size": 5} for t in times], "cursor": 0, "top": 0, "head": 0, "way": 0, "kind": 0, "words": "", "late": 0, "says": "", "loading": 0, "trouble": None}; window.booking()
+            want(f"its list, {w} wide: the signs and the names under each other", ["".join(c[0] for c in r)[1:17] for r in window.screen.rows[4:12]], [f"{t:>8} {T.SIGN.get(T.kind('a.txt'), T.DOT)} a.txt" for t in right])
+    finally:
+        T.time = time
+
+
 def handed_in():
     """The Go's side: what didn't work there reaches the PC, the letter lies in its box, and the answer comes back."""
     p = PC("handed in", "go"); at = os.path.join(top, "handed in go"); box = os.path.join(at, "letterbox"); os.makedirs(at); L.keep(os.path.join(at, "settings.json"), {"head": "go", "key": p.keys["go"], "box": f"127.0.0.1:{p.box.port}"}); L.KNOWN.clear(); me = L.Head(at); day = time.strftime("%Y-%m-%d"); lines = lambda: [(l["what"], l["times"], l["head"]) for d in p.box.failed.all()["days"] for l in d["lines"]]
@@ -1072,7 +1098,7 @@ def shorter():
 
 
 begun = time.monotonic()
-for test in (one_name, held_open, once, odd_pieces, other_size, delivered, wrong_clock, room_for_all, says_why, odd_entries, damaged, there_again, odd_lists, still_the_same, odd_numbers, always_heard, whole_questions, still_written, stopped_then_again, endless_words, marked_scripts, own_names, what_failed, the_letter, handed_in, plain_facts, settings, updated, missing, big_ones, own_dates, shorter):
+for test in (one_name, held_open, once, odd_pieces, other_size, delivered, wrong_clock, room_for_all, says_why, odd_entries, damaged, there_again, odd_lists, still_the_same, odd_numbers, always_heard, whole_questions, still_written, stopped_then_again, endless_words, marked_scripts, own_names, what_failed, the_letter, time_of_day, handed_in, plain_facts, settings, updated, missing, big_ones, own_dates, shorter):
     if not [o for o in only if o[0] != "-"] or test.__name__ in only:
         try:
             test()
