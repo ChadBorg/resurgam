@@ -105,12 +105,14 @@ final class Carrier {
         this.phone = phone;
         this.jobs = jobs;
         this.home = home;
+        java.util.List<Load> cut = new java.util.ArrayList<>();
         try {
             JSONObject all = Text.parse(phone.kept("carry"));
             for (int i = 0; i < Text.list(all, "loads").length(); i++) {
                 Load l = Load.read(Text.list(all, "loads").getJSONObject(i));
                 if (l.kind.equals("copy") || l.kind.equals("old")) loads.put(l.id, l);
-                else if (!l.kind.equals("give") || l.ref.startsWith("open/")) phone.drop(l.ref);     // a look isn't worth going on with, and what was picked may not be read any more. But that is the owner's own file
+                else if (l.kind.equals("give")) cut.add(l);
+                if (l.kind.equals("open") || l.kind.equals("give") && l.ref.startsWith("open/")) phone.drop(l.ref);     // a look isn't worth going on with, and what was picked may not be read any more. But that is the owner's own file
             }
             for (int i = 0; i < Text.list(all, "rests").length(); i++) {
                 Load l = Load.read(Text.list(all, "rests").getJSONObject(i));
@@ -120,6 +122,12 @@ final class Carrier {
             for (int i = 0; i < Text.list(all, "ends").length(); i++) ends.add(Text.list(all, "ends").getString(i));
         } catch (Exception e) {
             // the first start
+        }
+        String why = ", because the app was ended meanwhile. Send ";
+        for (Load l : cut) jobs.put(job(l, "failed", "broken", l.name + " wasn't sent" + why + "it once more."), true, home.clock());
+        if (!cut.isEmpty()) {
+            write();                                    // said once
+            phone.tell("cut", cut.size() == 1 ? Text.line(cut.get(0).name) : cut.size() + " files", cut.size() == 1 ? "It wasn't sent" + why + "it once more." : "They weren't sent" + why + "them once more.");
         }
         Set<String> keep = new HashSet<>();
         for (Load l : loads.values()) {

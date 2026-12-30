@@ -571,6 +571,16 @@ public final class Check {
             until(() -> !c.busy(), 20);
             want("many short breaks, and it gets on in between: each one counts for itself", asked[0] + " " + pc.how(id).startsWith("failed"), "12 false");
             Carrier.LONG = usual;
+            pc.mood = path -> "hang";
+            id = pc.send(c, "cut.bin", 1);
+            until(() -> pc.heard.stream().anyMatch(x -> x.contains("name=cut.bin")), 5);
+            pc.phone.asked.clear();
+            pc.carrier();                               // Android has ended the app, and it begins anew
+            want("the app ended while it was sending: the list says so", pc.how(id), "failed cut.bin wasn't sent, because the app was ended meanwhile. Send it once more.");
+            want("and Android, for whoever isn't looking", said(pc), List.of("tell cut.bin | It wasn't sent, because the app was ended meanwhile. Send it once more."));
+            pc.phone.asked.clear();
+            pc.carrier();
+            want("once", said(pc).size(), 0);
             c.end();
         } finally {
             Carrier.LONG = usual;
