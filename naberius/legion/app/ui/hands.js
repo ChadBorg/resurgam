@@ -90,7 +90,7 @@ export class Hands {
   // What the buttons do and the sentence below it are one panel. It's there as long as one of them is
   panel() { this.tells.hidden = this.map.hidden && this.says.hidden; this.fits() }
   // The longest sentence under the list is a little taller than its place: then both stand closer together, or its upper and lower edge would be cut off
-  fits() { const t = this.tells, p = this.pad, c = getComputedStyle(p); t.classList.remove("tight"); if (t.offsetHeight && t.offsetHeight > p.clientHeight - (parseFloat(c.paddingTop) || 0) - (parseFloat(c.paddingBottom) || 0)) t.classList.add("tight") }
+  fits() { const t = this.tells, p = this.pad; t.classList.remove("tight"); if (!t.offsetHeight) return; const c = getComputedStyle(p); if (t.offsetHeight > p.clientHeight - (parseFloat(c.paddingTop) || 0) - (parseFloat(c.paddingBottom) || 0)) t.classList.add("tight") }
   // What the Thor feels of itself. How full it is stands over the keyboard
   feels(s) { this.felt = s; this.gauge.feels(s); if (this.box) this.strip.feels(s) }
   numbers(n) { if (this.box) this.how.textContent = `${n.still ? "still" : Math.round(n.hz) + "/s"}${n.ms < 0 ? "" : `, ${Math.round(n.ms)} ms`}` }
