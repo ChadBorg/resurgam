@@ -184,15 +184,22 @@ export const pose = n => {
 }
 // which of GLOVE's plates lie on him already
 const ROW = ["one", "two", "three", "four"], FAN = [1, 2, 3, 4, 5].flatMap(i => ["fanRib" + i, "fanJoint" + i, "fanClaw" + i]).concat("fanRim", "fanBlood", "fanHorn1", "fanHorn2"), SKINS = [1, 2, 3, 4].map(i => "fanPanel" + i), THUMBS = ["thumb1", "thumb2", "thumb3", "thumbClaw"], BACK_ = ["back", "tear", "tearSinews", "wrist"], GEM = ["gemBed", "gemSplinters", "gem"], ofFinger = i => [ROW[i] + "Knuckle", ROW[i] + 1, ROW[i] + 2, ROW[i] + 3, ROW[i] + "Claw", ...(i === 3 ? ["fourSlit", "fourSinew"] : [])]
-export const clad = n => [...(n >= BARS ? FAN : []), ...(n >= BARS ? SKINS : []), ...(n >= SLAMS[1] ? BACK_ : []), ...[0, 1, 2, 3].flatMap(i => n >= SLAMS[i] ? ofFinger(i) : []), ...(n >= SLAMS[2] ? GEM : []), ...(n >= TAKES ? THUMBS : [])]
+export const clad = n => [...(n >= BARS - 1 ? FAN : []), ...(n >= BARS ? SKINS : []), ...(n >= SLAMS[1] ? BACK_ : []), ...[0, 1, 2, 3].flatMap(i => n >= SLAMS[i] ? ofFinger(i) : []), ...(n >= SLAMS[2] ? GEM : []), ...(n >= TAKES ? THUMBS : [])]
+//   his sleeve under the fan: his elbow swings in from the right before the bars spread, and then it's where GLOVE's glove has it. How far it still is from there, or null
+export const swings = n => n < BARS - 7 || n >= SKIN ? null : [Math.round(46 * (1 - slam(seg(n, BARS - 8, BARS - 1)))), Math.round(16 * (1 - slam(seg(n, BARS - 8, BARS - 1))))]
+export const sleeve = n => { const by = swings(n), [dx, dy] = sinks(n); return by && {x: SHIFT[0] + dx + by[0] - CX, y: SHIFT[1] + dy + by[1] - GY, make: () => glove({flip: true, same: true, only: ["sleeve"]})} }
+//   the iron runs over the five bones from the wrist to their needles: so far it has got, in dots of the near picture. A ragged border, on each bone another
+export const RUNS = [[BARS - 2, 0], [BARS - 1, 15], [BARS, 30], [BARS + 1, 50], [BARS + 2, 76], [SKIN, 200]]
+const runs = n => n < BARS - 1 ? 0 : keys(RUNS, n), beyond = (n, u, v) => { const a = Math.atan2(v, u); return Math.hypot(u, v) > runs(n) + 9 * (chance(Math.round(a * 9), 7) - .5) + 4 * (chance(u >> 1, v >> 1) - .5) }
 //   how far the skin between the bars is torn out: from the wrist and from the claws, and in the middle a gap with a ragged edge
 export const skin = n => n < BARS || n >= SKIN ? 1 : .1 + .2 * (n - BARS)
 //   GLOVE's plates that lie on him in picture n, as one sheet, and where it's laid
 export const plates = n => {
   const l = clad(n), [dx, dy] = sinks(n), whole = n >= LONG, out = skin(n)
   return l.length && {x: SHIFT[0] + dx - CX, y: SHIFT[1] + dy - GY, make: () => {
-    if (whole) return glove({flip: true, same: true, ...strong(n)?.glove}); const s = glove({flip: true, same: true, only: n >= BARS ? [...l, "sleeve"] : l}); if (out >= 1) return s
-    const b = glove({flip: true, same: true, only: [...l.filter(q => !SKINS.includes(q)), "sleeve"]})
+    if (whole) return glove({flip: true, same: true, ...strong(n)?.glove}); const s = glove({flip: true, same: true, only: n >= SKIN ? [...l, "sleeve"] : l}); if (n >= SKIN) return s; const p = n < BARS - 1 ? s : glove({flip: true, same: true, only: l.filter(q => !FAN.includes(q) && !SKINS.includes(q))}), from = (x, y) => [247 - (x - s.ox) - 112, y - s.oy - 107]
+    if (n >= BARS - 1) for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) { const [u, v] = from(x, y); if (u <= 0 && beyond(n, u, v)) for (let i = (y * s.w + x) * 4, j = 0; j < 4; j++) s.data[i + j] = p.data[i + j] } if (out >= 1) return s
+    const b = glove({flip: true, same: true, only: l.filter(q => !SKINS.includes(q))})
     for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) { const u = 247 - (x - s.ox) - 112, v = y - s.oy - 107, d = Math.hypot(u, v) / 46, w = .16 * (chance(Math.round(Math.atan2(v, u) * 14), 3) - .5) + .1 * (chance(x >> 1, y >> 1) - .5); if (d > out + w && d < 1.06 - out * .8 + w) for (let i = (y * s.w + x) * 4, j = 0; j < 4; j++) s.data[i + j] = b.data[i + j] } return s }}
 }
 // a torn piece of iron along a way: from its root to a real point, its edges in teeth of uneven length that lean to the tip. w: how wide at the root and before the point
@@ -288,10 +295,13 @@ export function gloved({n = 0, only = null} = {}) {
   // the burst throws blood out behind his fingers: heavy drops, each with a short thread behind it. No tongues, they'd be points among the points
   if (on("spray") && n >= BURST && n < BURST + 8) { const u = n - BURST, go = slam(seg(u, -1, 4)), less = 1 - seg(u, 3, 8); for (const [i, [d, l, r]] of SPRAY.entries()) { const a = d * R, e = l * go, w = r * (.5 + .5 * less), fall = .2 * u * u, x = 50 + Math.cos(a) * e, y = Math.sin(a) * e + fall; if (w < .7) continue; const c_ = Math.cos(a), v_ = Math.sin(a), long = w * (1 + 1.1 * less), q = [[-1, 0], [-.4, -.8], [.5, -.9], [1, 0], [.5, .9], [-.4, .8]].map(([p, r]) => [x + p * long * c_ - r * w * .8 * v_, y + p * long * v_ + r * w * .8 * c_]); h.p(i % 3 ? "B1" : "B2", q); if (w > 1.8) h.r("B2", x, y - 1, x + 1, y - 1) } }
   // the bars of the grip. After the bars have spread they're GLOVE's
-  if (on("grip") && n < BARS) {
+  if (on("grip") && n < SKIN) {
+    // while the iron runs over the bones they lie on a sheet of their own, and only what it hasn't reached yet is laid down
+    const part = n >= BARS - 1, own = part ? new Sheet(248, 216, 0, 0) : s, b = part ? pen(own, [0, 0], 0, 1, h.at) : h, q = part ? pen(own, [0, 0], 0) : st
     const go = seg(n, SNAP, SHUT + 1), wide = keys([[BURST, 0], [TAKES, .3], [SLAMS[3], .4], [BARS, 1]], n), root = keys([[BURST, 0], [SLAMS[1], .5], [BARS, 1]], n)
-    for (const e of [-1, 1]) iron(h, torn([mix([24, e * 14], [6, e * 5], root), mix([6, e * 11.6], [0, e * 4], root), mix([-17, e * 12], [-12, e * 5], root)], 5, 4, 3 + e, .5), "P2", "PR")
-    wing(h, st, WING.leap.map((q, i) => go < 1 ? mix(q, WING.bite[i], go ** 4) : mix(WING.bite[i], WING.fan[i], wide)), 1 - .12 * go)
+    for (const e of [-1, 1]) iron(b, torn([mix([24, e * 14], [6, e * 5], root), mix([6, e * 11.6], [0, e * 4], root), mix([-17, e * 12], [-12, e * 5], root)], 5, 4, 3 + e, .5), "P2", "PR")
+    wing(b, q, WING.leap.map((q, i) => go < 1 ? mix(q, WING.bite[i], go ** 4) : mix(WING.bite[i], WING.fan[i], wide)), 1 - .12 * go)
+    if (part) { const d = own.data, [X, Y] = [155 + sinks(n)[0], 116 + sinks(n)[1]]; for (let y = 0; y < 216; y++) for (let x = 0; x < 248; x++) if (x > X && d[(y * 248 + x) * 4 + 3] && beyond(n, X - x, y - Y)) for (let i = (y * 248 + x) * 4, j = 0; j < 4; j++) s.data[i + j] = d[i + j] }
   }
   if (!shut && on("gullet")) Near.jaws(f, {open, part: "back"})
   const go = i => slam(seg(n, SLAMS[i] - 2, SLAMS[i])), out = slam(seg(n, BURST - 1, BURST + 2)), burst = n >= BURST, [hook, down] = HANGS(n), tube = h.turned([0, 0], down, 1, hook), left = SLAMS.filter(t => n >= t - 2).length, peel = (i, is) => { if (burst && on(is) && n >= SLAMS[i] - 2 && n < SLAMS[i]) Near.strip(h, mix(mix([44, 56, 68, 80, 95].map(x => [x, (i - 1.5) * 4]), [1, 11, 22, 33, 43].map(x => tube.at([x, RIDGES[i]])), out), GLOVE[i], go(i)), i, {inside: 1 - go(i), calm: .6 + .4 * go(i), claw: n < SLAMS[i] - 1 ? 0 : 1}) }
