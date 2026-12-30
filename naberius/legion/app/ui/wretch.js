@@ -144,8 +144,24 @@ export const on = (o, t, u) => { const S = spine({lean: 0, curl: 0, long: 1, fla
 export const reach = (o, [x, y]) => { const [x0, y0] = on(o, .15, 9 * (1 - .7 * (o.flat || 0))), d = Math.min(23.8, Math.hypot(x - x0, y - y0)), A = Math.atan2(y0 - y, x - x0) / R, b = Math.acos(d / 24) / R; return [A + b - o.lean, A - b - o.lean] }
 // Its fingers, closed round something
 export const fist = (h, [x, y]) => { h.p("K", [[x - 6, y - 4], [x + 1, y - 6], [x + 5, y - 4], [x + 5.4, y + 4], [x + 2, y + 6], [x - 6, y + 4]], 0); h.p("F1", [[x - 5, y - 3], [x + 1, y - 4.6], [x + 3.6, y - 3], [x + 3.6, y + 3], [x + 1, y + 4.6], [x - 5, y + 3]], 0); for (const b of [-3, 0, 3]) { h.l("F3", [[x - 2, y + b - .4], [x + 2, y + b - .4]], 1.4, 0, 1.2); h.l("SL", [[x + 2.4, y + b], [x + 5, y + b + 1.4]], 1.7, 0, 1) } }
+// It burns: from the place where the candle has its wing the fire eats its way through it, thin skin first. k: how far, 0 to 1, then it's a black husk with a few sparks in it. gone: how much of that has fallen to ash and is blown away. s: the finished drawing of it
+const RGB = c => [0, 2, 4].map(i => parseInt(c.slice(i, i + 2), 16)), HUSK = ["070506", "120c0e", "241a1c", "3d2f30"].map(RGB), HEAT = ["ffc564", "ea7a2c", "a33a18", "47180f"].map(RGB)
+export function burnt(s, k, [fx, fy], gone = 0) {
+  const d = s.data, W = s.w, step = Math.round(k * 40), tops = {}, front = k * 1.5
+  for (let y = 0; y < s.h; y++) for (let x = 0; x < W; x++) {
+    const i = (y * W + x) * 4; if (!d[i + 3]) continue; const X = x - s.ox - fx, Y = y - s.oy - fy, n = grain(x >> 1, y >> 1), r = Math.hypot(X, Y * 1.5) / 112 + .03 * Math.sin(X * .31 + Y * .17) + .025 * Math.sin(Y * .6 - X * .13) + .03 * (n - .5), u = front - r; if (u < 0) continue
+    const [R_, G_, B_] = [d[i + 1], d[i + 2], d[i + 3]], thin = R_ - G_ > 8 && R_ < 70 && G_ < 40, wet = R_ - G_ > 60, light = (R_ + G_ + B_) / 3
+    if (gone && n * .6 + .4 * grain(x, y) < gone * 1.05 || thin && u > .09 + .1 * n) { d[i + 3] = 0; continue }
+    if (u < .5 && (tops[x] == null || y < tops[x][0])) tops[x] = [y, u]
+    const spark = !gone && grain(x * 3 + (step >> 2), y * 5) > (k < 1 ? .988 : .994), c = u < .022 ? HEAT[0] : u < .05 ? HEAT[1] : u < .085 ? HEAT[2] : u < .13 && n > .3 ? HEAT[3] : spark ? HEAT[k < 1 ? 1 : 2] : HUSK[light > 120 ? 3 : light > 55 ? 2 : light > 24 && !wet ? 1 : 0]
+    d[i] = M.picture; d[i + 1] = c[0]; d[i + 2] = c[1]; d[i + 3] = c[2]
+  }
+  // small flames stand where it is just burning, as his candles have them: flat, in tongues
+  if (!gone && k < 1) { const h = hand(s, SHOT); for (let x = 3; x < W; x += 6) { const t = tops[x]; if (!t) continue; const H = 17 * Math.sin(Math.PI * Math.min(1, t[1] / .5)) * (.6 + .4 * grain(x, 3) + .16 * Math.sin(step * .85 + x)) * (1 - .5 * k); if (H < 4) continue; const X = x - s.ox + .5, Y = t[0] - s.oy + 3, q = 2 + H * .14, b = 2 * Math.sin(step * .6 + x * 1.7); for (const [c, f] of [["Y2", 1], ["Y3", .76], ["Y5", .42]]) h.p(c, [[X - q * f, Y], [X - q * f * .8, Y - H * .4 * f], [X + b * f, Y - H * f], [X + q * f * .7, Y - H * .45 * f], [X + q * f, Y]], 0) } inked(s) }
+  return s
+}
 // Its hand closed round the barrel, from behind: four fingers come over the top, each with its claw before the steel, and the thumb from below. 0,0 is the middle of the barrel, deg how that lies
-export function clings(deg, pull = 0) { const s = new Sheet(40, 40, 20, 20), h = hand(s, SHOT, [0, 0], 1, deg); h.l("K", [[-8, 6.4], [4, 6.4]], 4, 0, 3.4); h.l("F1", [[-8, 6.4], [3, 6.4]], 2.4, 0, 2); h.l("CB", [[3, 6.2], [5, 3.6]], 1.6, 0, 1)
-  for (const [i, x] of [-6, -2.6, .8, 4.2].entries()) { const X = x + pull, e = [.4, 1.4, 1.2, 0][i]; h.l("K", [[X - .6, -6.6], [X, -1 + e]], 4, 0, 3.4); h.l("F1", [[X - .6, -6.4], [X, -2.4 + e]], 2.6, 0, 2.2); h.l("RIM", [[X - 1.6, -7], [X + .2, -7]], 1, 0, 1); h.l("F3", [[X - 1, -4.6], [X - .8, -2.6 + e]], 1, 0, 1); h.l("SL", [[X, -1.6 + e], [X + .6, 1.4 + e]], 1.7, 0, .8) } return inked(s) }
+export function clings(deg, pull = 0) { const s = new Sheet(40, 40, 20, 20), h = hand(s, SHOT, [0, 0], 1, deg); h.l("K", [[-7, 6.4], [2, 6.4]], 4, 0, 3.4); h.l("F1", [[-7, 6.4], [1.4, 6.4]], 2.4, 0, 2); h.l("CB", [[1.6, 6.2], [3.4, 3.8]], 1.6, 0, 1)
+  for (const [i, x] of [-4.6, -1.9, .8, 3.4].entries()) { const X = x + pull, e = [.4, 1.4, 1.2, 0][i]; h.l("K", [[X - .5, -6.4], [X, -1 + e]], 3.4, 0, 2.8); h.l("F1", [[X - .5, -6.2], [X, -2.4 + e]], 2, 0, 1.8); h.l("RIM", [[X - 1.2, -6.8], [X + .2, -6.8]], 1, 0, 1); h.l("SL", [[X, -1.6 + e], [X + .5, 1.2 + e]], 1.4, 0, .8) } return inked(s) }
 // Where that hand really is: no further away than its arm is long
 export const held = (o, [x, y]) => { const [x0, y0] = on(o, .15, 9 * (1 - .7 * (o.flat || 0))), d = Math.hypot(x - x0, y - y0), k = Math.min(1, 23.8 / d); return [x0 + (x - x0) * k, y0 + (y - y0) * k] }
