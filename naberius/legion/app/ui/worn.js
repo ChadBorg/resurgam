@@ -4,7 +4,7 @@ import {MAT as M, Sheet} from "./paint.js"
 const {cos, sin, PI, hypot, max, min, round, floor, ceil, abs} = Math, R = PI / 180, mix = (a, b, k) => a + (b - a) * k
 export const over = (p, q, k) => [mix(p[0], q[0], k), mix(p[1], q[1], k)]
 //   its tones, those of the glove from near
-export const T = {k0: [M.steel, -5], k1: [M.steel, .4], k2: [M.steel, 2.4], k3: [M.steel, 4.4], k4: [M.steel, 6.4], warm: [M.rim, -.4], bone: [M.lash, 0], gap: [M.dark, -2], deep: [M.pelt, -4], dark: [M.pelt, -2], lite: [M.pelt, 2], worn: [M.steel, 4.4], dull: [M.steel, 6.4], lip: [M.steel, 8.2], pale: [M.steel, 8.9], rim: [M.rim, 0], rim2: [M.rim, -1.6], edge: [M.steel, 2.6], red0: [M.eye, -3], red1: [M.eye, -1], red2: [M.eye, 1], red3: [M.eye, 4], blood0: [M.gore, -4], blood1: [M.gore, -2.2], blood2: [M.gore, -.4], blood3: [M.eye, -.4], drop: [M.eye, 1.4], white: [M.bone, 3], grey: [M.bone, -2], fold: [M.coat, -5], pull: [M.coat, 2.4]}
+export const T = {k0: [M.steel, -5], k1: [M.steel, .4], k2: [M.steel, 2.4], k3: [M.steel, 4.4], k4: [M.steel, 6.4], warm: [M.rim, -.4], bone: [M.lash, 0], gap: [M.dark, -2], deep: [M.pelt, -4], dark: [M.pelt, -2], lite: [M.pelt, 2], worn: [M.steel, 4.4], dull: [M.steel, 6.4], lip: [M.steel, 8.2], pale: [M.steel, 8.9], rim: [M.rim, 0], rim2: [M.rim, -1.6], edge: [M.steel, 2.6], red0: [M.eye, -3], red1: [M.eye, -1], red2: [M.eye, 1], red3: [M.eye, 4], blood0: [M.gore, -4], blood1: [M.gore, -2.2], blood2: [M.gore, -.4], blood3: [M.eye, -.4], drop: [M.eye, 1.4], cloth0: [M.coat, -3], cloth1: [M.coat, 1], white: [M.bone, 3], grey: [M.bone, -2], fold: [M.coat, -3], pull: [M.coat, 2.4]}
 export const poly = (s, p, t) => s.poly(p, T[t][0], {flat: true, lift: T[t][1]}), line = (s, p, t, w = 1) => s.line(p, w, T[t][0], {lift: T[t][1]}), dot = (s, x, y, t) => s.put(floor(x * s.z) + s.ox, floor(y * s.z) + s.oy, T[t][0], 0, 0, T[t][1])
 export const bow = (a, c, b, n = 10) => Array.from({length: n + 1}, (_, i) => { const t = i / n; return over(over(a, c, t), over(c, b, t), t) })
 // A spike: thickest at its root, one gentle bend, evenly thinner, one dot at the end. Its upper side is light, the lower one in shadow. w: how wide at the root
@@ -41,7 +41,7 @@ export function fan(s, [x, y], [ux, uy], {pull = null, open = 0, dig = 0, bite =
 // Where a claw or a sting is through the cloth: a hole, the cloth pulled towards it in a few folds, and out of it runs what is his. h: how far down it runs, ways: where the folds go, falls: [x, y] of the drops that have already landed, lighter than the cloth
 const onto = (s, x, y, t) => { const i = ((floor(y) + s.oy) * s.w + floor(x) + s.ox) * 4; if (!s.data[i + 3] || s.data[i] === M.coat) dot(s, x, y, t) }          // his iron stays clean. The coat itself is another sheet, under this one
 const wound = (s, x, y, ways, h, falls = []) => {
-  for (const [dx, dy, n] of ways) for (let i = 2; i <= n; i++) { const up = abs(dy) > abs(dx); onto(s, x + dx * i, y + dy * i, "fold"); if (i < n) onto(s, x + dx * i + (up ? 1 : 0), y + dy * i - (up ? 0 : 1), "pull") }
+  for (const [dx, dy, n] of ways) for (let i = 2; i <= n; i++) { const up = abs(dy) > abs(dx); onto(s, x + dx * i, y + dy * i, "fold"); if (i < n * .5) onto(s, x + dx * i - (up ? 1 : 0), y + dy * i + (up ? 0 : 1), "fold"); if (i < n) onto(s, x + dx * i + (up ? 1 : 0), y + dy * i - (up ? 0 : 1), "pull") }
   poly(s, [[x - 1.6, y - 1.6], [x + 1.6, y - 1.4], [x + 2, y + 1.2], [x + .4, y + 2.2], [x - 1.6, y + 1.2]], "gap"); if (h <= 0) return
   for (let i = 0; i <= h; i++) { dot(s, x, y + 1 + i, i > h - 2 ? "drop" : "blood3"); if (i < h * .45) dot(s, x + 1, y + 1 + i, "blood1") }
   for (const [a, b] of falls) { dot(s, x + a, y + b, "drop"); dot(s, x + a, y + b + 1, "blood3") }
@@ -100,7 +100,7 @@ export function gloved(s, X, Y, turned, roll, o) {
   const own = () => { if (first) { first = false; const thumb = () => finger(s, P(K.thumb), 4.4, {nicks: [8.6]}); if (K.shade) poly(s, P(K.shade), "k0"); if (!K.holds) thumb(); for (const i of [3, 2, 1, 0]) finger(s, P(K.fingers[i]), i === 3 ? 3.6 : 4, {under: i === 3, nicks: [[11.6], [5.6], [9.2], []][i]});
     // the back of his hand: a dark ground, and on it the plates that run together at the stone, each with a light edge on top
     s.group(() => poly(s, P(K.back), "k1"), M.steel, -5); for (const [p, e, tone] of K.plates) { const q = P(p); line(s, [...q, q[0]], "k0", 2); poly(s, q, tone || "k1"); if (e.length) { line(s, P(e).map(([x, y]) => [x, y + 1]), "k2"); line(s, P(e), "k4") } }
-    const [g] = P([K.gem]); if (K.holds) { leaf(s, P(K.leaf)); thumb() } for (const [i, c] of (K.cracks || []).entries()) crack(s, P(c), !i); s.late = o.off ? null : () => stone(s, ...g, o.lit) } }          // the stone sits on top of all of it
+    const [g] = P([K.gem]); if (K.holds) { if (!o.stands) leaf(s, P(K.leaf)); thumb() } for (const [i, c] of (K.cracks || []).entries()) crack(s, P(c), !i); s.late = o.off ? null : () => stone(s, ...g, o.lit) } }          // the stone sits on top of all of it
   if (K) return {spot() {}, knuckle() {}, seam() {}, lames() {}, plane: own, finger: own}
   return {
     spot() {}, knuckle() {}, seam() {}, lames() {},
