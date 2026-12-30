@@ -77,7 +77,7 @@ export function grip(s, k, shoe = true) {
   part(() => { steel([[-11, 7], [-7, 9], [-4, 12.4], ...FRONT, [-17, 33.4], [-23.6, 33], ...BACK.slice().reverse()], GRIP, M.lining); line(FRONT.slice(2).map(([x, y]) => [x - .8, y]), -3); wound(s, k) })
   part(() => { steel([[-24, 31.6], [-12.2, 32.6], [-11.4, 35.6], [-12.2, 38], [-17, 39], [-23.4, 38.4], [-26, 36]], GRIP, M.lining) })
   // shod with steel: one sees where it comes out of his fist again
-  if (shoe) part(() => { steel([[-27, 36.8], [-22.6, 38.2], [-17, 38.8], [-11.8, 37.8], [-11.6, 40], [-13.4, 41.6], [-18.4, 42.4], [-25, 41.6], [-27.8, 39.6]], -1.4, M.iron); line([[-26.4, 37.6], [-22.4, 38.8], [-17, 39.4], [-12.4, 38.6]], -.2, SILVER) })
+  if (shoe) part(() => { steel([[-27, 36.8], [-22.6, 38.2], [-17, 38.8], [-11.8, 37.8], [-11.6, 40], [-13.4, 41.6], [-18.4, 42.4], [-25, 41.6], [-27.8, 39.6]], -.6, M.lining); line([[-26.4, 37.6], [-22.4, 38.8], [-17, 39.4], [-12.4, 38.6]], -2, SILVER) })
 }
 // The light on it, once it's drawn. mine: which dots are its own
 export function edged(s, mine, shine) {

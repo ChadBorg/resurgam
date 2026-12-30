@@ -3,11 +3,16 @@
 import {MAT as M, Sheet, grain, cloud} from "./paint.js"
 import {flyer} from "./bat.js"
 const R = Math.PI / 180, mix = (a, b, k) => a + (b - a) * k
-// The bat while the shot goes through it. n: 1 only its shape, black before the fire, its eyes are out from here on, 2 it glows from inside, 3 the light breaks out of it in cracks and holes
+// The bat while the shot goes through it. n: 1 only its shape, black before the fire, its eyes are out from here on. 2 to 4 the light stands behind it: its skin glows, the bones of its wings and its body stay black (so it is with a real one before the sun), and the skin tears open from the hole outwards
 export function struck(o, n) {
   const s = flyer(o), d = s.data, cx = 0, cy = 2; if (n > 1) drops(s, 2 * n - 1, n)
-  for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) { const i = (y * s.w + x) * 4; if (!d[i + 3]) continue; const X = x - s.ox, Y = y - s.oy, r = Math.hypot((X - cx) / 1.5, Y - cy), v = grain(X >> 1, Y >> 1), put = (m, l) => { d[i] = m; d[i + 1] = d[i + 2] = 128; d[i + 3] = 128 + 16 * l }
-    if (n === 1) { if (r < 2.6) put(M.white, 3); else if (r < 4) put(M.ember, 3); else put(M.dark, -7) } else if (n === 2) { const l = 3.6 - r * .3 - (v > .55 ? 1.6 : 0); l > -1.6 ? put(l > 2.8 ? M.white : M.ember, Math.min(3, l)) : put(M.dark, 0) } else { const vein = Math.abs(cloud(X * .24 + 9, Y * .24 + 4, 2) - .5) < .05 + .9 / (r + 4); vein ? put(r < 6 ? M.white : M.ember, 3 - r * .09) : put(M.eye, -2.4 - .06 * r) } }
+  for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) {
+    const i = (y * s.w + x) * 4; if (!d[i + 3]) continue; const X = x - s.ox, Y = y - s.oy, r = Math.hypot(X - cx, (Y - cy) * .8) + (n > 1 ? 5 : 2.4) * (cloud(X * .5 + 11, Y * .5 + 6, 2) - .5), v = grain(X >> 1, Y >> 1), put = (m, l) => { d[i] = m; d[i + 1] = d[i + 2] = 128; d[i + 3] = 128 + Math.round(16 * l) }, skin = d[i] === M.batSkin, edge = d[i] === M.batRim
+    if (n === 1) { r < 2.4 ? put(M.white, 3) : r < 3.8 ? put(M.ember, 3) : put(M.dark, -7); continue }
+    const hole = 1.4 + n * .5; if (r < hole) { d[i + 3] = 0; continue }          // one sees the room through it
+    if (skin) { const f = cloud(X * .2 + 3, Y * .2 + 8, 2), far = Math.abs(X) / 30; if (n > 2 && f > (n === 3 ? .62 : .54) + .16 * far) { d[i + 3] = 0; continue } const vein = Math.abs(cloud(X * .3 + 40, Y * .16 + 2, 2) - .5) < .035; put(M.ember, (n === 4 ? -.4 : 1.6) - 2.6 * far - (vein ? 1.8 : 0) - (v > .7 ? .5 : 0)) }
+    else { const crack = Math.abs(cloud(X * .22 + 9, Y * .22 + 4, 2) - .5) < .02 + .012 * n; r < hole + .9 && v > .3 ? put(M.white, 2.4) : r < hole + 2.8 || crack && r < 5 + 3 * n ? put(M.ember, 2.4 - .1 * r) : edge ? put(M.eye, 1 - .06 * r) : put(M.dark, -4) }
+  }
   return s
 }
 // Its head falls on its chest, by so much, and to the side
