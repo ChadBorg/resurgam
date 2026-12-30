@@ -26,13 +26,15 @@ export function howls({wide = 1, tip = 0, lid = 0, look = 0, ear = 0, out = [0, 
   return s
 }
 const BIG = 1
-// What hangs out of one of them once it's off: one tassel, as wide as the neck where it comes out and running into a point, and it hangs straight down however the head is held. k: how much it has run out already, 0 to 1
+// What hangs out of one of them once it's off: the end of its bone, and four strips of flesh, none as long as the other. They hang straight down however the head is held. k: how much it has run out already, 0 to 1
 export function tassel({k = 1, sway = 0, wide = 1} = {}) {
-  const s = new Sheet(70, 80, 35, 14), w = 12.4 * wide, L = 20 + 24 * k, at = (u, v) => [u * w * (1 - v) ** 1.1 + sway * v * v * 6 + 3 * Math.sin(v * 7 + .6) * v * (1.2 - v), v * L - 4]
+  const s = new Sheet(70, 80, 35, 14), w = 12 * wide, L = 14 + 20 * k, at = (u, v) => [u * w * (1 - .45 * v) + sway * v * v * 6 + 2.4 * Math.sin(v * 6 + u * 3) * v, v * L - 4]
   s.group(() => {
-    s.poly([[-1, 0], [-.94, .16], [-.86, .36], [-.7, .5], [-1, .62], [-.5, .6], [-.5, .8], [.1, 1], [.5, .82], [.3, .62], [.8, .5], [1.1, .44], [.8, .28], [.96, .14], [1, 0]].map(([u, v]) => at(u, v)), M.throat, {puff: 4, lift: -1})
-    for (const [u, end, m, l] of [[-.66, .56, M.throat, 1.6], [-.2, .74, M.lash, -1], [.24, .9, M.throat, 2], [.66, .4, M.lash, -1.4]]) s.line([0, .2, .4, .6, .8, 1].map((v, i) => at(u + (m === M.lash ? (i % 2 ? .22 : -.12) : 0), v * end)), [3, 2.6, 2.2, 1.6, 1.2, .8], m, {lift: l})
-    for (const [u, l] of [[-1.05, 9], [-.55, 6], [.1, 5], [.62, 7], [1.08, 11]]) s.poly([[u * w - 2.6, -6], [u * w + 2.6, -6], [u * w * .92 + (u > 0 ? .8 : -.8), l - 4]], M.pelt, {flat: true, lift: 1.4})          // the hide round it, with the fur outside
+    s.poly([[-1, 0], [-.9, .2], [-.6, .14], [-.3, .26], [0, .16], [.3, .24], [.62, .14], [.9, .2], [1, 0]].map(([u, v]) => at(u, v)), M.eye, {flat: true, lift: -2})
+    for (const [u, b, end] of [[-.72, .24, .52], [-.26, .22, 1], [.3, .2, .7], [.74, .22, .4]]) { const V = [0, .3, .6, .85, 1], W = V.map(v => Math.max(1.2, 2 * b * w * (1 - v) ** .7)); s.line(V.map(v => at(u, v * end)), W.map(v => v + 1.4), M.eye, {lift: -2}); s.line(V.map(v => at(u, v * end)), W, M.eye, {lift: 0}); const [x, y] = at(u, end); if (end > .5) s.dot(Math.round(x), Math.round(y), M.eye, 1, 1, 2) }
+    s.line([.05, .3, .55].map(v => at(-.5, v)), 1, M.lash); s.line([.04, .2, .34].map(v => at(.5, v)), 1, M.lash)
+    s.poly([[-3.4, -5], [3, -5], [2.8, 3], [1.4, 5.6], [.4, 3.4], [-1.4, 7.4], [-3, 3.6]], M.bone, {flat: true, lift: 1}); s.poly([[1, -5], [3, -5], [2.8, 3], [1.4, 5.6]], M.bone, {flat: true, lift: -1.8})
+    for (const [u, l] of [[-1.05, 9], [-.6, 5], [.62, 6], [1.08, 11]]) s.poly([[u * w - 2.6, -6], [u * w + 2.6, -6], [u * w * .92 + (u > 0 ? .8 : -.8), l - 4]], M.pelt, {flat: true, lift: 1.4})          // the hide round it, with the fur outside
   }, M.rim, -1); return s
 }
 // His hand on one from the side: the same one that has the skull of the middle one. It comes over the crown from outside, the thumb lies on the brow beside the eye, the fingers go in behind it, before the ear, and the fur is bunched up into the hand between them. The ear stands free: so one sees whose head it is.
@@ -96,7 +98,7 @@ export function tugs({tip = 0, jaw = .3, through = false} = {}) {          // th
   for (const [x, h] of [[-28, 6], [-23.4, 3.6], [-19, 3], [-14.6, 4.4]]) s.line([[x, 2.6], [x + .6, 4 + h * .5], [x + 1.2, 4 + h]], [2.4, 1.8, .8], M.bone, {lift: .6}); for (const [x, h] of [[-25.6, 4.4], [-20.6, 3]]) s.line([[x, y + 1], [x + .4, y + 1 - h]], [2, .8], M.bone, {lift: -.8})
   return s
 }
-const RUNS = [[0, .92, [[-11.6, -97], [-10.6, -91], [-11.4, -87], [-8.8, -82], [-8, -77], [-5.6, -73], [-4.6, -68], [-2.8, -64], [-3.4, -59], [-1.8, -54], [-2.6, -50], [-4.4, -48.6], [-7.4, -48], [-8.6, -44], [-8.4, -39], [-11, -34], [-10.6, -28], [-13.6, -22], [-14, -15], [-17.4, -9], [-17.8, -2], [-21, 4], [-21.4, 9], [-23, 12]]], [.12, .5, [[10.4, -92], [10.8, -88], [8.2, -83], [8.4, -79], [6, -74], [4.6, -71], [5, -66], [3.2, -62], [3.8, -57]]], [.3, .7, [[-4.6, -68], [-5.6, -63], [-4.8, -59], [-6, -55]]]]
+const RUNS = [[0, .92, [[-3, -92], [-4.6, -87], [-3.4, -82], [-5.2, -77], [-4.6, -72], [-2.6, -67], [-3.4, -61], [-1.6, -56], [-2.6, -50], [-4.4, -48.6], [-7.4, -48], [-8.6, -44], [-8.4, -39], [-11, -34], [-10.6, -28], [-13.6, -22], [-14, -15], [-17.4, -9], [-17.8, -2], [-21, 4], [-21.4, 9], [-23, 12]]], [.12, .3, [[5.4, -91], [6.8, -87], [6, -83], [6.8, -79]]]]
 // What comes after it when one of them is off: one thick dark surge that wells up out of the collar, goes over its edge and stays. k: how far it has come, 0 to 1. mid: out of the middle, over both edges; else over the left shoulder, and the other way round over the right
 // Few and thick, for his coat is as red as it is: so it's nearly black in itself, and what one sees is that it's wet: its thick lower edge has the light on it, and there's one streak on each. soak: it dries into the cloth
 const OVER = {edge: [[-18.4, -111], [-22, -107], [-28, -101], [-34, -95.4], [-39.4, -90]], ends: [[-37.6, -73, 5.6], [-28, -57, 8], [-18.6, -70, 6]]}, INNER = {edge: [[-13.8, -109], [-12.4, -101], [-11.6, -93], [-10.6, -86]], ends: [[-13.4, -69, 6.4]]}
@@ -123,14 +125,13 @@ export function wets(s, k = 1, from = -176) {
   return s
 }
 export const HEM = [-23, 13]
-export function bleeds({k = 1, soak = 0, shut = 0} = {}) {
+export function bleeds({k = 1, soak = 0, shut = 0, sunk = 0} = {}) {          // sunk: he goes down inside his coat, and it with him
   const s = new Sheet(60, 130, 30, 105), dry = 1.1 - 3 * soak
-  const pool = Math.min(1, k * 7); if (pool > .1) for (const [e, w] of [[-1, 1], [1, .7]]) s.poly([[e * 13, -99], [e * (13 - 2 * pool), -92], [e * (10.6 - 2.4 * pool * w), -84], [e * 7.4, -77], [e * 9.6, -84], [e * 12, -92]], M.throat, {flat: true, lift: .4})
-  for (const [from, to, path] of RUNS) { const g = clamp((k - from) / (to - from)); if (g <= 0) continue; const L = path.slice(1).map((p, i) => Math.hypot(p[0] - path[i][0], p[1] - path[i][1])), all = L.reduce((a, b) => a + b, 0); let left = g * all, l = [path[0]]; for (let i = 0; i < L.length && left > 0; i++) { l.push(left >= L[i] ? path[i + 1] : mid(path[i], path[i + 1], left / L[i])); left -= L[i] } if (shut) l = l.filter(([, y]) => y < (shut > 1 ? -72 : -48)); if (l.length < 2) continue
-    const w = l.map((_, i) => (i === l.length - 1 ? 2.6 : i % 3 === 1 ? 3.2 : 2)); s.line(l, w.map(v => v + 1.8), M.throat, {lift: -3}); s.line(l, w, M.throat, {lift: dry}); if (soak) continue
-    const [x, y] = l.at(-1); s.dot(Math.round(x) - 1, Math.round(y) - 1, M.throat, 2, 3, 4); s.dot(Math.round(x) - 1, Math.round(y), M.lash, 2, 1, 1)          // the drop that goes ahead has the light on it
-    for (let i = 3; i < l.length - 1; i += 5) s.dot(Math.round(l[i][0]) - 1, Math.round(l[i][1]), M.throat, 3, 1, 2) }
-  if (k > .24 && !soak && !shut) s.poly([[-7, -50], [-3, -51.6], [1, -50.6], [2.4, -49], [-1, -48.2], [-6.6, -48.2]], M.throat, {flat: true, lift: 1.4})          // where it has collected on the belt
+  for (const [from, to, path] of RUNS) { const g = clamp((k - from) / (to - from)); if (g <= 0) continue; const L = path.slice(1).map((p, i) => Math.hypot(p[0] - path[i][0], p[1] - path[i][1])), all = L.reduce((a, b) => a + b, 0); let left = g * all, l = [path[0]]; for (let i = 0; i < L.length && left > 0; i++) { l.push(left >= L[i] ? path[i + 1] : mid(path[i], path[i + 1], left / L[i])); left -= L[i] } if (shut || sunk) l = l.map(([x, y]) => [x, y + sunk]).filter(([, y]) => y < -50); if (l.length < 2) continue
+    const big = path === RUNS[0][2] ? 1.35 : .8, w = l.map((_, i) => big * (i === l.length - 1 ? 2.8 : [3.4, 2.2, 2.8, 2][i % 4])); if (soak) { s.line(l, w.map(v => v + 1.8), M.throat, {lift: -3}); s.line(l, w, M.throat, {lift: dry}); continue } s.line(l, w.map(v => v + 1.6), M.eye, {lift: -2}); s.line(l, w, M.eye, {lift: 0})
+    const [x, y] = l.at(-1); s.dot(Math.round(x) - 1, Math.round(y), M.eye, 1, 2, 1)          // the drop that goes ahead has the light on it
+    if (big > 1) for (let i = 2; i < l.length - 1; i += 5) s.dot(Math.round(l[i][0]) - 1, Math.round(l[i][1]), M.eye, 1, 1, 3) }
+  if (k > .24 && !soak && !shut) s.poly([[-7, -50], [-3, -51.6], [1, -50.6], [2.4, -49], [-1, -48.2], [-6.6, -48.2]], M.eye, {flat: true, lift: 0})          // where it has collected on the belt
   return s
 }
 // The coat falls down with it: what has run over the collar goes on being in the cloth, thick at the collar and with a few heavy tongues below, and then the cloth drinks it. k: how much is still wet, cx: where the collar is, deep: how far down it goes

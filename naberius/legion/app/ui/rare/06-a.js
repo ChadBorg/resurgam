@@ -136,7 +136,7 @@ export function clasp({open = 0, only = 0, tip = 0, on = null, under = false}) {
     s.line(P([[14 + 2 * k, -1.6], [11 + 2 * k, -4], [9 + 3 * k, -7]]), [3.2, 2.4, 1], M.claw, {lift: 1.4}) }
   return s
 }
-// A sleeve with the arm up in it: the elbow is a corner, and from the bend inside the folds go out like a fan. As the other sleeves, measured for the arm on the right, with the shoulder where it is
+// A sleeve with the arm up in it: the elbow is round, and from the bend inside the folds go out like a fan. As the other sleeves, measured for the arm on the right, with the shoulder where it is
 export const UPPER = 33, FORE = 25          // how long his arm is, from the shoulder to the elbow and from there to the wrist: four to three, and in every picture the same
 // The shoulder goes along: up with a hand that goes up, and a little outwards with one that reaches out
 const both2 = v => v * v * (3 - 2 * v)
@@ -147,14 +147,14 @@ export function jointed(w) {
   const S = shoulder(w), x = w[0] - S[0], y = w[1] - S[1], d = Math.max(UPPER - FORE, Math.hypot(x, y)), c = Math.acos(clamp2((UPPER * UPPER + d * d - FORE * FORE) / (2 * UPPER * d))), t = Math.atan2(y, x), a = off(t + c) < off(t - c) ? t + c : t - c
   return {s: S, e: [S[0] + UPPER * Math.cos(a), S[1] + UPPER * Math.sin(a)], far: d}
 }
-// One sleeve from the collar to the wrist, in one piece: the shoulder is the widest place and lies under the edge of the collar, the elbow is a corner, and there are folds only under the arm and inside the elbow
+// One sleeve from the collar to the wrist, in one piece: the shoulder is the widest place and lies under the edge of the collar, the elbow is round as a bent arm in thick cloth is, and there are folds only under the arm and inside the elbow
 export function lifts({elbow: E, wrist: W, S = shoulder(W), b = 0}) {
-  const s = new Sheet(150, 170, 40, 160), unit = (x, y) => { const l = Math.hypot(x, y) || 1; return [x / l, y / l] }, u = unit(E[0] - S[0], E[1] - S[1]), f = unit(W[0] - E[0], W[1] - E[1]), g = unit(u[0] - f[0], u[1] - f[1]), out = d => [d[1], -d[0]], n = out(u), side = d => (-d[1] * g[0] + d[0] * g[1] > 0 ? [-d[1], d[0]] : [d[1], -d[0]]), m = side(f), at = (p, ...d) => d.reduce(([x, y], [v, k]) => [x + v[0] * k, y + v[1] * k], p), end = at(W, [f, -3]), o = side(u), fold = clamp(-u[0] * f[0] - u[1] * f[1]), blunt = 5 * fold, across = (g[0] * -o[1] + g[1] * o[0]) > 0 ? [g[1], -g[0]] : [-g[1], g[0]], tipO = at(E, [g, 10 - 2.6 * fold], [across, blunt]), tip = at(E, [g, 10 - 2.6 * fold], [across, -blunt])          // n: the upper and outer side of the upper arm; o and m: the side of both parts on which the elbow points; g: where the elbow points to. Folded together it's blunt, else it would be a spearhead
+  const s = new Sheet(150, 170, 40, 160), unit = (x, y) => { const l = Math.hypot(x, y) || 1; return [x / l, y / l] }, u = unit(E[0] - S[0], E[1] - S[1]), f = unit(W[0] - E[0], W[1] - E[1]), g = unit(u[0] - f[0], u[1] - f[1]), out = d => [d[1], -d[0]], n = out(u), side = d => (-d[1] * g[0] + d[0] * g[1] > 0 ? [-d[1], d[0]] : [d[1], -d[0]]), m = side(f), at = (p, ...d) => d.reduce(([x, y], [v, k]) => [x + v[0] * k, y + v[1] * k], p), end = at(W, [f, -3]), o = side(u), round = [[o, 8.6], [unit(o[0] + g[0], o[1] + g[1]), 8.6], [g, 8.8], [unit(g[0] + m[0], g[1] + m[1]), 8.5], [m, 8.4]].map(d => at(E, d))          // n: the upper and outer side of the upper arm; o and m: the side of both parts on which the elbow points; g: where the elbow points to; round: the way round it
   s.group(() => {
     s.poly(smooth([[20, -93 - b], [28, -90 - b], at(S, [n, 10.6], [u, 1]), at(S, [n, 10.4], [u, 9]), at(E, [n, 8.6], [u, -5]), at(E, [n, 7.4], [u, 3]), at(E, [n, -7.4], [u, 3]), at(E, [n, -8.4], [u, -5]), at(S, [n, -9.6], [u, 10]), [Math.min(36, S[0] - 1), -57 - b], [24, -58 - b], [18, -76 - b]], 2), M.coat, {puff: 8, lift: -.4})
-    s.poly([at(E, [o, 8.6], [u, -5]), tipO, tip, at(E, [m, 8.4], [f, 3]), at(E, [m, -6], [f, 2]), at(E, [o, -6], [u, -2])], M.coat, {puff: 6, lift: 0})
+    s.poly([at(E, [o, 8.6], [u, -5]), ...round, at(E, [m, 8.4], [f, 3]), at(E, [m, -6], [f, 2]), at(E, [o, -6], [u, -2])], M.coat, {puff: 6, lift: 0})
     s.line([at(E, [m, -7.6], [f, 4]), at(end, [m, -7.2])], 1.4, M.coat, {lift: -2.6})          // the forearm lies before the upper arm, and its shadow on it
-    s.poly([tip, at(E, [m, 8.4], [f, 3]), at(end, [m, 6.8]), at(end, [m, -6.4]), at(E, [m, -7.2], [f, 5]), at(E, [m, -6.4], [f, -3])], M.coat, {puff: 6.4, lift: .3})
+    s.poly([...round.slice(2), at(E, [m, 8.4], [f, 3]), at(end, [m, 6.8]), at(end, [m, -6.4]), at(E, [m, -7.2], [f, 5]), at(E, [m, -6.4], [f, -3])], M.coat, {puff: 6.4, lift: .3})
     const pit = [31, -63 - b]; for (const [q, l] of [[at(S, [n, 3], [u, 7]), 1.2], [at(S, [n, -2], [u, 11]), 1.3], [at(S, [n, -6.6], [u, 13]), 1]]) { const d = unit(q[0] - pit[0], q[1] - pit[1]), k = [-d[1], d[0]]; s.poly([at(pit, [k, l]), q, at(pit, [k, -l])], M.coat, {flat: true, lift: -1.8}) }          // it hangs from the shoulder and pulls under the arm
     const in_ = at(E, [g, -6]); for (const [k, l] of [[-.8, 7], [-.1, 10], [.6, 8]]) { const c = Math.cos(k), z = Math.sin(k), d = [g[0] * c - g[1] * z, g[0] * z + g[1] * c], q = [-d[1], d[0]]; s.poly([at(in_, [q, 1.4]), at(in_, [d, l]), at(in_, [q, -1.4])], M.coat, {flat: true, lift: -2}); s.line([at(in_, [q, 2], [d, 1]), at(in_, [q, 1], [d, l])], 1, M.coat, {lift: 1}) }
     s.line([[27, -88 - b], at(S, [n, 8.4], [u, 3]), at(E, [n, 6.4], [u, -7])], 1.2, M.coat, {lift: 1.2})
@@ -186,6 +186,8 @@ export function opens(s, g, up = 0) {          // up: how much higher that sheet
 }
 // What has run over his shoulders lies on the cloth, not on its edge and not in the air between. up: how much higher that sheet lies
 export const shy = (s, d, g, up = 24) => { for (let y = 0; y < s.h; y++) { const h = up - 1 - (y - s.oy); if (h < 75) break; const e = Math.round(along(WAS, h) + wider(d, h, g)) + 2; for (let x = 0; x <= e; x++) { const X = s.ox - 1 - x; if (X >= 0) s.data.fill(0, (y * s.w + X) * 4, (y * s.w + X) * 4 + 4) } } return s }
+// The other way round: what stands inside it is seen only between its two edges. more: how many dots further
+export const between = (s, g, more = 0, up = 24) => { for (let y = 0; y < s.h; y++) { const h = up - 1 - (y - s.oy); for (let x = 0; x < s.w; x++) { const X = x - s.ox, d = X < 0 ? -1 : 1; if ((X < 0 ? -1 - X : X) >= (h < 75 ? 0 : Math.round(along(WAS, h) + wider(d, h, g))) + more) s.data.fill(0, (y * s.w + x) * 4, (y * s.w + x) * 4 + 4) } } return s }
 // How high the middle of his own belt hangs in it: it's one belt, all the way down
 const girdle = x => -(mix(BELT[0], BELT[1], (x + 29) / 58) + 2.8 + Math.max(0, 1 - Math.abs(x) / 29))
 // Where a point that hangs h above the floor in the coat has come to
