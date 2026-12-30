@@ -544,7 +544,11 @@ def cap(text):
 
 def told(text, most):
     """The beginning of what a yes is asked for. What is left out is said, for the yes counts for all of it."""
-    return text if len(text) <= most else f"{text[:most].rstrip()}\n... and {len(text) - len(text[:most].rstrip())} more letters that aren't shown here"
+    if len(text) <= most:
+        return text
+    start = text[:most].rstrip()
+    left = len(text) - len(start)
+    return f"{start}\n... and {'1 more letter that isn' if left == 1 else f'{left} more letters that aren'}'t shown here"
 
 
 def brief(text, most):
@@ -3243,6 +3247,11 @@ class Hooks:
     def doing(self, words):
         self.box.doing(self.errand, tidy(words, 200))
 
+    def theirs(self, paths):
+        """What of the owner's own lies in the errand's folder. It has to be known after a restart, too."""
+        with self.box.lock:
+            self.errand["theirs"] = paths; self.box.save(self.errand)
+
     def remember(self, text):
         kept, words = self.box.vessel.remember(text, "box", "found")
         return "" if kept else words
@@ -3361,7 +3370,7 @@ class Box:
     HELD = 5                                    # seconds a finished file waits for another program to let go of it
     ATONCE, ALIVE = 2, 6                        # errands being worked on, and with those that wait for an answer
     ERRAND = {"words": "", "to": [], "sure": False, "state": "failed", "made": 0, "got": 0, "begun": None, "ended": None, "by": "owner", "doing": "", "question": None, "answer": "", "problem": "",
-              "files": [], "seen": [], "strange": [], "session": "", "again": False, "until": None, "cut": 0, "folder": ""}
+              "files": [], "seen": [], "strange": [], "session": "", "again": False, "until": None, "cut": 0, "folder": "", "theirs": []}
     FILE = {"name": "file", "path": "", "size": 0, "mtime": 0, "sha": "", "to": [], "took": [], "gone": False, "stuck": {}, "short": {}, "errand": None, "own": False, "made": 0, "place": "", "at": {}, "out": [], "sent": 0, "date": 0}         # date: its own, 0 if nobody knows it
 
     def __init__(self, at, port=None, mind=None, folder=None, alone=ALONE):
@@ -3744,7 +3753,7 @@ class Box:
         out = {}
         try:
             folder = self.place(e)
-            job = {k: e[k] for k in ("id", "words", "from", "to", "sure", "session", "again", "answer")}
+            job = {k: e[k] for k in ("id", "words", "from", "to", "sure", "session", "again", "answer", "theirs")}
             mind = self.mind = self.mind or brain()
             if not self.wanted(e):
                 self.stopping.add(e["id"])
@@ -3839,7 +3848,7 @@ class Box:
                     self.spoken = now; self.news.notify_all()
 
     def question(self, e, what, detail):
-        q = {"id": secrets.token_hex(4), "what": tidy(what, 400), "detail": told(tidy(detail, 10**6), 3900), "at": [e["from"]] if e["from"] != "box" and self.on(e["from"]) else list(HEADS), "time": time.time()}
+        q = {"id": secrets.token_hex(4), "what": tidy(what, 700), "detail": told(tidy(detail, 10**6), 3900), "at": [e["from"]] if e["from"] != "box" and self.on(e["from"]) else list(HEADS), "time": time.time()}
         end, wider = time.monotonic() + self.ASK, time.monotonic() + self.WIDER
         with self.news:
             if self.bye.is_set():
