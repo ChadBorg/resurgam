@@ -48,23 +48,15 @@ function calm(s, [X, Y], aim) {
   for (let i = 0; i < d.length; i += 4) if (was[i] !== M.pelt || !was[i + 3]) for (let k = 0; k < 4; k++) d[i + k] = was[i + k]          // only on his hand
   return s
 }
-// The poses, and which picture each belongs to. far: the arm with the fist at the guard, near: the other one, always behind it on the same handle
-export const POSES = {
-  A: {far: {S: [111, 90], F: [128, 134], aim: 112, bow: -1}, near: {S: [190, 94], F: [134, 150], aim: 112, bow: 1}, z: 1},
-  U: {far: {S: [162, 126], F: [206, 80], aim: 77, bow: -1}, near: {S: [215, 141], F: [202.6, 94], aim: 77, bow: -1}, z: .81},
-  C1: {far: {S: [172, 98], F: [164, 50], aim: 155, bow: 1}, near: {S: [206, 94], F: [174, 45], aim: 155, bow: -1}, z: .83},
-  C2: {far: {S: [187, 110], F: [140, 104], aim: 216, seen: .8}, near: {S: [201, 102], F: [153, 94], aim: 216, seen: .8}, z: .88},
-  D: {far: {S: [195, 113], F: [140, 118], aim: 263, bow: .8, seen: .94}, near: {S: [200, 109], F: [142.5, 100], aim: 262, bow: .7, seen: .92}, z: .92}}
+// Both fists on it: the pose with which the lift begins (blow.js, strikes.js). far: the arm with the fist at the guard, near: the other one, behind it on the same handle
+const HELD = {far: {S: [111, 90], F: [128, 134], aim: 112, bow: -1}, near: {S: [190, 94], F: [134, 150], aim: 112, bow: 1}, z: 1}
 // He draws it in before his chest: the elbow on that side goes back and out, and for two pictures the forearm points at us. The other hand comes across, slower at first
 const CLOSES = [[77, 146, 1, 1.24, 194, 139, .6], [80, 145, .8, 1.22, 191, 141.5, .67], [88, 142, .5, 1.17, 183, 145, .77], [101, 139, 0, 1.1, 171, 148.6, .88], [114, 136.6, -.45, 1.04, 158, 151, .96], [123, 135, -.85, 1.01, 147, 151.4, 1], [127, 134.2, -1, 1, 138, 150.8, 1]], OPEN = ["hang", "hang", "swing", "swing", "turn", "turn"], lean = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k)
-const WAY = [...CLOSES.map(([x, y, bow, z, X, Y, seen], n) => [n, {far: {S: lean([115, 97], POSES.A.far.S, n / 6), F: [x, y], aim: 90 + n * 3.6, bow, z, seen: min(1, .86 + .035 * n), ...(!n && {from: 0})}, near: {S: lean([186, 93], POSES.A.near.S, n / 6), F: [X, Y], aim: 90 + n * 3.6, bow: 1, z: 1, seen, ...(n < 2 && {from: -90 + 24 * n}), ...(OPEN[n] && {open: OPEN[n]})}, z: 1}]), [7, POSES.A],
-  [8, {far: {S: [122, 98], F: [146, 108], aim: 106, bow: -.8}, near: {S: [197, 104], F: [150, 124.6], aim: 106, bow: 1}, z: .95}], [9, {far: {S: [140, 111], F: [172, 84], aim: 94, bow: -1}, near: {S: [208, 120], F: [173, 100], aim: 94, bow: .5}, z: .9}], [10, {far: {S: [155, 121], F: [196, 77], aim: 82, bow: -.8}, near: {S: [212, 134], F: [193.6, 91.6], aim: 82, bow: -.4}, z: .85}],
-  [11, POSES.U], [17, POSES.U], [18, POSES.C1], [19, POSES.C2], [20, POSES.D], [24, sunk(POSES.D, 3)]]
-function sunk(p, by) { const d = a => ({...a, S: [a.S[0], a.S[1] + by], F: [a.F[0], a.F[1] + by]}); return {...p, far: d(p.far), near: d(p.near)} }
+const WAY = [...CLOSES.map(([x, y, bow, z, X, Y, seen], n) => [n, {far: {S: lean([115, 97], HELD.far.S, n / 6), F: [x, y], aim: 90 + n * 3.6, bow, z, seen: min(1, .86 + .035 * n), ...(!n && {from: 0})}, near: {S: lean([186, 93], HELD.near.S, n / 6), F: [X, Y], aim: 90 + n * 3.6, bow: 1, z: 1, seen, ...(n < 2 && {from: -90 + 24 * n}), ...(OPEN[n] && {open: OPEN[n]})}, z: 1}]), [7, HELD]]
 const mix = (a, b, k) => a == null || b == null || typeof a === "string" ? a : typeof a === "number" ? a + (b - a) * k : Array.isArray(a) ? a.map((v, i) => mix(v, b[i], k)) : Object.fromEntries(Object.keys({...a, ...b}).map(q => [q, mix(a[q] ?? DEFAULT[q], b[q] ?? DEFAULT[q], k)])), DEFAULT = {bow: 1, seen: 1, z: 1}
-// How he holds it at picture n of the blow, counted from the last one of the growing
+// How he holds it at picture n of the blow, counted from the last one of the growing, up to the seventh; from there on blow.js has the places
 export function pose(n) { let i = 0; while (i < WAY.length - 2 && WAY[i + 1][0] <= n) i++; const [a, p] = WAY[i], [b, q] = WAY[i + 1], k = max(0, min(1, (n - a) / (b - a))); return mix(p, q, k) }
-const both = p => { const q = typeof p === "string" ? POSES[p] : typeof p === "number" ? pose(p) : p; return [arm({z: q.z, left: true, ...q.far}), arm({z: q.z, left: false, ...q.near})] }
+const both = q => [arm({z: q.z, left: true, ...q.far}), arm({z: q.z, left: false, ...q.near})]
 export const lengths = p => both(p).map(a => ({S: a.S, E: a.E, W: a.W, F: a.F, up: a.up, fore: a.fore, wrist: a.wrist, seen: a.seen, pull: a.pull, short: a.short}))
-// p: a name in POSES, or the number of the picture. part: "sleeves" or "hands", because the handle lies between them. The far arm first, the near one over it
+// p: {far, near, z}, as pose() gives it. part: "sleeves" or "hands", because the handle lies between them. The far arm first, the near one over it
 export function arms(t, p, part) { for (const a of both(p)) (part === "hands" ? claw : cloth)(t, a); return t }
