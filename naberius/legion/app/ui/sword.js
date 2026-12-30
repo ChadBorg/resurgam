@@ -159,12 +159,12 @@ function across({elbow, wrist, aim, lamp = 0}, thumb) {
 // Everything about it is measured from the end of the cuff, to the left and down (reference/sword/belly: from cuff to knuckles as long as from there to the tips, the fingers beside one another, the thumb a little above them)
 export function hooked({elbow, wrist}) {
   const s = new Sheet(150, 150, 60, 135), h = hand(s, Math.round(wrist[0]), Math.round(wrist[1]), true)
+  const F = [[[18, 6.4], [23.6, 8], [27.4, 10.4], [30, 15]], [[19, 2.2], [26, 3.6], [31, 6.2], [34.6, 11.6]], [[19, -2.2], [27, -1.6], [32.4, .8], [36.8, 6.2]], [[18, -6.6], [25.4, -6.8], [31, -4.8], [36, 0]]]
   solid(s, 0, () => {
-    h.plane([[-2, -5], [6, -6], [14, -7.4], [19, -6.6], [22, -2], [22, 5], [18, 9], [10, 8], [3, 6], [-2, 5]], -.6); h.plane([[4, -4.4], [13, -5.6], [18, -4.6], [18, -1], [10, 0], [4, 0]], 1)
-    h.finger([[18, 6.6], [23, 8], [27, 10], [30, 14.6]], 4, {across: true}); h.finger([[19, 2.8], [25.6, 3.8], [30.6, 6], [34.6, 11]], 4, {across: true}); h.finger([[19, -1.4], [26.4, -1], [32, 1], [36.6, 6]], 4, {across: true}); h.finger([[18, -5.4], [25, -5.8], [30.6, -4], [35.6, .6]], 4, {across: true})
-    h.finger([[9, -7], [14, -10.4], [18.6, -11.4], [25.6, -8.4]], 4, {across: true})
-    for (const p of [[18, -5], [19.4, -1], [19.4, 3], [18, 7]]) h.knuckle(...p); for (const y of [-3.4, .8, 5]) h.seam([[14, y * .8], [19, y]])
-  }, {gap: 3})
+    h.plane([[-2, -5], [6, -6.6], [14, -8.4], [19, -8], [22, -2], [22, 5], [18, 9], [10, 8], [3, 6], [-2, 5]], 0); h.plane([[3, -5], [13, -7], [18, -6.4], [17, -2], [9, -1], [3, -1.4]], 2)
+    F.forEach((f, i) => h.finger(f, i ? 5 : 4, {across: true})); h.finger([[9, -8], [14, -11.4], [18.6, -12.4], [25.6, -9.4]], 4, {across: true})
+  }, {gap: 6, up: true})
+  for (const p of [[[15, 4.4], [21, 5.6], [25.6, 6.8], [29, 9]], [[15.6, 0], [22, .8], [28, 2], [31.6, 4.6]], [[15, -4.4], [22, -4.4], [28.6, -3.4], [32.6, -1.4]]]) s.line(p.map(([x, y]) => [Math.round(wrist[0]) - x, Math.round(wrist[1]) + y]), 1, M.dark, {flat: true, lift: -3})          // three dark lines between four fingers, so that one can count them
   s.lay(arm({elbow, wrist, what: "fist", way: [wrist[0] - elbow[0], wrist[1] - elbow[1]]}), 0, 0); return s
 }
 // His whole arm with it. way: which way the sleeve comes to the wrist

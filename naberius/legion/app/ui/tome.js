@@ -148,9 +148,10 @@ export function tipped(deg, top = 11) {          // top: how much of the upper c
 
 // The book at his belt, as monks carried theirs: its leather is longer than the book. It's gathered above it and laid over the belt as a flat, broad flap, sewn down below. 0,0 is the middle of the belt's lower edge, long: how far down the book's back is, x: how far aside it swings
 export function girdled({long = 13, x = 0} = {}) {
-  const s = new Sheet(64, 50, 32, 16); s.group(() => { s.poly([[-4, -1], [4, -1], [x * .4 + 6, long * .5], [x + 11, long + 2], [x - 11, long + 2], [x * .4 - 6, long * .5]], M.tome, {puff: 3, lift: .8}); for (const [d, l] of [[-7, -2.4], [-2.6, -1.8], [2, -2.4], [6.4, -1.8]]) s.line([[d * .4, 2], [x * .4 + d * .7, long * .5], [x + d, long + 1]], 1, M.tome, {lift: l})
-    s.poly([[-4.4, -6.4], [4.4, -6.4], [4.4, 1], [-4.4, 1]], M.tome, {flat: true, lift: 1.2}) })
-  s.line([[-4, -6], [4, -6]], 1, M.tome, {lift: 3}); s.line([[-4, 1], [4, 1]], 1, M.tome, {lift: -3.4}); for (const d of [-3, 0, 3]) s.dot(d - .5, -.9, M.gold, -1.6, 1, 1); return s
+  const s = new Sheet(64, 50, 32, 16), at = (d, k) => [x * (.4 + .6 * k) * k + d * (.5 + .5 * k), long * k + 2 * k]; s.group(() => { s.poly([[-4.4, -1], [4.4, -1], at(12, .45), at(12, 1), at(-12, 1), at(-12, .45)], M.tome, {flat: true, lift: 2.4})
+    s.poly([[1, -1], [4.4, -1], at(12, .45), at(12, 1), at(4, 1), at(4, .45)], M.tome, {flat: true, lift: .2}); s.line([[1, 0], at(4, .45), at(3.4, 1)], 1, M.tome, {lift: -3})          // one broad fold, its far side in shadow
+    s.poly([[-4.4, -6.4], [4.4, -6.4], [4.4, 1], [-4.4, 1]], M.tome, {flat: true, lift: 3}) })
+  s.line([[-4, -6], [4, -6]], 1, M.tome, {lift: 4.6}); s.line([[-4, 1], [4, 1]], 1, M.tome, {lift: -3.4}); return s
 }
 // Its shadow on him: two dots along its own edge, on the side away from the candles and below, and only where his coat or his leg is behind it: the same cloth, darker. on: he himself; dx, dy: where the book's 0,0 lies on his sheet
 export function shaded(o, on, dx, dy) {
