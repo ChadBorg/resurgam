@@ -121,8 +121,8 @@ export const wine = (s, k) => { const d = s.data; if (k > 0) for (let i = 0; i <
 // Down in the collar it's dark: what's above y1 is seen as always, what's below y0 not at all, except for an eye. k: how much of the dark there is. eye: how bright that is, 0 shut to 1; only: nothing but the eye. to: what's below that isn't touched. Below the belt it's cut off, there it's in the way of nobody
 export const dusk = (s, {k = 1, y0 = -110, y1 = -125, eye = 1, only = false, end = -62, to = 99}) => { const d = s.data; for (let y = 0; y < s.h; y++) { const v = y - s.oy; for (let x = 0; x < s.w; x++) { const i = (y * s.w + x) * 4, u = x - s.ox, m = only ? 1 : k * clamp((v + .22 * Math.abs(u) + 1.6 * Math.sin(u * 2.3 + v * 1.1) - y1) / (y0 - y1)); if (!d[i + 3] || v > to) continue; if (v > end) { d[i + 3] = 0; continue } if (d[i] === M.eye) { if (eye <= 0) { d[i] = M.dark; d[i + 1] = d[i + 2] = 128; d[i + 3] = 80 } else d[i + 3] = Math.max(1, d[i + 3] - Math.round(52 * (1 - eye))); continue } if (m > .86) { d[i] = M.dark; d[i + 1] = d[i + 2] = 128; d[i + 3] = 80 } else d[i + 3] = Math.max(1, d[i + 3] - Math.round(62 * m)) } } return s }
 // His hands on both sides of a head, 0,0 its chin. The heel of the hand lies below the cheek, the back of it is outside, three fingers go up the side of the head next to each other and press their claws into the fur, the thumb lies before the jaw; the ears stay free. open: how far they're away from it, 0 to 1
-export function clasp({open = 0, only = 0, tip = 0, on = null}) {          // only: -1 the one on the left, 1 the one on the right. tip: they turn with what they hold
-  const s = on || (tip ? new Sheet(130, 130, 65, 85).turn(0, 0, tip) : new Sheet(110, 80, 55, 60)), k = open, o = 9 * k; for (const f of both) { if (only && only !== (f === both[0] ? 1 : -1)) continue; const P = p => f(p.map(([x, y]) => [x + o, y + 2 * k]))
+export function clasp({open = 0, only = 0, tip = 0, on = null, under = false}) {          // only: -1 the one on the left, 1 the one on the right. tip: they turn with what they hold. under: it comes from below with the palm up, so its heel is where its fingers were
+  const s = on || (tip ? new Sheet(130, 130, 65, 85).turn(0, 0, tip) : new Sheet(110, 80, 55, 60)), k = open, o = 9 * k; for (const f of both) { if (only && only !== (f === both[0] ? 1 : -1)) continue; const P = p => f(p.map(([x, y]) => [x + o, under ? -24 - y : y + 2 * k]))
     // from the one at the back, that lies outside, to the one in front: knuckle, joint, tip, and the end of its claw. They stand up along the side of the head, as with everybody who takes a helmet off, and only the last joint bends in
     const F = [[[34.6, -8], [35.4 + k, -19], [30.4 + 4 * k, -27.6], [24 + 6 * k, -31.4]], [[29.6, -10], [29.4 + k, -19.6], [24 + 4 * k, -25.4], [17.2 + 6 * k, -27]], [[24.6, -8.6], [23 + k, -15.4], [18.6 + 4 * k, -18.8], [12 + 6 * k, -19]]]
     if (open < .3) for (const [, , , [x, y]] of F) { s.line(P([[x + 1, y - 2.6], [x - 1.6, y], [x + 1, y + 2.4]]), 1.6, M.dark, {lift: -3}); s.line(P([[x - 3, y - 2], [x - 3.6, y + 1.6]]), 1, M.pelt, {lift: 2.4}) }          // where the claws go in, the fur gives way
@@ -141,24 +141,27 @@ export const UPPER = 33, FORE = 25          // how long his arm is, from the sho
 // The shoulder goes along: up with a hand that goes up, and a little outwards with one that reaches out
 const both2 = v => v * v * (3 - 2 * v)
 export const shoulder = ([x, y]) => { const r = both2(clamp((-62 - y) / 50)); return [mix(38, 36, r) + 4 * clamp((x - 60) / 28), -76 - 9 * r] }
-// Where the elbow is when the wrist is at w: outside when the hand is up, below when it's low before him (low). Only with the hand close to his own shoulder does the upper arm come towards us, and then one sees less of it
-const clamp2 = v => Math.max(-1, Math.min(1, v))
-export function jointed(w, low = false) {
-  const S = shoulder(w), x = w[0] - S[0], y = w[1] - S[1], d = Math.max(9, Math.hypot(x, y)), u = Math.min(UPPER, mix(21, UPPER, clamp((d - 13) / 20))), c = clamp2((u * u + d * d - FORE * FORE) / (2 * u * d)), a = Math.atan2(y, x) + (low ? -1 : 1) * Math.acos(c)
-  return {s: S, e: [S[0] + u * Math.cos(a), S[1] + u * Math.sin(a)], over: Math.max(0, d - UPPER - FORE)}
+// Where the elbow is when the wrist is at w: of the two places it can be, the one that's further out and a little down, where everybody has it
+const clamp2 = v => Math.max(-1, Math.min(1, v)), OUT = 28 * D, off = a => Math.abs(Math.atan2(Math.sin(a - OUT), Math.cos(a - OUT)))
+export function jointed(w) {
+  const S = shoulder(w), x = w[0] - S[0], y = w[1] - S[1], d = Math.max(UPPER - FORE, Math.hypot(x, y)), c = Math.acos(clamp2((UPPER * UPPER + d * d - FORE * FORE) / (2 * UPPER * d))), t = Math.atan2(y, x), a = off(t + c) < off(t - c) ? t + c : t - c
+  return {s: S, e: [S[0] + UPPER * Math.cos(a), S[1] + UPPER * Math.sin(a)], far: d}
 }
 // One sleeve from the collar to the wrist, in one piece: the shoulder is the widest place and lies under the edge of the collar, the elbow is a corner, and there are folds only under the arm and inside the elbow
 export function lifts({elbow: E, wrist: W, S = shoulder(W), b = 0}) {
-  const s = new Sheet(150, 170, 40, 160), unit = (x, y) => { const l = Math.hypot(x, y) || 1; return [x / l, y / l] }, u = unit(E[0] - S[0], E[1] - S[1]), f = unit(W[0] - E[0], W[1] - E[1]), g = unit(u[0] - f[0], u[1] - f[1]), out = d => [d[1], -d[0]], n = out(u), side = d => (-d[1] * g[0] + d[0] * g[1] > 0 ? [-d[1], d[0]] : [d[1], -d[0]]), m = side(f), at = (p, ...d) => d.reduce(([x, y], [v, k]) => [x + v[0] * k, y + v[1] * k], p), end = at(W, [f, -3]), tip = at(E, [g, 10]), o = side(u)          // n: the upper and outer side of the upper arm; o and m: the side of both parts on which the elbow points; g: where the elbow points to
+  const s = new Sheet(150, 170, 40, 160), unit = (x, y) => { const l = Math.hypot(x, y) || 1; return [x / l, y / l] }, u = unit(E[0] - S[0], E[1] - S[1]), f = unit(W[0] - E[0], W[1] - E[1]), g = unit(u[0] - f[0], u[1] - f[1]), out = d => [d[1], -d[0]], n = out(u), side = d => (-d[1] * g[0] + d[0] * g[1] > 0 ? [-d[1], d[0]] : [d[1], -d[0]]), m = side(f), at = (p, ...d) => d.reduce(([x, y], [v, k]) => [x + v[0] * k, y + v[1] * k], p), end = at(W, [f, -3]), o = side(u), fold = clamp(-u[0] * f[0] - u[1] * f[1]), blunt = 5 * fold, across = (g[0] * -o[1] + g[1] * o[0]) > 0 ? [g[1], -g[0]] : [-g[1], g[0]], tipO = at(E, [g, 10 - 2.6 * fold], [across, blunt]), tip = at(E, [g, 10 - 2.6 * fold], [across, -blunt])          // n: the upper and outer side of the upper arm; o and m: the side of both parts on which the elbow points; g: where the elbow points to. Folded together it's blunt, else it would be a spearhead
   s.group(() => {
     s.poly(smooth([[20, -93 - b], [28, -90 - b], at(S, [n, 10.6], [u, 1]), at(S, [n, 10.4], [u, 9]), at(E, [n, 8.6], [u, -5]), at(E, [n, 7.4], [u, 3]), at(E, [n, -7.4], [u, 3]), at(E, [n, -8.4], [u, -5]), at(S, [n, -9.6], [u, 10]), [Math.min(36, S[0] - 1), -57 - b], [24, -58 - b], [18, -76 - b]], 2), M.coat, {puff: 8, lift: -.4})
-    s.poly([at(E, [o, 8.6], [u, -5]), tip, at(E, [m, 8.4], [f, 3]), at(E, [m, -6], [f, 2]), at(E, [o, -6], [u, -2])], M.coat, {puff: 6, lift: 0})
+    s.poly([at(E, [o, 8.6], [u, -5]), tipO, tip, at(E, [m, 8.4], [f, 3]), at(E, [m, -6], [f, 2]), at(E, [o, -6], [u, -2])], M.coat, {puff: 6, lift: 0})
     s.line([at(E, [m, -7.6], [f, 4]), at(end, [m, -7.2])], 1.4, M.coat, {lift: -2.6})          // the forearm lies before the upper arm, and its shadow on it
     s.poly([tip, at(E, [m, 8.4], [f, 3]), at(end, [m, 6.8]), at(end, [m, -6.4]), at(E, [m, -7.2], [f, 5]), at(E, [m, -6.4], [f, -3])], M.coat, {puff: 6.4, lift: .3})
     const pit = [31, -63 - b]; for (const [q, l] of [[at(S, [n, 3], [u, 7]), 1.2], [at(S, [n, -2], [u, 11]), 1.3], [at(S, [n, -6.6], [u, 13]), 1]]) { const d = unit(q[0] - pit[0], q[1] - pit[1]), k = [-d[1], d[0]]; s.poly([at(pit, [k, l]), q, at(pit, [k, -l])], M.coat, {flat: true, lift: -1.8}) }          // it hangs from the shoulder and pulls under the arm
     const in_ = at(E, [g, -6]); for (const [k, l] of [[-.8, 7], [-.1, 10], [.6, 8]]) { const c = Math.cos(k), z = Math.sin(k), d = [g[0] * c - g[1] * z, g[0] * z + g[1] * c], q = [-d[1], d[0]]; s.poly([at(in_, [q, 1.4]), at(in_, [d, l]), at(in_, [q, -1.4])], M.coat, {flat: true, lift: -2}); s.line([at(in_, [q, 2], [d, 1]), at(in_, [q, 1], [d, l])], 1, M.coat, {lift: 1}) }
     s.line([[27, -88 - b], at(S, [n, 8.4], [u, 3]), at(E, [n, 6.4], [u, -7])], 1.2, M.coat, {lift: 1.2})
-  }); return s
+  })
+  // On his own coat a sleeve has no edge: there it's one cloth with it, and only a soft fold says where it begins
+  const d = s.data; for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) { const i = (y * s.w + x) * 4, X = x - s.ox, Y = y - s.oy + b; if (d[i] === M.rim && X < 37 && Y > -78) { d[i] = M.coat; d[i + 1] = d[i + 2] = 128; d[i + 3] = 100 } }
+  return s
 }
 // What looks out between his cuff and his hand is fur here, never white
 export const plain = s => { const d = s.data; for (let i = 0; i < d.length; i += 4) if (d[i] === M.lace) { d[i] = M.pelt; d[i + 3] = 110 } return s }
