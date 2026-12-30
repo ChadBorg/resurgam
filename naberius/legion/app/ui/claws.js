@@ -68,7 +68,7 @@ export function glove({only = null, flip = false, beat = 0, run = null, long = 1
       const from = at, bared = bare, held = Math.max(2, 10 - Math.abs(open) * 22); at = new Uint16Array(W * H); bare = new Uint8Array(W * H); const back = BACK + 1, far = new Uint8Array(W * H).fill(99)
       const lay = n => { for (let i = 0; i < from.length; i++) if (from[i] && LEAN[from[i] - 1 >> 6] === n) { const [x, y] = leant(n, i % W, i / W | 0, open), k = y * W + x; if (x < 1 || y < 1 || x > W - 2 || y > H - 2) continue; if ((from[i] - 1 & 63) === BACK) bare[k] = bared[i]; else { at[k] = from[i]; far[k] = 0 } } }
       for (let n = LEANS.length - 1; n >= 0; n--) lay(n); if (open > 0) thick(from, at, far, open); lay(-1)
-      if (open > 0) web(at, far)
+      if (open > 0 && !only) web(at, far)
       for (let i = W + 1; i < far.length; i++) far[i] = Math.min(far[i], far[i - 1] + 1, far[i - W] + 1, far[i - W - 1] + 1); for (let i = far.length - W - 2; i >= 0; i--) far[i] = Math.min(far[i], far[i + 1] + 1, far[i + W] + 1, far[i + W + 1] + 1)
       for (let i = 0; i < at.length; i++) if (!at[i] && (far[i] <= 2 || far[i] <= held && from[i])) at[i] = back
     }
