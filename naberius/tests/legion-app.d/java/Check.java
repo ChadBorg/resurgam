@@ -529,6 +529,41 @@ public final class Check {
             pc.over(id, 5);
             want("also when the Thor is nearly full, which has nothing to do with it", pc.how(id), "failed lost.jpg couldn't be read on your Thor. Send it once more.");
             pc.phone.free = 50L << 30;
+            pc.mood = path -> path.contains("name=slow") ? "hang" : "";
+            String one = pc.send(c, "slow1.bin", 1), two = pc.send(c, "slow2.bin", 1);
+            id = pc.send(c, "third.bin", 1);
+            until(() -> pc.heard.size() > 1, 5);
+            c.stop(id);
+            want("stopped while two others are before it: said at once, not in its turn", pc.over(id, 2) + " " + pc.how(id), "true stopped");
+            c.stop(one);
+            c.stop(two);
+            want("the others, too", pc.over(one, 3) + " " + pc.over(two, 3), "true true");
+            want("then nothing runs any more", until(() -> !c.busy(), 3));
+            pc.mood = path -> "";
+            id = pc.send(c, "next.bin", 1);
+            want("and the next one goes", until(() -> !c.busy(), 5) && pc.heard.stream().anyMatch(x -> x.startsWith("/look/give") && x.contains("name=next.bin")));
+
+            pc.mood = path -> "off";                    // the PC is away
+            Carrier.LONG = -1;
+            JSONArray news = new JSONArray().put(Text.object("id", "aaaabbbbccccdddd", "from", "go:/x.bin", "to", "app:", "name", "x.bin", "size", 1 << 20, "state", "waiting", "made", 1));
+            c.look(news);
+            want("the PC doesn't come back, so the copy rests", until(() -> !c.busy(), 5) && pc.how("aaaabbbbccccdddd").startsWith("waiting"));
+            c.stop("aaaabbbbccccdddd");
+            want("stopped while it rests: said at once, not when the PC is there again", pc.over("aaaabbbbccccdddd", 2) + " " + pc.how("aaaabbbbccccdddd"), "true stopped");
+            Thread.sleep(300);
+            Carrier next = pc.carrier();                // the app ends and begins anew before the PC is there again
+            pc.heard.clear();
+            pc.mood = path -> path.endsWith("/stop") ? "" : "off";
+            next.look(news);                               // the PC is back and doesn't know
+            want("the PC hears it as soon as it's back", until(() -> pc.heard.contains("/look/copy/aaaabbbbccccdddd/stop"), 3));
+            Thread.sleep(300);
+            want("and the copy doesn't begin again", loads(next).size() + " " + pc.how("aaaabbbbccccdddd"), "0 stopped");
+            next.look(news);
+            want("begun again somewhere: it comes", loads(next).size(), 1);
+            next.stop("aaaabbbbccccdddd");
+            pc.over("aaaabbbbccccdddd", 3);
+            next.end();
+            pc.mood = path -> "";
             c.end();
         } finally {
             Carrier.LONG = usual;

@@ -96,6 +96,7 @@ final class Carrier {
     private final ArrayDeque<Load> queue = new ArrayDeque<>(), parked = new ArrayDeque<>();
     private int running;
     private boolean unlinked;
+    private final Set<String> ends = new java.util.LinkedHashSet<>();   // copies that were stopped here, and the PC hasn't heard it yet
 
     Carrier(Line line, Turns turns, ExecutorService hands, Phone phone, Jobs jobs, Home home) {
         this.line = line;
@@ -116,6 +117,7 @@ final class Carrier {
                 rests.put(l.id, l);
             }
             for (int i = 0; i < Text.list(all, "landed").length(); i++) landed.put(Text.list(all, "landed").getJSONObject(i).getString("id"), Text.list(all, "landed").getJSONObject(i));
+            for (int i = 0; i < Text.list(all, "ends").length(); i++) ends.add(Text.list(all, "ends").getString(i));
         } catch (Exception e) {
             // the first start
         }
@@ -147,7 +149,8 @@ final class Carrier {
         for (Load l : rests.values()) c.put(l.note());
         while (landed.size() > 60) landed.remove(landed.keySet().iterator().next());
         for (JSONObject o : landed.values()) b.put(o);
-        phone.keep("carry", Text.object("loads", a, "landed", b, "rests", c).toString());
+        while (ends.size() > 60) ends.remove(ends.iterator().next());
+        phone.keep("carry", Text.object("loads", a, "landed", b, "rests", c, "ends", new JSONArray(ends)).toString());
     }
 
     // ---------------------------------------------------------------- what comes in
@@ -159,11 +162,23 @@ final class Carrier {
             if (j == null || !j.optString("to").startsWith("app:") || j.optString("id").isEmpty()) continue;
             synchronized (this) {
                 Load l = loads.get(j.optString("id"));
+                final String id = j.optString("id");
                 if (Jobs.over(j)) {
-                    if (l != null && j.optString("state").equals("stopped")) l.halt.stop();
+                    if (ends.remove(id)) write();
+                    if (l != null && j.optString("state").equals("stopped")) halt(l);
                     continue;
                 }
                 if (l != null) continue;
+                if (ends.contains(id)) {                // the PC was away when it was stopped
+                    if (telling.add(id)) hands.execute(() -> {
+                        try {
+                            ended(id);
+                        } finally {
+                            telling.remove(id);
+                        }
+                    });
+                    continue;
+                }
                 if (landed.containsKey(j.optString("id"))) {
                     JSONObject o = landed.get(j.optString("id"));
                     tellAgain("/look/copy/" + o.optString("id"), Text.object("done", o.optLong("size"), "state", "done", "at", o.optString("at")));
@@ -248,6 +263,7 @@ final class Carrier {
 
     /** Fetches one that couldn't be fetched. false: there is no such one. hand: because the owner says so. */
     synchronized boolean retry(String id, boolean hand) {
+        if (hand && ends.remove(id)) write();
         Load l = rests.remove(id);
         if (l == null) return false;
         l = Load.read(l.note());
@@ -319,10 +335,16 @@ final class Carrier {
         Load l;
         synchronized (this) {
             l = loads.get(id);
+            if (l == null) return false;
+            halt(l);
         }
-        if (l == null) return false;
-        l.halt.stop();
         return !l.kind.equals("copy");
+    }
+
+    /** At once, also when it waits for its turn, or for the PC. */
+    private void halt(Load l) {
+        l.halt.stop();
+        if (queue.remove(l) | parked.remove(l)) hands.execute(() -> carry(l));
     }
 
     synchronized boolean busy() {
@@ -349,6 +371,7 @@ final class Carrier {
         loads.clear();
         landed.clear();
         rests.clear();
+        ends.clear();
         write();
     }
 
@@ -487,6 +510,7 @@ final class Carrier {
             loads.remove(l.id);
             if (unlinked) return;
             if (old) rests.put(l.id, l);
+            if (stopped && l.kind.equals("copy")) ends.add(l.id);
             write();
         }
         JSONObject end = job(l, stopped ? "stopped" : "failed", stopped ? "" : why, stopped ? "" : words);
@@ -498,15 +522,25 @@ final class Carrier {
     }
 
     private void tell(Load l, JSONObject what) {
-        if (l.halt.on()) quietly("/look/copy/" + l.id + "/stop", new JSONObject());
+        if (l.halt.on()) ended(l.id);
         else quietly("/look/copy/" + l.id, what);
     }
 
-    private void quietly(String path, JSONObject what) {
+    private void ended(String id) {
+        if (quietly("/look/copy/" + id + "/stop", new JSONObject())) synchronized (this) {
+            if (ends.remove(id)) write();
+        }
+    }
+
+    /** Whether the PC has heard it. If not, it hears it with the next one. */
+    private boolean quietly(String path, JSONObject what) {
         try {
             line.ask("POST", path, what, 10, new Halt());
-        } catch (Away | No e) {
-            // the PC hears it with the next one
+            return true;
+        } catch (Away e) {
+            return false;
+        } catch (No n) {
+            return n.status == 404;                     // it has forgotten it
         }
     }
 
