@@ -19,7 +19,7 @@ export class Upper {
     this.dice = new Dice({sets: S, load: () => { try { return JSON.parse(localStorage.getItem(KEY)) } catch { return mem } }, save: s => { mem = s; try { localStorage.setItem(KEY, JSON.stringify(s)) } catch { /* then only as long as the page lives */ } }})
     H.on(window, "pointerdown", () => this.touched(), {capture: true, passive: true})
     H.shell("Button", (b, x) => { if (this.lid.on && !main.layers.top) return; if (x.down && !x.again) this.touched(); b?.(x) }); H.shell("Tell", (t, w, when) => { if (w?.rare && mine()) this.hears(w.rare); else t?.(w, when) }); H.shell("Screens", (s, x) => { if (!x.both) this.cuts(); return s?.(x) })
-    H.shell("News", (n, x) => { n?.(x); if (this.lid.on) for (const e of x.errands || []) if (e.question && !x.all) main.say(e.question.words) })          // a question comes through in front of everything
+    H.shell("News", (n, x) => { n?.(x); if (this.lid.on) for (const e of x.errands || []) if (e.question && !x.all) main.say(e.question.what) })          // a question comes through in front of everything
     H.on(document, "visibilitychange", () => { if (document.hidden) { this.gone = Shell.clock(); this.goneT = setTimeout(() => this.cuts(), 2000) } else { clearTimeout(this.goneT); if (this.gone && Shell.clock() - this.gone > AWAY) this.opened(); this.gone = 0 } })
     this.opened(again)
   }
@@ -28,8 +28,8 @@ export class Upper {
   // Nobody may be in the middle of something. For set "a" nothing at all may be under way, since the names are gone for a while
   free(set) {
     if (!pretend() && !calendar.may("rare")) return false; const m = this.m, s = Shell.screens(), a = document.activeElement, idle = x => !x || x.state === "none"; if (Shell.he && !Shell.he()?.here || !idle(m.looked) || !idle(Shell.seen?.()) || m.sought || m.showing || m.torn) return false; if (!s.both || s.role !== "main" || document.hidden || !m.st?.linked || !m.page) return false; if (a && /^(INPUT|TEXTAREA)$/.test(a.tagName)) return false
-    if (Shell.copies().some(j => j.state === "going" || j.state === "waiting") || m.row.length || m.news.errands.some(e => e.state === "going")) return false; if ([...document.querySelectorAll("video, audio")].some(e => !e.paused)) return false; if (set === "b") return true
-    return !m.layers.top && !m.marked.size && !m.pick && !m.going && !m.waking && m.st.online && !m.page.broken?.() && m.page.count() > 0 && !m.says.childElementCount && !m.news.errands.some(e => e.question && Date.now() / 1000 - (e.time || 0) < 600)
+    if (Shell.copies().some(j => j.state === "going" || j.state === "waiting") || m.row.length || m.news.errands.some(e => e.state === "working")) return false; if ([...document.querySelectorAll("video, audio")].some(e => !e.paused)) return false; if (set === "b") return true
+    return !m.layers.top && !m.marked.size && !m.pick && !m.going && !m.waking && m.st.online && !m.page.broken?.() && m.page.count() > 0 && !m.says.childElementCount && !m.news.errands.some(e => e.question && Date.now() / 1000 - (e.question.time || 0) < 600)
   }
   async arms() {
     const {set, name} = this.due, id = Math.random().toString(36).slice(2, 9), at = Shell.clock(), begin = at + SOON + (pretend() ? 0 : (FAST - SOON - 500) * Math.random()); this.armed = id; const lets = () => { if (this.armed === id) { this.armed = null; this.wait = 1; this.half?.drops?.(); this.half = null; Shell.tell({rare: {do: "not", id}}); if (pretend() && !this.over) setTimeout(() => this.arms(), 400) } }; this.lets = lets
