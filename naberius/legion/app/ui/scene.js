@@ -8,7 +8,7 @@ import {trunk, yoke, lap, back} from "./body.js"
 import {atShelf, kept} from "./shelf.js"
 import {walker, PLAIN} from "./walker.js"
 import {figure, sleeved, standing, rolls} from "./stand.js"
-import {sworn, hooked, bow, fist, touch, middle as gripped, point, turned, GEM} from "./sword.js"
+import {sworn, grasps, hooked, bow, fist, touch, middle as gripped, point, turned, GEM} from "./sword.js"
 import {seal, runner, holds as grasped, grown, poured, column} from "./dark.js"
 import {staff, crystal, sides} from "./staff.js"
 import {beast, ring, spot, lash} from "./beast.js"
@@ -19,6 +19,7 @@ import {burning, still, calm} from "./flames.js"
 import {flyer, percher} from "./bat.js"
 import {hang, toes} from "./flock.js"
 import {letter} from "./letter.js"
+import {victim} from "./victim.js"
 import {tear} from "./tear.js"
 import {beyond, edges, within} from "./rent.js"
 import {MARKS} from "./marks.js"
@@ -56,7 +57,7 @@ export function draw(stage, s) {
   for (const {x = 0, y = -3, ...o} of s.seals || []) { const e = {...o, k: q(o.k ?? 1, 24), heat: q(o.heat ?? 1, 8)}, lit = Math.min(1, e.k) * e.heat; put("seal" + pose(e), () => seal(e), X + x, Y + y); if (lit > .1) lamps.push({x: X + x, y: Y + y + 1, z: before(y) ? 34 : -34, r: -.8 * (o.rx || 95), k: .5 * lit, own: 1}) }
   // candles: the ones behind him first
   const groups = GROUPS(CX, GY), own = i => s.own ? s.own(i) : 0, candles = back => groups.forEach((g, i) => {
-    const kind = i > 7 ? "arms" : i === 1 && s.through ? true : i === 4 || i === 5 ? "floor" : (i === 2 || i === 3) && !!(s.goer || s.shelf) && s.goer?.tends !== i; if (kind !== back) return          // whoever walks through the cave is before the ledges, and so before their candles as well. Only when he has his hand at one, it burns before his hand
+    const kind = i > 7 ? "arms" : i === 1 && s.through ? true : i === 4 || i === 5 ? "floor" : (i === 2 || i === 3) && !!(s.goer || s.shelf || s.victim) && s.goer?.tends !== i; if (kind !== back) return          // whoever walks through the cave is before the ledges, and so before their candles as well. Only when he has his hand at one, it burns before his hand
     const mine = own(i), hot = mine > .5, list = g.list.map(([a, b, h, w], k) => [a, b, h, w, k]).sort((a, b) => a[1] - b[1])
     const cut = s.cut && (s.cut.i ?? 1) === i ? {...s.cut, tops: {}, warm: {}} : null; if (cut) for (const k of cut.only) { const t = s.cut.tops?.[k]; if (t) cut.tops[k] = [Math.round(t[0]), Math.round(t[1]), q(t[2] || 0, 2)]; cut.warm[k] = q(s.cut.warm?.[k] ?? 1, 8) }          // he has cut through some of them, see candles.js
     put(`waxes,all,${i * 7}` + (cut ? JSON.stringify([cut.line, cut.only.map(k => [k, cut.warm[k], !cut.tops[k] ? 0 : cut.tops[k].some(v => v) ? 1 : 2])]) : ""), () => waxes(i, cut), g.x, g.y)          // all the wax of a group is one picture: it has grown together
@@ -144,6 +145,7 @@ export function draw(stage, s) {
   for (const b of s.bats) if (!b.back && !b.under) bat(b)
   if (s.letter && !s.letter.broke && !s.letter.within) paper(stage, s, s.letter)
   if (sheetR && !s.away && !s.rent?.holds) { const o = {elbow: s.armR.elbow.map(n => q(n, 1)), wrist: s.armR.wrist.map(n => q(n, 1)), what: s.armR.what, half: q(s.armR.half || 0, 50)}; put("front" + pose(o), () => arm(o).front, X, U) }
+  if (s.victim) { const {light = [], grip, pull, ...o} = s.victim; put("victim" + pose(o), () => victim(o), 0, 0); for (const [g, d] of [[grip, 0], [pull, 1]]) if (g) put("grasps" + JSON.stringify(g), () => grasps(g), A + out[d], U + tilt[d], {flip: !d}); lamps.push(...light) }
   candles(false)
   for (const p of s.bits || []) stage.dot(p.x, p.y, p.m, p.lift || 0, p.w || 1, p.h || p.w || 1)
   const f = s.fire || 0, l = s.letter, flick = .9 + .1 * Math.sin(t * 13) * Math.sin(t * 7.3)

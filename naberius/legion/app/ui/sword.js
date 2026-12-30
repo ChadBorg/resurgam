@@ -167,6 +167,8 @@ export function hooked({elbow, wrist}) {
   for (const p of [[[15, 4.4], [21, 5.6], [25.6, 6.8], [29, 9]], [[15.6, 0], [22, .8], [28, 2], [31.6, 4.6]], [[15, -4.4], [22, -4.4], [28.6, -3.4], [32.6, -1.4]]]) s.line(p.map(([x, y]) => [Math.round(wrist[0]) - x, Math.round(wrist[1]) + y]), 1, M.dark, {flat: true, lift: -3})          // three dark lines between four fingers, so that one can count them
   s.lay(arm({elbow, wrist, what: "fist", way: [wrist[0] - elbow[0], wrist[1] - elbow[1]]}), 0, 0); return s
 }
+// Only his arm and the closed fist, whatever is in it
+export const grasps = ({elbow, wrist, aim = 90, view = "palm", lamp = 0, way = [wrist[0] - elbow[0], wrist[1] - elbow[1]]}) => { const s = new Sheet(330, 330, 165, 210); s.lay(arm({elbow, wrist, what: view === "palm" ? "sword" : "fist", way}), 0, 0); holds(s, wrist, fist(wrist, aim, view), view, view === "palm" ? HAND[view].turn(aim) : 0, aim, way, false, lamp); return s }
 // His whole arm with it. way: which way the sleeve comes to the wrist
 export function sworn({elbow, wrist, aim = 90, view = "palm", bend = 0, tail = 0, lamp = 0, way = [wrist[0] - elbow[0], wrist[1] - elbow[1]], other = null, ...o} = {}) {          // other: his second hand, that comes across to it
   const s = new Sheet(330, 330, 165, 210), F = fist(wrist, aim, view, bend), G = middle(F, aim), under = view === "palm"; if (other) s.lay(across(other, true), 0, 0, true)
