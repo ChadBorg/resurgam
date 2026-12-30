@@ -1,8 +1,7 @@
 // The talismans on the brick wall: old parchment gone dark, each on one nail in a joint, with a seal of the Goetia (the book of 1904) and a few signs under it. What they hold back is behind the wall.
-// The seals are set by hand, dot by dot, with a brush two dots thick, after the figures in the book: what carries each of them, and no more. The signs are those of his staff.
+// The seals are set by hand, dot by dot, with a brush two dots thick, after the figures in the book: what carries each of them, and no more. Under them somebody has written something.
 import {grain, soft} from "./paint.js"
 import {abgr, shaft} from "./bricks.js"
-import {SIGN} from "./staff.js"
 import {FIRE} from "./light.js"
 import {LIT} from "./wall.js"
 export const SEALS = {
@@ -13,10 +12,10 @@ export const SEALS = {
   buer: ["....######.......######.....", "..##########.....######.####", ".####.##.####......##...####", ".##...##...##......##.....##", "###...##...###.....##.....##", "##....##....##.....##.....##", "############################", "############################", "##....##....##.....##.....##", "###...##...###.....##.....##", ".##...##...##......##.....##", ".####.##.####......##.....##", "..##########.....######.....", "....######.......######.....", "......##....................", "##....##....##..............", "##....##....##..............", "##############..............", "##############..............", "##....##....##..............", "##....##....##..............", "##############..............", "##############..............", "##....##....##..............", "##....##....##..............", "....######..................", "...########.................", "..##########................"],
   // throws down great walls. It hangs there all the same: who knows how it's done knows how to hold it
   vine: ["...##..##..##..##..##..##...", "..########################..", ".##########################.", ".##.####################.##.", ".##..##..##..##..##..##..##.", ".##......................##.", ".##......................##.", ".##.....############.....##.", ".##.....############.....##.", ".##..........##..........##.", ".######......##......######.", ".######......##......######.", ".....##......##......##.....", ".....######..##..######.....", ".....######..##..######.....", ".....##......##......##.....", ".....##......##......##.....", ".....###.##..##..##.###.....", "......##.##########.##......", "......##.##########.##......", "......##.##..##..##.##......", "......###....##....###......", ".......##....##....##.......", ".......###...##...###.......", "........##...##...##........", "........###..##..###........", ".........####..####.........", "..........########..........", "............####............"]}
-// Where each hangs: its nail, how wide and long it is, how it leans (in dots at its lower end), which seal. roll: how far a lower corner has rolled up, left and right. gone: what has been torn off, [from which corner, how wide, how high]. signs: how many. fine: its seal has small parts, so less of it has worn off
+// Where each hangs: its nail, how wide and long it is, how it leans (in dots at its lower end), which seal. roll: how far a lower corner has rolled up, left and right. gone: what has been torn off, [from which corner, how wide, how high]. signs: how many lines are written under it. fine: its seal has small parts, so less of it has worn off
 // Three beside each other, two of them one over the other; two on the right, one of those torn off; one alone. The large bare place below is where somebody strikes. The later one lies on top
 export const CHARMS = [
-  {x: 69, y: 56, w: 27, long: 37, seal: null, lean: -4, roll: [0, 0], gone: [["br", 5, 9]], signs: 3},
+  {x: 69, y: 56, w: 27, long: 37, seal: null, lean: -4, roll: [0, 0], gone: [["br", 5, 9]], signs: 5},
   {x: 41, y: 42, w: 31, long: 51, seal: "halphas", lean: 5, roll: [0, 9], gone: [["tl", 6, 3]], signs: 2},
   {x: 112, y: 42, w: 33, long: 52, seal: "naberius", lean: -1, roll: [0, 0], gone: [["bl", 6, 4]], signs: 2, stays: true},
   {x: 226, y: 56, w: 30, long: 42, seal: null, lean: 3, roll: [0, 0], gone: [], signs: 0, strip: true},
@@ -33,7 +32,7 @@ export const palette = head => { const f = FIRE[head]?.tones || FIRE.box.tones, 
 const rows = p => (p.rows ||= (() => {          // the paper itself, flat, before anything moves: "." nothing, "p" parchment, "#" seal, "+" signs
   const {w, long: h, seal} = p, k = p.w * 7 + p.x, g = Array.from({length: h}, () => Array(w).fill("p")), s = SEALS[seal], worn = (x, y) => soft(x * .22 + k, y * .22) > (p.fine ? .9 : .78) && grain(x, y + k) > .25, put = (x, y, c) => { if (g[y]?.[x] && !worn(x, y)) g[y][x] = c }
   if (s) s.forEach((r, y) => [...r].forEach((c, x) => { if (c !== ".") put(x + Math.floor((w - r.length + 1) / 2), y + 7, "#") }))
-  const y0 = s ? 9 + s.length : 8; for (let i = 0; i < p.signs; i++) { const sign = SIGN[(p.x + i * 3) % SIGN.length].slice(i * 6, i * 6 + 3); sign.forEach((r, j) => { for (let a = 0; a < 6; a++) for (let b = 0; b < 2; b++) if (r[a >> 1] === "#" && y0 + i * 8 + 6 < h - 3) put(Math.floor(w / 2) - 3 + a, y0 + i * 8 + j * 2 + b, "+") }) }
+  const y0 = s ? 10 + s.length : 8; for (let i = 0; i < p.signs; i++) { let gap = 0; for (let c = 4 + Math.round(3 * grain(i, k)), end = w - 4 - Math.round((i === p.signs - 1 ? 9 : 4) * grain(i + 5, k)); c < end; c++) { const q = grain(c, i * 9 + p.x), y = y0 + i * 5; if (y + 3 > h - 4) break; if (gap-- <= 0 && q > .72) { gap = 6; continue } if (c % 2) { if (q > .4) put(c, y + (q > .7 ? 1 : 2), "+") } else for (let n = 0; n < (q > .8 ? 4 : q > .35 ? 2 : 1); n++) put(c, y + 2 - n + (q < .12 ? 1 : 0), "+") } }          // under it a line or two in a small old hand. Nobody can read it any more
   if (p.strip) for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) if (c < 4 + 4 * soft((r >> 2) * .9, 3) + (r > 24 ? (r - 24) * .22 : 0) || c > Math.max(17 + 4 * soft((r >> 1) * .6, 9), 27 - r * 1.1 + 3 * soft(r * .5, 4))) g[r][c] = "."          // only a strip of it is left
   for (const [c, a, b] of p.gone) for (let j = 0; j < b; j++) for (let i = 0; i < Math.round(a * (1 - j / b) + 2.4 * (soft((j >> 1) * .8, k) - .4)); i++) { const X = c[1] === "l" ? i : w - 1 - i, Y = c[0] === "t" ? j : h - 1 - j; if (g[Y]?.[X]) g[Y][X] = "." }          // torn across in steps
   for (let j = 2; j < h; j++) for (const X of [0, w - 1]) if (grain(j >> 1, k + X) > .8) g[j][X] = "."; for (let i = 0; i < w; i++) { const n = Math.round(2.4 * soft(i * .45, k)); for (let j = 0; j < n; j++) g[h - 1 - j][i] = "." }          // worn sides, a frayed foot
@@ -41,13 +40,15 @@ const rows = p => (p.rows ||= (() => {          // the paper itself, flat, befor
 })())
 // Its tones as it hangs still, once and for all: a number for each dot of the parchment, 0 where there's ink or nothing. And how each dot takes a fold: a little sooner or later than its neighbour
 const still = p => (p.still ||= (() => {
-  const g = rows(p), {w, long: L} = p, mid = (w - 1) / 2, base = shaft(p.x, p.y + L / 2) > .42 ? 4 : 3, tone = new Int8Array(w * L), late = new Float32Array(w * L), out = (i, j) => (g[j]?.[i] ?? ".") === "."
+  const g = rows(p), {w, long: L} = p, mid = (w - 1) / 2, base = shaft(p.x, p.y + L / 2) > .42 ? 4 : 3, tone = new Int8Array(w * L), late = new Float32Array(w * L), ink = new Int8Array(w * L), out = (i, j) => (g[j]?.[i] ?? ".") === "."
   for (let r = 0; r < L; r++) for (let c = 0; c < w; c++) {
     late[r * w + c] = 1.1 * (soft(c * .2 + p.x, r * .34) - .5); if (g[r][c] !== "p") continue; let v = base - (r + 5 * soft(c * .19 + p.x, p.y) + (p.x % 7 - 3) * (c - mid) * .1 > L * (.62 + .2 * grain(p.x, p.y)) + 3 ? 1 : 0); if (soft((c + p.x) * .22, r * .12 + p.y) > .68) v--; else if (soft(c * .16 + 40, r * .2 + p.x) > .74) v++          // folds, and places many hands have touched
     if (p.plain) v = c > 5 && c < w - 6 && r > 3 && r < L - 4 ? 3 - (soft(c * .09, r * .2) > .62 ? 1 : 0) : 3          // letters stand here
     if (r < 7 && Math.abs(c - mid) > 1 && Math.abs(Math.abs(c - mid) - (r - 2) * .9) < .6) v--          // it's pulled tight round the nail
     if (out(c, r - 1)) v += r > 2 || grain(c >> 1, p.x) > .4 ? 2 : 1; else if (out(c - 1, r)) v += grain(r >> 2, p.x + 1) > .55 ? 1 : 0; else if (out(c + 1, r)) v = Math.max(1, v - 1); else if (out(c, r + 1)) v += grain(c >> 1, p.y) > .5 ? 1 : -1; tone[r * w + c] = Math.max(1, v)
-  } return {tone, late}
+  }
+  for (let r = 0; r < L; r++) for (let c = 0; c < w; c++) if (g[r][c] === "#" || g[r][c] === "+") { const n = soft(c * .24 + p.x, r * .21 + 5) + .16 * (grain(c, r + p.x) - .5); ink[r * w + c] = n > .64 || g[r + 1]?.[c] === "p" && g[r - 1]?.[c] !== "p" && n > .42 ? -1 : n < .3 ? 1 : 0 }          // the ink has sunk into it: thin in places, dark where the brush stood and where a stroke ends below
+  return {tone, late, ink}
 })())
 // Out of blood. It fills the joint its nail is in and comes over the edge in four threads. Each runs in its own time, with a round heavy end, and leaves only a thin way behind it; the paper grows out of that way to both sides, slowly, so the gaps between them stay open longest. What has just come is wet, a hand further up it's dry already, and dry it's parchment
 // Never level like a comb: one is far ahead, one gathers at the top for a while before it lets go, one stops half way
@@ -61,7 +62,7 @@ const DRIES = .8, writes = p => (p.writes ||= (() => { const g = rows(p), {w, lo
 // burn: how far the fire has got, from a lower corner upwards, 0 to 1; t: which moment, for the flame. grow: how far it has come back out of blood, 0 to 1. bare: only its nail is left
 // Gives {x, y, w, h, dots}: x, y its upper left corner on the wall, dots a number for each point, see palette
 export function charm(p, {sway = 0, lift = 0, lit = 0, fold = 0, much = 0, flip = 0, burn = 0, t = 0, grow = 1, bare = false, nail = 0} = {}) {
-  const g = rows(p), {w, long: L} = p, R = [Math.max(p.roll[0], -flip), Math.max(p.roll[1], flip)], mid = (w - 1) / 2, P = 14, X0 = p.x - Math.ceil(mid) - P, Y0 = p.y - (burn > 0 ? 18 : 6), SW = w + 2 * P, SH = L + 10 + p.y - Y0, dots = new Uint8Array(SW * SH), over = new Uint8Array(SW * SH), slant = (p.lean + sway * .5) / L, {tone, late} = still(p), side = (Math.sign(flip || sway) || 1) * .24
+  const g = rows(p), {w, long: L} = p, R = [Math.max(p.roll[0], -flip), Math.max(p.roll[1], flip)], mid = (w - 1) / 2, P = 14, X0 = p.x - Math.ceil(mid) - P, Y0 = p.y - (burn > 0 ? 18 : 6), SW = w + 2 * P, SH = L + 10 + p.y - Y0, dots = new Uint8Array(SW * SH), over = new Uint8Array(SW * SH), slant = (p.lean + sway * .5) / L, {tone, late, ink} = still(p), side = (Math.sign(flip || sway) || 1) * .24
   const put = (x, y, v) => { x -= X0; y -= Y0; if (x >= 0 && y >= 0 && x < SW && y < SH) { dots[y * SW + x] = v; over[y * SW + x] = 1 } }, dark = (x, y) => { x -= X0; y -= Y0; if (x >= 0 && y >= 0 && x < SW && y < SH && !over[y * SW + x]) dots[y * SW + x] = 14 }
   const way = []; { let y = 0, z = 0; for (let r = 0; r < L; r++) { const t = Math.max(0, (r - 3) / (L - 3)), a = lift * 1.25 * t ** 1.4, b = much ? much * Math.exp(-(((r - fold) / 5.5) ** 2)) : 0; way.push([p.lean * t + sway * t * t + 8 * side * b, y, z + 3.2 * t * t + 6 * b, a]); y += Math.cos(a) - (b > .3 && r % 5 === 2 ? .5 : 0); z += Math.sin(a) } }          // even at rest its lower end stands off the wall a little; where the fold stands the paper is taken up by it
   const at = (r, c) => { const [x, y] = way[r]; return [p.x + Math.round(x) + Math.round(c - mid), p.y - 3 + nail + Math.round(y - (c - mid) * slant)] }
@@ -78,7 +79,7 @@ export function charm(p, {sway = 0, lift = 0, lit = 0, fold = 0, much = 0, flip 
     const [a0, a1] = low(r, c), a = Math.min(a0, a1); if (a < 0) continue; const [x, y] = at(r, c), d = much ? (fold - r + (c - mid) * side) / 5.5 : 9, up = Math.round(way[r][3] * 2.2 + (d < 2.4 && d > -2.4 ? much * 5.2 * d * Math.exp(-d * d) : 0) + late[i])          // the upper side of a fold lies in the light, the lower one in the dark
     const n = L - 1 - r, far = a === a0 ? (c - n + R[0]) / (2 * R[0]) : (w - 1 - c - n + R[1]) / (2 * R[1]), thick = a < 20 ? 1.2 + 4.2 * Math.min(1, Math.max(0, a === a0 ? 1 - far : far)) : 0; let v
     if (a < thick) v = a < thick * .22 ? 3 : a < thick * .62 ? 7 : a < thick * .85 ? 6 : 4; else if (a < thick + 1.6 && thick) v = 1          // a corner that has rolled up: a small cone, the light on its back, black beside it
-    else if (q === "p") v = Math.max(1, (tone[i] || 3) + Math.max(-2, Math.min(2, up))); else if (shine) { put(x, y, shine); continue } else v = q === "#" ? 9 + (much ? Math.max(-1, Math.min(1, up)) : 0) : 8          // a seal lights up whole or not at all
+    else if (q === "p") v = Math.max(1, (tone[i] || 3) + Math.max(-2, Math.min(2, up))); else { const k = q === "#", soak = ink[i]; if (shine) { put(x, y, k ? Math.max(32, Math.min(34, shine + soak)) : soak > 0 ? 10 : 9); continue } v = k ? 9 + soak + (much ? Math.max(-1, Math.min(1, up)) : 0) : 8 + (soak > 0 ? 1 : 0) }          // a seal lights up whole or not at all
     if (e < 6) v = e < 3.4 + 1.6 * grain(c, r) ? 16 : 15; else if (e < 13 && q === "p" && v < 6) v++          // charred, scorched, and the fire's light on what is still whole
     put(x, y, v > 14 ? v : Math.min(q === "p" ? 7 : 10, v))
   }

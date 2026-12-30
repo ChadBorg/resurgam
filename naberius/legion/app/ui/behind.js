@@ -18,7 +18,9 @@ export class Behind {
   // Paints the wall as it hangs there with nothing going on. In bites, one yield after each
   *ready() {
     if (this.lay) return; const t = new Uint8Array(W * H); yield* lays(t, {top: TOP, foot: FOOT}); this.wall = t; this.image = new ImageData(W, H); this.pix = new Uint32Array(this.image.data.buffer); this.colours = palette(this.head); this.poses = CHARMS.map(() => ({})); yield
-    for (let i = 0; i < CHARMS.length; i++) { this.drawn(i); yield } if (this.help) this.note = {p: this.paper, q: charm(this.paper), part: 1, down: 0}; this.lay = true; this.says(this.note); this.marks(0, 0, W, H); this.paints()
+    for (let i = 0; i < CHARMS.length; i++) { this.drawn(i); yield } const help = () => { this.note = this.help ? {p: this.paper, q: charm(this.paper), part: 1, down: 0} : null }; help(); yield
+    for (let y = 0; y < H; y += 36) { this.part(0, y, W, Math.min(H, y + 36)); yield } if ((this.note?.p || null) !== (this.help ? this.paper : null)) { help(); this.part(0, 0, W, H) }          // somebody may have changed their mind about the help meanwhile
+    this.lay = true; this.says(this.note); this.at.putImageData(this.image, 0, 0)
   }
   // ---- painting: only what has been marked, each piece by itself
   marks(x0, y0, x1, y1) { this.dirty.push([x0, y0, x1, y1]) }
@@ -78,7 +80,8 @@ export class Behind {
   }
   *changes(on, p) {
     const n = this.note; if (n && (!on || n.p !== p || n.down)) for (let k = 1; k < 16; k++) { const down = n.down + Math.round(.42 * k * k); if (n.p.y + down > LOW + 6) break; this.noted({...n, part: 1, down}); yield FILM } this.paper = p; if (!on) return this.noted(null)
-    const q = charm(p); for (let k = 0; k <= 6; k++) { this.noted({p, q, part: (k / 6) ** .8, down: 0}); yield FILM } for (const short of [2, 3, 2, 0, 1, 1, 0]) { this.noted({p, q, part: 1, down: 0, short}); yield FILM }          // it was rolled up for long, so its lower edge springs back twice
+    const q = charm(p); for (const k of [.9, .56, .26, .05, -.045, .012, 0, 0]) { this.noted({p, q, part: 0, down: Math.round(k * (LOW - p.y))}); yield FILM }          // it comes from where the last one fell: up from behind the buttons, rolled up, catches on its nail, hangs there for a moment
+    for (let k = 1; k <= 6; k++) { this.noted({p, q, part: (k / 6) ** .8, down: 0}); yield FILM } for (const short of [2, 3, 2, 0, 1, 1, 0]) { this.noted({p, q, part: 1, down: 0, short}); yield FILM }          // it was rolled up for long, so its lower edge springs back twice
   }
   // All goes still, in four pictures. What is missing stays missing: nothing jumps into its place
   hush() { if (!this.lay || !this.lives) return; this.lives = false; this.acts.length = 0; this.stands(); this.act(this.calms()) }
