@@ -69,8 +69,9 @@ const FIVE = LONG_.map((_, i) => "finger" + i)
 export const rests = n => {
   const g = {back: [], over: []}; if (n >= OPENS) return g; const a = arm(n), c = Math.cos(a.aim * R), s = Math.sin(a.aim * R), whole = (v, k) => Math.round(v * k) / k, mine = n > RING
   Object.assign(g, {aim: a.aim, grip: a.grip, at: ([u, v]) => [a.grip[0] + u * c - v * s, a.grip[1] + u * s + v * c], put: (list, make, x, y, key) => list.push({key: key || "holds" + n + "," + g.over.length, make, x, y})})
-  if (mine) for (const [i, name] of FIVE.entries()) { const [x, y, d, b, side, front] = hooks(i, slam(seg(n, RING, RING + 4))), deg = whole(d + a.aim, 2), bend = whole(b, 20); g.put(front ? g.over : g.back, () => piece(name, {deg, bend, side, wet: 0}), ...g.at([x - FIST[0], y - FIST[1]]), `rests${name},${deg},${bend}`) }
-  holds(g, undefined, {off: mine ? FIVE : []}); return g
+  holds(g, undefined, {off: mine ? FIVE : []}); if (!mine) return g; const five = []          // the skin is stretched behind the fingers and the knot, so mine go where clads.js lays its own: right after the knot
+  for (const [i, name] of FIVE.entries()) { const [x, y, d, b, side, front] = hooks(i, slam(seg(n, RING, RING + 4))), deg = whole(d + a.aim, 2), bend = whole(b, 20); g.put(front ? five : g.back, () => piece(name, {deg, bend, side, wet: 0}), ...g.at([x - FIST[0], y - FIST[1]]), `rests${name},${deg},${bend}`) }
+  g.over.splice(g.over.findIndex(q => q.key.startsWith("cladknot")) + 1, 0, ...five); return g
 }
 //   its wing, five fingers with a joint in each, out of one knot at his wrist: [root, joint, where the claw begins, needle], from his wrist. hook: dug into his sleeve; leap: it opens and strikes; bite: clapped down on his sleeve; fan: where GLOVE's glove has the same five
 const WING = {hook: LONG_.map((l, i) => { const [x, y, d, b, side] = hooks(i, 1), P = [[x, y]], go = (deg, far) => { const [u, v] = P.at(-1); P.push([u + far * Math.cos(deg * R), v + far * Math.sin(deg * R)]) }; go(d - side * 7, l * .44); go(d + side * (7 + 75 * b), l * .3); go(d + side * (7 + 150 * b), l * .28); return P.map(([u, v]) => [-(u - 56) * NEAR.z, (v - 16) * NEAR.z]) }),
