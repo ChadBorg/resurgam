@@ -1,5 +1,6 @@
 // Seeing another device's screen, and showing this one. The picture lies behind this page (SHELL.md, "Another device's screen"): here is where one presses,
 // what is said until it's there, and the tear in the wall it is seen through.
+import {key} from "./key.js"
 import {el, fill} from "./dom.js"
 import {Main, NAME, YOUR} from "./main.js"
 import {seal, ink} from "./small.js"
@@ -21,7 +22,7 @@ Object.assign(Main.prototype, {
     return ["box", "go"].map(to => row(`Show this screen on ${YOUR[to]}`, "", "Show it", "It opens there. Android asks you first, each time.", () => this.showOn(to)))
   },
   // The same for the row of buttons, on every page of a device
-  sees(h) { return Shell.see && !this.pick && ["r3", h === "thor" ? "Show this screen" : this.geo?.slim ? "Its screen" : "See its screen"] },
+  sees(h) { return Shell.see && !this.pick && ["r3", h === "thor" ? "Show this screen" : "See its screen"] },
   async see(h) { if (h === "thor") return this.showOn(); if (this.sought) return; this.sought = true; const r = await Shell.see(h); this.sought = false; if (!r.ok) this.say(r.words, true) },
   async showOn(to) {
     if (!to) { const c = await this.layers.choose("Show this screen on", ["box", "go"].map(h => ({name: NAME[h], head: h}))); if (!c) return; to = c.head }
@@ -29,7 +30,7 @@ Object.assign(Main.prototype, {
   },
   // ---- each time something changes with the screen that is looked at
   sight(s) {
-    const was = this.looked || {state: "none"}; this.looked = s; if (through(s)) { this.asks(null); this.tear(true); this.overlaid(s); return } this.overlaid(null); if (through(was)) this.tear(false)
+    const was = this.looked || {state: "none"}; this.looked = s; if (through(s)) { this.asks(null); this.tear(true); this.overlaid(s); this.handed(s); return } this.overlaid(null); this.handed(null); if (through(was)) this.tear(false)
     if (s.state === "none") return this.asks(null); if (s.state !== "over") return this.asks(s)
     this.asks(null); Shell.unsee(); if (!s.words) return; this.say(s.words, true)
   },
@@ -51,10 +52,15 @@ Object.assign(Main.prototype, {
   // The few words that lie over the picture. They never take a touch away
   overlaid(s) {
     const again = s?.state === "again", words = !s ? "" : again ? s.words || "The line broke. Trying once more ..." : s.note || "", key = again + words; if (this.overs === key) return; this.overs = key; clearTimeout(this.overT)
-    fill(over, words && el("div", {class: "slab" + (again ? " dark" : "")}, el("span", {}, words))); if (words && !again) this.overT = setTimeout(() => fill(over), 8000)
+    fill(this.words_ ||= over.appendChild(el("div")), words && el("div", {class: "slab" + (again ? " dark" : "")}, el("span", {}, words))); if (words && !again) this.overT = setTimeout(() => fill(this.words_), 8000)
+  },
+  // What the controller is over there from now on, for a moment. When it opens a bit later, because it only finds its place then
+  handed(s) {
+    const hand = s?.state === "on" ? s.hand || "" : s?.state === "again" ? this.hand : "", was = this.hand; if (hand === was) return; this.hand = hand; clearTimeout(this.handT); const box = this.hand_ ||= over.appendChild(el("div")); fill(box); if (!hand) return
+    this.handT = setTimeout(() => { fill(box, el("div", {class: "slab mode"}, hand === "mouse" ? "Mouse" : "Xbox controller", el("small", {}, key("start"), hand === "mouse" ? "held: controller" : "held: mouse"))); this.handT = setTimeout(() => fill(box), 2200) }, was ? 0 : 900)
   },
   // The cave takes the page's place: the wall is whole again
-  mended() { clearTimeout(this.tearT); this.overlaid(null); page.style.clipPath = page.style.visibility = ""; html.remove("hole") },
+  mended() { clearTimeout(this.tearT); this.overlaid(null); this.handed(null); page.style.clipPath = page.style.visibility = ""; html.remove("hole") },
   // ---- this screen, seen on another device
   watched(s) {
     const p = this.page; if (p?.files && p.at === "thor:/" && p.items.length) { const f = p.items[this.list.i]; p.load(true).then(() => { if (this.page === p) this.list.go(f?.run ? 0 : Math.max(0, p.items.findIndex(x => x?.at === f?.at))) }) }       // the rows above the folders become more or fewer: the candle stays with its own

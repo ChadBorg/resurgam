@@ -112,6 +112,10 @@ public final class Desk {
                     got = Text.object("wrong", e.getMessage()).toString();
                 }
             } else if (what.equals("button")) shell.on(() -> shell.key(o.optString("name"), "key", o.optBoolean("down")));
+            else if (what.equals("pad")) {              // the controller while another screen is seen, as Sight gets it
+                JSONArray p = o.optJSONArray("pad");
+                shell.sight.pad(p.optInt(0), p.optInt(1), p.optInt(2), p.optInt(3), p.optInt(4), p.optInt(5), p.optInt(6));
+            } else if (what.equals("typing")) fake.keyboard = true;       // Android has brought it up
             else if (what.equals("stick")) shell.on(() -> shell.stick(o.optDouble("x"), o.optDouble("y")));
             else if (what.equals("tilt")) shell.on(() -> shell.tilt(o.optDouble("x"), o.optDouble("y")));
             else if (what.equals("screen")) {
@@ -128,7 +132,23 @@ public final class Desk {
             else if (what.equals("share")) shell.on(() -> shell.shared(o.optJSONArray("files")));
             else if (what.equals("began")) got = Text.object("clock", began).toString();
             else if (what.equals("dump")) got = Text.object("dump", shell.dump()).toString();
-            else if (what.equals("asked")) {
+            else if (what.equals("phone")) {            // what the device allows, and what Android says to a new version
+                if (o.has("may")) fake.may = o.optBoolean("may");
+                if (o.has("allows")) fake.allows = o.optBoolean("allows");
+                if (o.has("returns")) fake.returns = o.optBoolean("returns");
+                if (o.has("proven")) fake.keep("returned", o.optBoolean("proven") ? "did" : "");
+                if (o.has("lent")) fake.lent = o.optBoolean("lent");
+                if (o.has("said")) shell.fresh.said(o.optString("said"));
+                if (!fake.lent) shell.fresh.idle();
+            } else if (what.equals("anew")) {           // the app is over, and Android starts it again, maybe with another number. The pages have to be loaded anew then
+                fake = fake.killed();
+                fake.number = o.optInt("number", fake.number);
+                if (o.has("news")) {
+                    fake.news = new java.util.ArrayList<>();
+                    for (int i = 0; i < Text.list(o, "news").length(); i++) fake.news.add(Text.list(o, "news").optString(i));
+                }
+                shell = fake.shell = new Shell(fake, fake, fake);
+            } else if (what.equals("asked")) {
                 got = Text.object("asked", new JSONArray(new java.util.ArrayList<>(fake.asked))).toString();
                 fake.asked.clear();
             }

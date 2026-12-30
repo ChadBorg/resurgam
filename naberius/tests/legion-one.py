@@ -88,7 +88,7 @@ def tears():
         put(w.home("go", f"row/{n}.txt"), f"{n}")
     jobs = me.copy([f"go:/row/{n}.txt" for n in range(12)], "box:/Downloads"); want("they came", {(w.job(j["id"])["state"], w.job(j["id"])["words"]) for j in jobs}, {("done", "")}); time.sleep(.3)
     want("a row of files is one tear, when the last is there", [a[:2] for a in ahead], [("go", "box")]); want("400 ms ahead", 350 < ahead[0][2] <= 400); ahead.clear()
-    w.copied(me, "box:/Downloads/0.txt", "box:/"); want("a copy on the PC itself tears nothing", ahead and ahead[0][0] == ahead[0][1] and len(w.box.one.mine("box")) < 2, True)
+    w.copied(me, "box:/Downloads/0.txt", "box:/"); until(lambda: ahead, 5); want("a copy on the PC itself tears nothing", ahead and ahead[0][0] == ahead[0][1] and len(w.box.one.mine("box")) < 2, True)
     # What is sent the old way, and what an errand found
     w.box.one.torn.clear(); w.box.one.tears.clear(); L.do_send(w.heads["go"], w.home("go", "Secret name.txt"), "thor"); want("sent from the Go to the Thor", until(lambda: [(t["from"], t["to"]) for t in w.box.one.tears], 15), [("go", "thor")])
     w.box.one.torn.clear(); w.box.one.tears.clear(); L.do_send(w.heads["go"], w.home("go", "Secret name.txt"), "my pc"); want("sent to the PC", until(lambda: [(t["from"], t["to"]) for t in w.box.one.tears], 15), [("go", "box")])

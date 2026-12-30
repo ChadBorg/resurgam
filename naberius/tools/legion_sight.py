@@ -305,7 +305,7 @@ class Sights:
         who = self.shows(see)
         if not self.box.linked(see):
             return "unlinked", f"{your} isn't linked with the mother box yet.", 503
-        if not self.on(who):
+        if not self.on(who) or who not in self.able:            # it may have called, but it hasn't said yet what it can: it's just waking, or this service is
             return "off", f"{your} is off or out of reach." + (" Or open the Legion app on it." if see == "thor" else ""), 503
         can = self.able.get(who) if not claude or self.able.get(who) == "0" or self.sees.get(who) == "1" else None
         if claude and who == "thor":
@@ -393,7 +393,7 @@ class Sights:
         if status != 200:
             raise L.No(status, what, words, head="thor")
         if on == "go":
-            what, words, status = ("unlinked", f"{your} isn't linked with the mother box yet.", 503) if not self.box.linked("go") else ("off", f"{your} is off or out of reach.", 503) if not self.on("go") else ("", "", 200) if self.shown.get("go") == "1" else ("old", f"{your} needs an update of Legion before it can show your Thor.", 505)
+            what, words, status = ("unlinked", f"{your} isn't linked with the mother box yet.", 503) if not self.box.linked("go") else ("off", f"{your} is off or out of reach.", 503) if not self.on("go") or "go" not in self.shown else ("", "", 200) if self.shown.get("go") == "1" else ("old", f"{your} needs an update of Legion before it can show your Thor.", 505)
         else:
             what, words, status = ("", "", 200) if self.shows_it("box") else ("nowhere", "There is no window for that on your PC.", 503)
         if status != 200:
@@ -1139,7 +1139,7 @@ class Shown:
             p.unit = unit(id_) if by_systemd(how) else ""; self.now = id_, p
         if not claude:
             threading.Thread(target=self.tell, args=(id_, "coming"), daemon=True).start()
-        why, last, sums = "broken", [0], None
+        why, last, sums, there = "broken", [0], None, []                        # there: whether a game runs on the desktop. Empty in Game Mode, and for an eye that doesn't say where it is
         try:
             p.stdin.write(json.dumps(job) + "\n"); p.stdin.flush()              # stays open: when it closes, or this service ends, the eye closes too
             def alive():
@@ -1152,6 +1152,10 @@ class Shown:
                             self.tell(id_, "on")
                     if not self.open() or claude and hush(self.me.at):          # "legion sight off" in the middle of it
                         put_out(p)
+                    if there and there[0] != (now := bool(L.playing(3))):       # a game on its desktop: whoever looks gives it the controller
+                        there[0] = now
+                        with contextlib.suppress(OSError, ValueError):
+                            p.stdin.write(json.dumps({"playing": now}) + "\n"); p.stdin.flush()
                     time.sleep(.25)
             threading.Thread(target=alive, daemon=True).start()
             for line in p.stdout:
@@ -1163,6 +1167,8 @@ class Shown:
                     sums = what["tally"]
                 elif what.get("state") == "on" and not last[0]:
                     last[0] = time.monotonic(); self.tell(id_, "on")
+                    if what.get("game") is False and not claude:
+                        there.append(False)
                 elif what.get("state") == "over":
                     why = str(what.get("why"))
                     if what.get("at"):                          # for whoever looks for the fault
@@ -1386,7 +1392,7 @@ def does(L, at, me, words):
         print("Only the owner can look at a screen, not Claude. A Claude gets single pictures, if the owner allows it: legion sight picture go."); return 1
     if what in ("on", "off"):
         with L.held(os.path.join(at, "settings.lock")):
-            settings = L.read(os.path.join(at, "settings.json"), {}); settings.pop("sight", None)
+            settings = L.ours(at); settings.pop("sight", None)
             L.keep(os.path.join(at, "settings.json"), settings if what == "on" else {**settings, "sight": False})
         if me.head != "box":
             me.poke()

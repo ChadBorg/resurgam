@@ -9,6 +9,7 @@ tools below. All of it passes the guard first, which knows three answers: free, 
 """
 import base64
 import collections
+import contextlib
 import ctypes
 import fnmatch
 import html
@@ -38,6 +39,7 @@ HERE = os.path.dirname(os.path.realpath(__file__))
 HEADS = {"go": "the Legion Go", "thor": "the Thor", "box": "this PC, the mother box", "phone": "the phone"}
 HOUR = 60                                       # minutes of work for one errand; waiting for an answer doesn't count
 SILENCE = 600                                   # seconds without any sign of life from Claude
+LOOK = 20                                       # seconds to look through an errand's own folder before a command
 QUESTIONS = 25                                  # so nothing can wear the person down with questions
 log = logging.getLogger("legion")
 
@@ -71,6 +73,15 @@ def plain(text, most=0):
     return text if not most or len(text) <= most else text[:most * 2 // 3].rstrip() + " … " + text[-(most // 3 - 3):].lstrip()
 
 
+def shown(text, most):
+    """The beginning of something a yes is asked for. What is left out is said: nobody may think they have read all of it."""
+    if len(text) <= most:
+        return text
+    start = text[:most].rstrip()
+    left = len(text) - len(start)
+    return f"{start}\n... and {'1 more letter that isn' if left == 1 else f'{left} more letters that aren'}'t shown here"
+
+
 def secret(name, folder=False):
     """Does this name belong to something that is nobody's business?"""
     n = unicodedata.normalize("NFKC", name).casefold().rstrip(". ")
@@ -99,8 +110,12 @@ WARNINGS = (
     (r"\b(winget|choco|scoop|msiexec|pip3?|npm|npx|add-appx\w*|install-\w+|dism)\b", "It installs or removes a program."),
     (r"\b(curl|wget|iwr|irm|invoke-webrequest|invoke-restmethod|start-bitstransfer|webclient|send-mailmessage|httpclient|tcpclient|gh|git +push|rclone|requests|urllib|socket)\b|https?:", "It uses the internet and could send something out."),
     (r"\b(iex|invoke-expression)\b", "It runs text as a program."),
+    (None, "It starts files that aren't shown here."),            # Guard.blind() finds that
     (r"\b(reg|new-itemproperty|set-itemproperty|remove-itemproperty|hkcu|hklm|schtasks|register-scheduledtask|setx)\b", "It changes a setting of Windows."),
 )
+
+
+BEFORE = "Before"           # in the errand's folder: copies of their files, from before something was written over them
 
 
 class Guard:
@@ -125,6 +140,7 @@ class Guard:
                 log.warning("%s lies on the network and is left out", name)
         self.folder = self.real(folder)
         self.opened = []                        # places the person said yes to
+        self.theirs = []                        # what of their own was moved into the errand's folder, with their yes
         self.private = False                    # has he seen anything of theirs? From then on web pages ask
         self.noted = False                      # does he know their notes?
         self.sites, self.links = set(), ""      # pages they said yes to, and addresses that came from the web itself
@@ -207,6 +223,18 @@ class Guard:
     def ours(self, full):
         return self.under(full, self.folder)
 
+    def own(self, full):
+        """Whether the errand made it itself. What came into its folder with their yes goes on being theirs."""
+        return self.ours(full) and not any(self.under(full, t) or self.under(t, full) for t in self.theirs)
+
+    def moved(self, src, to):
+        """That lies there now."""
+        was = self.theirs
+        if not self.own(src):                   # theirs, or something of theirs in it
+            inside = [to + t[len(src):] for t in was if self.under(t, src)] if self.ours(src) else []
+            self.theirs = [t for t in was if not self.under(t, src)] + [t for t in inside or [to] if self.ours(t)]
+        return self.theirs != was
+
     def parts(self, full):
         """The names that count: all of them, but inside the errand's folder only those below it."""
         if self.ours(full):
@@ -274,6 +302,8 @@ class Guard:
         if self.ours(full):
             if self.same(full) == self.same(self.folder):
                 raise Refused("that is the errand's own folder")
+            if self.under(full, self.way.join(self.folder, BEFORE)):
+                raise Refused(f"under {BEFORE} lies what their files were like before. It can be read and copied, nothing else")
             return "free", full, ""
         whole = [self.home, *self.places.values(), *(p for p in (self.way.dirname(self.folder),) if p)]
         if self.way.dirname(full) == full or any(self.under(w, full) for w in whole):
@@ -317,18 +347,87 @@ class Guard:
                 return True
         return False
 
-    def command(self, text, most=2000):
+    def command(self, text, most=2000, alone=False):
         """A command always asks. This only finds what isn't even asked about, and says what the person should know."""
         t = str(text or "")
-        if not t.strip() or len(t) > most or UNSEEN.search(re.sub(r"[\r\n\t]", " ", t)):
-            raise Refused("a command must be short enough for a person to read; take several small steps")
+        if not t.strip():
+            raise Refused("there is nothing in it")
+        if len(t) > most:
+            raise Refused(f"it has {len(t):,} letters, and a person can't read more than {most:,} before they say yes; take several small steps")
+        if UNSEEN.search(re.sub(r"[\r\n\t]", " ", t)):
+            raise Refused("there are signs in it that can't be seen, so a person couldn't read all of it")
         bare = re.sub(r"['\"]\s*\+\s*['\"]|['\"`^]", "", t).casefold().replace("/", "\\")         # the ways to split a word up
         for look, why in FORBIDDEN:
             if re.search(look, bare, re.M):
                 raise Refused(why)
         if self.eyes and self.eyes.mentions(bare.replace(self.folder.casefold().replace("/", "\\"), "")):          # its own folder may be named
             raise Refused("that names something they have hidden on this PC")
-        return "ask", t, " ".join(say for look, say in WARNINGS if re.search(look, bare, re.M))
+        return "ask", t, " ".join(say for look, say in WARNINGS if (re.search(look, bare, re.M) if look else self.blind(bare, alone)))
+
+    def about(self, text, kind=""):
+        """What the person should know about something of their own. It is never refused: they could start it themselves at any time."""
+        text = "\n".join(re.findall(r"(?im)^[ \t]*url[ \t]*=.*", text)) if kind == "url" else text           # of a bookmark only that line does something
+        bare = re.sub(r"['\"]\s*\+\s*['\"]|['\"`^]", "", text).casefold().replace("/", "\\"); bare = "\n".join(filter(None, map(str.strip, bare.split("\n"))))         # with thousands of empty lines the rest would take a minute
+        said = ["It " + re.sub(r", and only.*", "", why.removeprefix("that ")).replace("their ", "your ").replace(" them", " you") + "." for look, why in FORBIDDEN if re.search(look, bare, re.M)]
+        said += ["It names something you have hidden on this PC."] if self.eyes and self.eyes.mentions(bare) else []
+        return " ".join(said + [say for look, say in WARNINGS if (re.search(look, bare, re.M) if look else self.blind(bare, True))] + (["There are signs in it that can't be seen."] if UNSEEN.search(re.sub(r"[\r\n\t]", " ", text)) else []))
+
+    STARTERS = re.compile(r"(start-process|saps|start|invoke-item|ii|call|import-module|ipmo|forfiles|xargs|mshta|msiexec|regsvr32|rundll32|node|bash|sh|java|perl|ruby|[cw]script|pythonw?[\d.]*|pyw?|cmd|powershell|pwsh)(\.exe)?")
+    INNER = re.compile(r"(cmd|powershell|pwsh|forfiles|xargs)(\.exe)?")          # these take a whole command
+
+    def blind(self, bare, alone=False):
+        """Whether it looks as if that starts files by a pattern, by a name nobody can read in it, or out of another folder. Those the card doesn't show. alone: it shows nothing but this, so also not what lies beside it."""
+        own = self.folder.casefold().replace("/", "\\"); bare = bare.replace(own + "\\", ".\\").replace(own, "."); bare = re.sub(r"%~dp0\\?|(\$psscriptroot|\$pwd|%cd%)\\", lambda _: ".\\", bare)
+        known = {}                              # $tool = c:\\program files\\x\\x.exe
+        for name, what in re.findall(r"(?m)(?:^|[;{(])[ \t]*\$(\w+)[ \t]*=[ \t]*([^;\n|]+)", bare):
+            known[name] = "" if name in known else what.strip()
+        plainly = lambda t: re.sub(r"\$(\w+)", lambda m: "tool" if re.match(r"\(?(get-command|gcm|where\.exe)\b", w := known.get(m[1], "")) else w if w and not re.search(r"[$(*?%@]", w) else m[0], t)
+        away = any(not re.fullmatch(r"(\.\\?)?[\w -]*", to.strip()) for to in re.findall(r"\b(?:cd|chdir|set-location|sl|pushd|push-location)[ \t]+(?:\\d[ \t]+|-\w+[ \t]+)?([^;\n|&)}]*)", bare)) or "-workingdirectory" in bare
+
+        def hidden(target):
+            """Whether what is started there can't be seen on the card."""
+            target = plainly(target.strip().rstrip(","))
+            if re.match(r"\$env:(programfiles|windir|systemroot|programw6432)\b|%(programfiles|windir|systemroot)%|\$pshome\b", target):
+                return False
+            if re.search(r"[$%@(]", target):
+                return True
+            last = ending(target)
+            if re.search(r"[*?]", target):
+                return not last or last in RUNS or bool(re.search(r"[*?]", last))
+            if last not in RUNS:
+                return False
+            if re.search(r"^[a-z]:\\|^[~\\]|(^|\\)\.\.(\\|$)", target):
+                return not re.match(r"[a-z]:\\(program files|windows)", target)
+            return (away or alone) and last in SEEN
+
+        def starts(said, piped=False, deep=0):
+            if deep > 9:                        # nobody means that
+                return True
+            words = re.findall(r"\S+", re.sub(r"^\s*(?:(?:do|else|then|if errorlevel \d+|@(?!f|path|ext))\s*)*", "", said))
+            called = bool(words) and words[0] in ("&", ".") or bool(words) and re.match(r"&\S", words[0])
+            words = [words[0][1:], *words[1:]] if words and re.match(r"&\S", words[0]) else words[1:] if called else words
+            if not words:
+                return False
+            if called or not self.STARTERS.fullmatch(words[0]):
+                whole = " ".join(words); path = re.match(r"(?:[a-z]:|~|\.{1,2})?\\.*?\.\w+(?=\s|$)", whole)      # a path may have spaces in it: the marks around it are gone
+                return hidden(path[0] if path else words[0]) if called or "\\" in words[0] or ending(words[0]) in RUNS or words[0] in ("@file", "@path") or re.match(r"[$%]", words[0]) and len(words) == 1 and piped else False
+            inner, rest = bool(self.INNER.fullmatch(words[0])), words[1:]
+            if inner and (at := next((n for n, w in enumerate(rest) if re.fullmatch(r"[\\-](c|k|command|r)", w)), None)) is not None:
+                return starts(" ".join(rest[at + 1:]), piped, deep + 1)
+            if any(re.match(r"-(m|c|e|encodedcommand|version|v)$", w) for w in rest[:1]):
+                return False
+            named = [n for n, w in enumerate(rest) if re.fullmatch(r"-(file|filepath|f|path|literalpath|name)", w)]
+            args = rest[named[0] + 1:] if named else [w for w in rest if not re.match(r"[\\-]\w+$", w)]
+            if not args:
+                return piped and words[0] in ("start-process", "saps", "start", "invoke-item", "ii", "xargs")
+            whole = " ".join(args); path = re.match(r"(?:[a-z]:|~|\.{1,2})?\\.*?\.\w+(?=\s|$)", whole)
+            return hidden(path[0] if path else args[0])
+
+        for line in re.split(r"\n|;|&&|\|\||[{}]", re.sub(r"\$\(|[()]", ";", re.sub(r"(?m)(^|[\s;|{])([&.])[ \t]*\(", r"\1\2 $?;", bare))):
+            parts = line.split("|")
+            if any(starts(p, n > 0) for n, p in enumerate(parts)):
+                return True
+        return bool(re.search(r"\b(glob|listdir|scandir|walk|rglob|iterdir)\b", bare) and re.search(r"\b(exec|runpy|startfile|os\.system|subprocess|popen|execfile)\b", bare) and re.search(r"\.(bat|cmd|ps1|py|vbs|js|exe|com|scr|msi)\b", bare))
 
 
 def host_of(address):
@@ -402,6 +501,8 @@ def may_send(path, folder):
 
 KINDS = {"pictures": {"jpg", "jpeg", "png", "gif", "webp", "heic", "heif", "bmp", "tif", "tiff", "dng", "cr2", "arw", "nef", "avif"}, "videos": {"mp4", "mkv", "mov", "avi", "webm", "m4v", "wmv", "mpg", "mpeg", "ts", "flv", "3gp"},
          "music": {"mp3", "flac", "m4a", "ogg", "opus", "wav", "wma", "aac", "mid"}, "documents": {"pdf", "doc", "docx", "odt", "rtf", "txt", "md", "xls", "xlsx", "ods", "csv", "ppt", "pptx", "odp", "epub", "pages", "numbers", "html", "htm"}, "archives": {"zip", "7z", "rar", "tar", "gz", "iso"}}
+MUCH = 1 << 20                                  # so much of a script of theirs is read before it is shown
+SEEN = {"bat", "cmd", "ps1", "psm1", "psd1", "ps1xml", "vbs", "js", "wsf", "wsh", "hta", "sct", "wsc", "reg", "inf", "url", "py", "pyw", "pth", "sh", "mof"}       # those of RUNS a person can read
 DULL = {"node_modules", "__pycache__", "$recycle.bin", "system volume information", "steamapps", "shadercache", "windowsapps"}
 OFFICE = {"docx", "docm", "xlsx", "xlsm", "pptx", "pptm", "odt", "ods", "odp", "epub"}
 TEXT = {"txt", "md", "csv", "tsv", "log", "ini", "cfg", "conf", "json", "xml", "yml", "yaml", "html", "htm", "srt", "vtt", "rtf", "tex", "py", "js", "ps1", "bat", "lua", "sql", "url", "m3u", "m3u8", "cue", "nfo"}
@@ -480,27 +581,72 @@ def office(path):
     return re.sub(r"\n\s*\n+", "\n", "\n".join(out)).strip()
 
 
+def leads(path):
+    """Where a shortcut leads, and what it gives to the program there. It names its goal up to three times, and Windows takes now one and now the other, so all that differ are told."""
+    with open(path, "rb") as f:
+        d = f.read(1 << 20)
+    num = lambda at, n=4: int.from_bytes(d[at:at + n], "little")
+    wide = lambda at, end=1 << 20: d[at:at + 2 * end].decode("utf-16-le", "replace").partition("\0")[0]
+    slim = lambda at: d[at:].partition(b"\0")[0].decode("mbcs" if WIN else "latin-1", "replace")
+    if len(d) < 76 or num(0) != 76:
+        return [], ""
+    flags, at, goals, words = num(20), 76, [], {}
+    if flags & 1:                               # a list of folders, one in the other: this PC, the drive, and so on
+        at, end, way = at + 2, at + 2 + num(at, 2), []
+        while at < end and (n := num(at, 2)) > 2:
+            what, more = num(at + 2, 1) & 0x70, at + num(at + n - 2, 2)
+            if what == 0x20:
+                way = [slim(at + 3).rstrip("\\")]
+            elif what == 0x30:                   # the long name is in a part behind the short one, and where in it depends on its version
+                v = num(more + 2, 2)
+                way.append(wide(more + 18 + 2 * (v >= 3) + 18 * (v >= 7) + 4 * (v >= 8) + 4 * (v >= 9), 260) if num(more + 4) == 0xBEEF0004 else slim(at + 14))
+            elif way:
+                way = []; break
+            at += n
+        goals.append("\\".join(way) if way and re.fullmatch("[A-Za-z]:", way[0]) else ""); at = end
+    if flags & 2:
+        head, kind = num(at + 4), num(at + 8)
+        if kind & 1:
+            goals.append(wide(at + num(at + 28)) + wide(at + num(at + 32)) if head >= 36 else slim(at + num(at + 16)) + slim(at + num(at + 24)))
+        elif kind & 2:
+            net = at + num(at + 20); goals.append(slim(net + num(net + 8)) + "\\" + slim(at + num(at + 24)))
+        at += num(at)
+    for name in (4, 8, 16, 32, 64):             # what it is for, the way from here, where to begin, what it gives along, its picture
+        if flags & name:
+            n = num(at, 2); words[name] = wide(at + 2, n) if flags & 128 else d[at + 2:at + 2 + n].decode("mbcs" if WIN else "latin-1", "replace"); at += 2 + n * (2 if flags & 128 else 1)
+    while (n := num(at)) >= 8 and at < len(d):
+        if num(at + 4) == 0xA0000001:
+            goals.append(os.path.expandvars(wide(at + 268, 260)))
+        at += n
+    goals = [plain(g, 600) for g in goals if g.strip()] or [plain(words.get(8, ""), 600)]
+    return [g for n, g in enumerate(goals) if g and g.casefold() not in [o.casefold() for o in goals[:n]]], plain(words.get(32, ""))
+
+
 # ---------------------------------------------------------------- nothing is left running
 
 class Cage:
     """Everything an errand starts goes in here, and all of it ends with the errand, even if this program is killed."""
 
     def __init__(self):
-        self.started, self.job, self.shut, self.door = [], None, False, threading.Lock()
+        self.started, self.job, self.shut, self.door, self.apart = [], None, False, threading.Lock(), {}         # apart: the commands, each in a cage of its own within this one
         if not WIN:
             return
         k = self.k = ctypes.WinDLL("kernel32", use_last_error=True)
         k.CreateJobObjectW.restype = k.OpenProcess.restype = ctypes.c_void_p
         for f in (k.CloseHandle, k.TerminateJobObject, k.SetInformationJobObject, k.AssignProcessToJobObject):
             f.argtypes = None
-        self.job = ctypes.c_void_p(k.CreateJobObjectW(None, None))
+        self.job = self._cage()
+
+    def _cage(self):
+        job, k = ctypes.c_void_p(self.k.CreateJobObjectW(None, None)), self.k
         rules = (ctypes.c_byte * (144 if ctypes.sizeof(ctypes.c_void_p) == 8 else 112))()     # JOBOBJECT_EXTENDED_LIMIT_INFORMATION; the switches lie behind two 64-bit times
         ctypes.c_uint32.from_buffer(rules, 16).value = 0x2000                                  # KILL_ON_JOB_CLOSE
-        if not k.SetInformationJobObject(self.job, 9, ctypes.byref(rules), ctypes.sizeof(rules)):
+        if not k.SetInformationJobObject(job, 9, ctypes.byref(rules), ctypes.sizeof(rules)):
             log.warning("the job object has no rules (%s)", ctypes.get_last_error())
+        return job
 
-    def start(self, command, **how):
-        """Popen without a window, politely behind a game, and in the cage."""
+    def start(self, command, apart=False, **how):
+        """Popen without a window, politely behind a game, and in the cage. apart: what it leaves running can be ended on its own."""
         if WIN:
             how["creationflags"] = 0x08000000 | 0x00004000                                     # CREATE_NO_WINDOW, BELOW_NORMAL_PRIORITY_CLASS
         else:
@@ -512,7 +658,38 @@ class Cage:
             self.started.append(p)
             if WIN and not self.k.AssignProcessToJobObject(self.job, ctypes.c_void_p(int(p._handle))):
                 log.warning("a program isn't in the cage (%s)", ctypes.get_last_error())
+            if apart:
+                self.apart[p] = job = self._cage() if WIN else None
+                if WIN and not self.k.AssignProcessToJobObject(job, ctypes.c_void_p(int(p._handle))):
+                    log.warning("a command isn't in a cage of its own (%s)", ctypes.get_last_error())
         return p
+
+    def left(self, p):
+        """How many programs a command has left running."""
+        with self.door:
+            if p not in self.apart:
+                return 0
+            if not WIN:
+                n = 0
+                for d in filter(str.isdigit, os.listdir("/proc")):
+                    with contextlib.suppress(OSError, ValueError, IndexError), open(f"/proc/{d}/stat", encoding="utf-8", errors="replace") as f:
+                        s = f.read().rpartition(")")[2].split(); n += s[0] != "Z" and int(s[2]) == p.pid
+                return n
+            facts = (ctypes.c_uint32 * 12)()    # JOBOBJECT_BASIC_ACCOUNTING_INFORMATION: four 64-bit times, the page faults, how many in all, how many still run
+            return facts[10] if self.k.QueryInformationJobObject(self.apart[p], 1, ctypes.byref(facts), ctypes.sizeof(facts), None) else 0
+
+    def clear(self):
+        """Ends what the commands so far have left running."""
+        with self.door:
+            apart, self.apart = self.apart, {}
+            for p, job in apart.items():
+                if WIN:
+                    self.k.TerminateJobObject(job, 1); self.k.CloseHandle(job)
+                else:
+                    try:
+                        os.killpg(p.pid, signal.SIGKILL)
+                    except OSError:
+                        pass
 
     @staticmethod
     def below(pid):
@@ -550,6 +727,7 @@ class Cage:
             log.warning("a program doesn't end")
 
     def close(self):
+        self.clear()
         with self.door:
             self.shut, started, self.started = True, self.started, []
             if self.job:
@@ -650,8 +828,8 @@ TOOLS = {       # name: (what for, what goes in, what must be there)
     "move": ("Move, rename or copy files and folders. Put everything into one call: the person is asked once for all of it. Either pairs, or files (or last) and a folder. Missing folders are made. Nothing is overwritten.",
              {"pairs": {"type": "array", "items": {"type": "object", "properties": {"from": TEXT_IN, "to": TEXT_IN}, "required": ["from", "to"]}}, "files": FILES_IN, "last": LAST, "folder": {**TEXT_IN, "description": "May contain {year}, {month}, {day} and {kind}, filled in for each file"}, "copy": YES_NO}, []),
     "make_folder": ("Make an empty folder.", {"folder": TEXT_IN}, ["folder"]),
-    "recycle": ("Put files or folders into the Recycle Bin, all in one call. The person is asked once.", {"files": FILES_IN, "last": LAST}, []),
-    "run": ("Run one short PowerShell command on this PC. The person is always asked and sees the command, so only when no other tool can do it, one purpose for each, and readable.", {"command": TEXT_IN, "why": {**TEXT_IN, "description": "What it does, for somebody who doesn't know commands, such as: Make the video smaller"}, "minutes": {**NUM, "description": "How long it may take, 10 unless you say otherwise, at most 50"}}, ["command", "why"]),
+    "recycle": ("Put files or folders into the Recycle Bin, all in one call. The person is asked once, and once more for what doesn't fit in there and would be gone for good.", {"files": FILES_IN, "last": LAST}, []),
+    "run": ("Run one short PowerShell command on this PC. The person is always asked and sees the command, so only when no other tool can do it, one purpose for each, and readable. A program it starts doesn't stay open; what the person wants to have open is for open_on_pc.", {"command": TEXT_IN, "why": {**TEXT_IN, "description": "What it does, for somebody who doesn't know commands, such as: Make the video smaller"}, "minutes": {**NUM, "description": "How long it may take, 10 unless you say otherwise, at most 50"}}, ["command", "why"]),
     "open_on_pc": ("Open a file, a program or a web page on the PC's own screen. The person is asked.", {"what": TEXT_IN}, ["what"]),
     "hand_over": ("Give finished or found files to the person's devices. Without this they get only your words. Folders are taken with everything in them.", {"files": FILES_IN, "last": LAST, "to": {**FILES_IN, "description": "go, thor, phone, box. Leave out for the device they are speaking on"}}, []),
     "remember": ("Keep one fact that you found out and that will be useful later, for all devices. Never passwords, codes or numbers of cards.", {"text": TEXT_IN}, ["text"]),
@@ -677,9 +855,10 @@ class Errand:
         except ValueError:
             self.session = str(uuid.uuid4())
         self.resume = bool(self.job.get("again"))
-        self.chosen, self.files, self.made, self.last = [], [], [], []
+        self.chosen, self.files, self.made, self.last, self.saved = [], [], [], [], set()
+        self.wrote, self.ran = set(), False     # what it has written or moved outside its folder, and whether a command of it has run
         self.stopping, self.over, self.mine = threading.Event(), threading.Event(), threading.local()
-        self.pen, self.one_question, self.counting = threading.Lock(), threading.Lock(), threading.Lock()
+        self.pen, self.one_question, self.counting, self.one_hand = threading.Lock(), threading.Lock(), threading.Lock(), threading.Lock()
         self.waiting, self.at_work, self.asked, self.kept, self.noted, self.said_no = 0, 0, 0, 0, [], set()
         self.cage = self.p = self.guard = None
         self.limit, self.said, self.offline, self.used = None, "", 0, 0.0
@@ -724,6 +903,7 @@ class Errand:
         if self.guard.same(own := os.path.join(self.guard.home, "Legion")) == self.guard.same(os.path.dirname(self.folder)):
             self.guard.places["Legion"] = own   # what the devices sent lands there when all the others belong to OneDrive
         self.guard.private = self.resume        # what he had seen before is still in his head
+        self.guard.theirs = [str(t) for t in many(self.job.get("theirs")) if self.guard.ours(str(t))]
         text, again = (self._go_on() if self.resume else self._first()), 1
         while True:
             how, m = self._talk(exe, text)
@@ -958,6 +1138,8 @@ class Errand:
     def _yes(self, what, detail="", hint=""):
         """Returns only after a plain yes. It counts for exactly this."""
         what, key = f"{what} {hint}".strip(), (what, detail)
+        if self.cage:
+            self.cage.clear()                   # while they read, nothing an earlier command has started changes what they say yes to
         with self.one_question:
             if self._late():
                 raise No("The errand was stopped.")
@@ -1012,7 +1194,8 @@ class Errand:
         with self.counting:
             self.at_work += 1
         try:
-            return getattr(self, "do_" + name)(a) or "Done.", False
+            with contextlib.nullcontext() if name in LOOKS else self.one_hand:         # one after the other: while a question stands, nothing changes what it is about
+                return ("The errand is over.", True) if self._late() else (getattr(self, "do_" + name)(a) or "Done.", False)
         except No as why:
             return str(why), True
         except Refused as why:
@@ -1057,6 +1240,10 @@ class Errand:
         roots = [p for p in places if not any(p != q and self.guard.under(p, q) for q in places)]
         return list(dict.fromkeys(roots)) + [d + ":\\" for d in self.guard.shown_drives()]
 
+    def _came(self, path, s):
+        """Since when it is here. What a device has sent has its own date, from over there, and lies in the folder this errand's own is in."""
+        return max(s.st_mtime, getattr(s, "st_birthtime", s.st_ctime)) if self.guard.under(path, os.path.dirname(self.folder)) and not self.guard.ours(path) else s.st_mtime
+
     def do_find(self, a):
         name, kind, sort = str(a.get("name") or ""), str(a.get("kind") or "").casefold().rstrip("s"), str(a.get("sort") or "")
         roots = self._roots(a.get("where"))
@@ -1090,8 +1277,8 @@ class Errand:
                 sums[os.path.join(top, *path[len(top):].strip(os.sep).split(os.sep)[:-1][:1])] += s.st_size
             if len(found) < 20000:
                 found.append((path, s, folder, sum((w in base) + bool(re.search(r"(?<![^\W_])" + re.escape(w), base)) for w in words)))         # "lease" is rather in "my lease" than in "release"
-        order = {"newest": lambda f: -f[1].st_mtime, "oldest": lambda f: f[1].st_mtime, "biggest": lambda f: -f[1].st_size, "name": lambda f: f[0].casefold()}
-        found.sort(key=order.get(sort, lambda f: (-f[3], -f[1].st_mtime)))
+        order = {"newest": lambda f: -self._came(f[0], f[1]), "oldest": lambda f: f[1].st_mtime, "biggest": lambda f: -f[1].st_size, "name": lambda f: f[0].casefold()}
+        found.sort(key=order.get(sort, lambda f: (-f[3], -self._came(f[0], f[1]))))
         self.last = [f[0] for f in found if not f[2]] or [f[0] for f in found]
         if not found:
             return "Nothing found." + (" I didn't get through everything in 45 seconds; name a folder to look deeper." if self.unfinished else " That was all of their ordinary folders. If they named another one, give it as where; they are asked then." if not a.get("where") else "")
@@ -1100,7 +1287,7 @@ class Errand:
         if len(sums) > 1:
             out.append("Most of it: " + "; ".join(f"{plain(p, 200)} {size(n)}" for p, n in sums.most_common(8)))
         for path, s, folder, _ in found[:show]:
-            out.append(f"{UNSEEN.sub('?', path)} | {'folder' if folder else size(s.st_size)} | {taken(path, s)}" + (" | only in OneDrive" if away(s) and not folder else ""))
+            out.append(f"{UNSEEN.sub('?', path)} | {'folder' if folder else size(s.st_size)} | {taken(path, s)}" + (" | only in OneDrive" if away(s) and not folder else "") + (f" | came {time.strftime('%Y-%m-%d %H:%M', time.localtime(self._came(path, s)))}" if self._came(path, s) > s.st_mtime + 60 and not folder else ""))
         if count > show:
             out.append(f"... and {count - show} more. 'last' means all of them.")
         return INSIDE + "\n".join(out)
@@ -1130,7 +1317,7 @@ class Errand:
             out.append(f"{UNSEEN.sub('?', path)} | {plain(hit, 240)}")
             if len(out) >= 60:
                 break
-        note = (" I didn't get through everything in a minute; name a folder." if self.unfinished else "") + (f" {skipped} files are only in OneDrive and weren't searched." if skipped else "")
+        note = (" I didn't get through everything in a minute; name a folder." if self.unfinished else "") + (f" {'1 file is' if skipped == 1 else f'{skipped} files are'} only in OneDrive and {'was' if skipped == 1 else 'were'}n't searched." if skipped else "")
         return INSIDE + "\n".join(out) + note if out else "No file has that in it." + note
 
     def do_read_document(self, a):
@@ -1165,37 +1352,55 @@ class Errand:
         return path
 
     def _keep(self, full):
-        """A copy of what was there before, in the errand's folder. It stays theirs."""
+        """A copy of what was there before, in the errand's folder. It stays theirs. Gives where."""
         self.guard.private = True
-        to = os.path.join(self.folder, "Before")
+        to = os.path.join(self.folder, BEFORE)
         os.makedirs(to, exist_ok=True)
-        shutil.copy2(full, self._free_name(os.path.join(to, os.path.basename(full))))
+        return shutil.copy2(full, self._free_name(os.path.join(to, os.path.basename(full))))
 
-    def _write(self, full, text, how="w"):
+    def _theirs(self, full):
+        """Before the first change to something of theirs in the errand's folder a copy goes to Before. Gives where."""
+        if self.guard.own(full) or full in self.saved or not os.path.isfile(full):
+            return ""
+        old = self._keep(full); self.saved.add(full)
+        return old
+
+    def _write(self, full, text, how="w", old=""):
+        self.wrote.add(full)
         os.makedirs(os.path.dirname(full), exist_ok=True)
-        code = "utf-8-sig" if ending(full) == "csv" and WIN and how == "w" else "utf-8"         # Excel needs the mark
-        with open(full, how, encoding=code, newline="") as f:
-            f.write(text)
+        code = "utf-8-sig" if ending(full) == "csv" and WIN and how != "a" and not text.startswith("\ufeff") else "utf-8"         # Excel needs the mark, once
+        text = text.encode(code)                # may fail, and opening empties the file
+        try:
+            with open(full, how + "b") as f:
+                f.write(text)
+        except OSError as e:
+            if not old:
+                raise
+            raise ValueError(f"{e.strerror or e}. The file may be empty now or cut off. What was in it before is whole, in {old}") from None
         if self.guard.ours(full) and full not in self.made:
             self.made.append(full)
 
     def do_write_file(self, a):
         verdict, full, hint = self.guard.change(a.get("file"))
-        text, there = str(a.get("text") or ""), os.path.isfile(full)
+        text, there, old = str(a.get("text") or ""), os.path.isfile(full), ""
         if os.path.isdir(full):
             raise ValueError("that is a folder")
         if verdict == "ask":
-            self._yes(f"{'Add to' if there and a.get('add') else 'Replace' if there else 'Save'} the file {plain(os.path.basename(full), 80)} in {plain(os.path.basename(os.path.dirname(full)) or os.path.dirname(full), 60)}?", f"{plain(full, 400)}\n{text[:1200]}", hint)
+            self._yes(f"{'Add to' if there and a.get('add') else 'Replace' if there else 'Save'} the file {plain(os.path.basename(full), 80)} in {plain(os.path.basename(os.path.dirname(full)) or os.path.dirname(full), 60)}?", f"{plain(full, 400)}\n{shown(text, 1200)}", hint)
             if there:
-                self._keep(full)
+                old = self._keep(full)
+            elif os.path.lexists(full):         # hours may have gone by, and the yes was to a new file
+                raise ValueError("a file of that name has come there while the question stood, so nothing was written. Look at it, then ask again or take another name")
+        else:
+            old = self._theirs(full)
         self._doing(f"Writing {plain(os.path.basename(full), 60)}")
-        self._write(full, text, "a" if a.get("add") else "w")
-        return f"Saved as {full}." + (" The old one is in the errand's folder, under Before." if verdict == "ask" and there else "") + ("" if verdict == "ask" else " They only get it with hand_over.")
+        self._write(full, text, "a" if a.get("add") else "w" if there else "x", old)
+        return f"Saved as {full}." + (" The old one is in the errand's folder, under Before." if old else "") + ("" if verdict == "ask" else " They only get it with hand_over.")
 
     def do_change_file(self, a):
         self._see(a.get("file"))
         verdict, full, hint = self.guard.change(a.get("file"))
-        old, new = str(a.get("old") or ""), str(a.get("new") or "")
+        old, new, was = str(a.get("old") or ""), str(a.get("new") or ""), ""
         with open(full, encoding="utf-8", newline="") as f:
             text = f.read()
         if "\r\n" in text and "\r\n" not in old:
@@ -1203,9 +1408,14 @@ class Errand:
         if not old or text.count(old) != 1:
             raise ValueError(f"the old passage is in it {text.count(old) if old else 0} times, it must be once")
         if verdict == "ask":
-            self._yes(f"Change the file {plain(os.path.basename(full), 80)}?", f"{plain(full, 400)}\nOld: {old[:600]}\nNew: {new[:600]}", hint)
-            self._keep(full)
-        self._write(full, text.replace(old, new))
+            self._yes(f"Change the file {plain(os.path.basename(full), 80)}?", f"{plain(full, 400)}\nOld: {shown(old, 600)}\nNew: {shown(new, 600)}", hint)
+            with open(full, encoding="utf-8", newline="") as f:
+                if f.read() != text:            # somebody wrote in it while the question stood
+                    raise ValueError("the file has changed while the question stood, so nothing was written. Read it again, then ask again")
+            was = self._keep(full)
+        else:
+            was = self._theirs(full)
+        self._write(full, text.replace(old, new), old=was)
         return "Changed."
 
     def _which(self, a, key="files"):
@@ -1258,10 +1468,14 @@ class Errand:
                 target = to if self.guard.same(src) == self.guard.same(to) else self._free_name(to)            # only the capitals change
                 if not copy:
                     shutil.move(src, target)
+                    self.saved = {s for s in self.saved if not self.guard.under(s, target)}
+                    if self.guard.moved(src, target) and (tell := getattr(self.hooks, "theirs", None)):
+                        tell(self.guard.theirs)
                 elif os.path.isdir(src):
                     shutil.copytree(src, target, ignore=lambda d, names: [n for unseen in [self.guard.unseen(d)] for n in names if unseen(n, os.path.isdir(os.path.join(d, n))) or os.path.islink(os.path.join(d, n))])
                 else:
                     shutil.copy2(src, target)
+                self.wrote.add(target)
                 if self.guard.ours(target) and os.path.isfile(target):
                     self.made.append(target)
                 done += 1
@@ -1288,45 +1502,129 @@ class Errand:
                 raise ValueError(f"{full} isn't there")
             files.append(full)
         files = list(dict.fromkeys(files))
-        if not all(self.guard.ours(f) for f in files):
-            total = sum(os.path.getsize(f) for f in files if os.path.isfile(f))
-            hint = "It is on a drive without a Recycle Bin, so it's gone for good." if WIN and any(ctypes.windll.kernel32.GetDriveTypeW(f[:3]) != 3 for f in files) else ""
-            what = f"{'the folder' if os.path.isdir(files[0]) else 'the file'} {plain(os.path.basename(files[0]), 80)}" if len(files) == 1 else f"{len(files)} files ({size(total)})"
-            self._yes(f"Delete {what}? {'It goes' if len(files) == 1 else 'They go'} to the Recycle Bin.", "\n".join(self.guard.shown(f, 300) for f in files[:20]) + (f"\n... and {len(files) - 20} more" if len(files) > 20 else ""), hint)
-        self._doing("Putting things into the Recycle Bin")
-        bad = [f for f in files if self._late() or not recycle(f)]
-        return f"{len(files) - len(bad)} of {len(files)} are in the Recycle Bin." + ("\nNot done:\n" + "\n".join(bad[:20]) if bad else "")
+        lost = gone(files); kept = [f for f in files if f not in lost]
+        for some, end in (kept, None), (lost, "This can't be undone."):       # what is gone for good has a question of its own, also in the errand's folder
+            if some and (end or not all(self.guard.own(f) for f in some)):
+                total = sum(os.path.getsize(f) for f in some if os.path.isfile(f))
+                what = f"{'the folder' if os.path.isdir(some[0]) else 'the file'} {plain(os.path.basename(some[0]), 80)}" if len(some) == 1 else f"{len(some)} files ({size(total)})"
+                self._yes(f"Delete {what}{' for good' if end else ''}? {end or ('It goes' if len(some) == 1 else 'They go') + ' to the Recycle Bin.'}", "\n".join(self.guard.shown(f, 300) for f in some[:20]) + (f"\n... and {len(some) - 20} more" if len(some) > 20 else ""))
+        self._doing("Deleting for good" if lost else "Putting things into the Recycle Bin")
+        late = gone(kept)                       # the answer may have taken a while
+        bad = [f for f in files if self._late() or f in late or not recycle(f)]
+        done = [sum(f not in bad for f in some) for some in (kept, lost)]
+        return "\n".join(([f"{done[0]} of {len(kept)} are in the Recycle Bin."] if kept else []) + ([f"{done[1]} of {len(lost)} are deleted for good."] if lost else []) + (["Not done:", *bad[:20]] if bad else []))
+
+    def _lying(self):
+        """Every file in the errand's folder, as it is at this moment. A command can use all of them, so none is passed over here, and half an answer is none."""
+        until, todo, found = time.monotonic() + LOOK, [self.folder], {}
+        while todo:
+            for e in os.scandir(todo.pop()):
+                if time.monotonic() > until:
+                    raise ValueError("there is so much in the errand's folder that I can't look through all of it before a command. Take away what isn't needed any more, then try again")
+                try:
+                    s = os.stat(e.path, follow_symlinks=False)         # e.stat() is from the folder's list, and Windows only puts a file's new size there when its writer closes it
+                except FileNotFoundError:
+                    continue                    # it has just gone
+                link = e.is_symlink() or getattr(s, "st_reparse_tag", 0) in (0xA0000003, 0xA000000C)
+                if e.is_dir(follow_symlinks=False) and not link:
+                    todo.append(e.path)
+                else:
+                    found[e.path] = (s.st_size, s.st_mtime_ns, link)
+        return found
+
+    def _beside(self, command):
+        """What a command finds in the errand's folder: the texts the person sees, a line about what they don't see, and what those texts do. All that can run is held to the same rules as the command."""
+        lie, names, texts, hints, runs, others = self._lying(), command.casefold(), [], [], 0, 0
+        for path in sorted(lie, key=lambda p: (os.path.basename(p).casefold() not in names, p)):              # those it names come first
+            name = os.path.basename(path)
+            if lie[path][2] or ending(name) not in RUNS and not (ending(name) in TEXT and name.casefold() in names):
+                runs, others = runs + (ending(name) in RUNS), others + (ending(name) not in RUNS)
+                continue
+            if ending(name) in RUNS - SEEN:
+                raise ValueError(f"{plain(self.guard.shown(path), 200)} lies in the errand's folder, it can run, and nobody can read what it does, so no command runs beside it. Move it out of there or put it into the Recycle Bin first")
+            with open(path, encoding="utf-8-sig", errors="replace") as f:
+                text = f.read(20001)
+            try:
+                hints.append(self.guard.command(text or "#", 20000)[2])
+            except Refused as why:              # it isn't the command's own fault
+                raise ValueError(f"{plain(self.guard.shown(path), 200)} lies in the errand's folder, a command could start it, and {'it is too long for a person to read' if len(text) > 20000 else why}. Change it, move it out of there or put it into the Recycle Bin first") from None
+            if len(texts) > 4:
+                runs += 1
+            else:
+                texts.append(f"--- {plain(name, 80)}\n{text}")
+        said = [f"There {'is 1 more file' if runs == 1 else f'are {runs} more files'} in the errand's folder that can run and {'isn' if runs == 1 else 'aren'}'t shown here."] if runs else []
+        said += [f"There {'is 1 other file' if others == 1 else f'are {others} other files'} in the errand's folder that the command could use. {'It isn' if others == 1 else 'They aren'}'t shown here."] if others else []
+        return lie, said + texts, hints
 
     def do_run(self, a):
+        self.cage.clear()                       # what is still running could change what the question is about
         _, command, hint = self.guard.command(a.get("command"))
-        # Anything in his folder that can run, or that the command names: the person sees what is in it, and it is held to the same rules.
-        hints, texts = [hint], []
-        for path, s, folder in self._walk([self.folder], time.monotonic() + 5):
-            name = os.path.basename(path)
-            if folder or name.casefold() not in command.casefold() and ending(name) not in RUNS or ending(name) not in RUNS | TEXT or len(texts) > 4:
-                continue
-            with open(path, encoding="utf-8", errors="replace") as f:
-                text = f.read(20001)
-            hints.append(self.guard.command(text or "#", 20000)[2]); texts.append(f"--- {plain(name, 80)}\n{text}")
+        # Anything in his folder that can run, or that the command names: the person sees what is in it, and hears about the rest.
+        beside = self._beside(command)
+        hints = [hint, *beside[2]]
         hint = " ".join(say for _, say in WARNINGS if any(say in h for h in hints))
-        self._yes(f"Run a command on the PC? It is meant to: {plain(a.get('why') or 'not said', 160)}.", "\n".join([command, *texts]), hint)
-        self.guard.private = True
+        self._yes(f"Run a command on the PC? It is meant to: {plain(a.get('why') or 'not said', 160)}.", "\n".join([command, *beside[1]]), hint)
+        if self._beside(command) != beside:
+            raise ValueError("something in the errand's folder has changed while the question stood, so nothing was run. Look at it, then ask again")
+        self.guard.private = self.ran = True
         self._doing(plain(a.get("why") or "Running a command", 80))
         line = [system("WindowsPowerShell", "v1.0", "powershell.exe"), "-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand",
                 base64.b64encode(("[Console]::OutputEncoding=[Text.Encoding]::UTF8;$ProgressPreference='SilentlyContinue'\n" + command).encode("utf-16-le")).decode()] if WIN else ["bash", "-c", command]
         until = time.monotonic() + 60 * (number(a.get("minutes"), 10, 50) or 10)
         with tempfile.TemporaryFile() as out:
-            p = self.cage.start(line, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, cwd=self.folder, env={**clean_env(), "NABERIUS_ERRAND": "1"})         # Legion's own commands look for that and refuse
+            p = self.cage.start(line, apart=True, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, cwd=self.folder, env={**clean_env(), "NABERIUS_ERRAND": "1"})         # Legion's own commands look for that and refuse
             while p.poll() is None and time.monotonic() < until and not self._late():
                 time.sleep(0.1)
             late = p.poll() is None
             if late:
-                self.cage.end(p)
+                self.cage.end(p); self.cage.clear()
+            soon = time.monotonic() + 1         # what is only just ending isn't left running
+            while (left := self.cage.left(p)) and time.monotonic() < soon:
+                time.sleep(0.05)
             end = out.seek(0, 2); out.seek(max(0, end - 60000))
             text = out.read().decode("utf-8", "replace").strip()
-        return INSIDE + (text[-20000:] or "(it said nothing)") + ("\nIt took too long and was ended." if late else f"\nEnded with {p.returncode}.")
+        return INSIDE + (text[-20000:] or "(it said nothing)") + ("\nIt took too long and was ended." if late else f"\nEnded with {p.returncode}.") + ("\nWhat it has started still runs. That is ended before the next question, and with the errand. What the person wants to have open is opened with open_on_pc." if left else "")
+
+    def _touched(self, full):
+        """Whether this errand, or one before it, could have had its hands on that. After a command, and after a restart, nobody knows any more."""
+        top = os.path.dirname(self.folder)      # the folders of all errands lie there, and what the devices have sent
+        if self.guard.under(full, top) and not os.path.relpath(full, top).casefold().startswith("from your ") and (self.guard.own(full) or not self.guard.ours(full)):
+            return True
+        return self.ran or self.resume or any(self.guard.under(full, w) for w in self.wrote)
+
+    def _inside(self, full):
+        """What a person has to read before that is opened, or None, and what to say about it."""
+        if not os.path.isfile(full):
+            return None, ""
+        if ending(full) in SEEN and not self._touched(full):
+            with open(full, "rb") as f:
+                data = f.read(MUCH + 1)
+            text = data[:MUCH].decode("utf-16" if data[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8-sig", "replace").replace("\r\n", "\n"); long = "" if len(data) <= MUCH else f"It has {size(os.path.getsize(full))}, and this is only the beginning:\n"
+            return long + text, self.guard.about(text, ending(full))
+        if ending(full) in SEEN:                # a script an errand could have written is a command: it is read, and held to the same rules
+            with open(full, encoding="utf-8-sig", errors="replace") as f:
+                text = f.read(20001)
+            return text, self.guard.command(text or "#", 20000, alone=True)[2]
+        if ending(full) != "lnk":
+            return None, ""
+        goals, gives = leads(full)
+        if not goals:
+            return "It can't be told from it where it leads.", ""
+        text, last = (f"It leads to {goals[0]}" if len(goals) == 1 else "It isn't clear where it leads. It names\n" + "\nand ".join(goals)) + (f"\nand gives it this: {gives}" if gives else ""), goals[0].replace("/", "\\").rpartition("\\")[2]
+        words = gives if ending(last) in SEEN else f"{last} {gives}"
+        hint = self.guard.command(words or "#", 20000, alone=True)[2] if self._touched(full) else self.guard.about(words)
+        if len(goals) == 1 and ending(goals[0]) in SEEN:
+            try:
+                there = self.guard.read(goals[0])[1]
+            except Refused:
+                there = ""
+            more, also = self._inside(there) if there else (None, "")         # one the errand could have written is refused here, too
+            text, hint = text + (f"\n--- {plain(last, 80)}\n{more}" if more is not None else "\nWhat stands in that can't be shown here."), hint or also
+        return text, hint
 
     def do_open_on_pc(self, a):
+        if self.cage:
+            self.cage.clear()
         what = str(a.get("what") or "").strip()
         if re.match(r"https?:", what, re.I):
             _, full, hint = self.guard.site(what)
@@ -1338,8 +1636,13 @@ class Errand:
             _, full, _ = self.guard.read(what)
             if not os.path.exists(full):
                 raise ValueError(f"{full} isn't there")
-            runs = ending(full) in RUNS
-            self._yes(f"{'Start the program' if runs else 'Open'} {plain(os.path.basename(full), 80)} on the PC's screen?", plain(full, 600))
+            kind = ending(full)
+            if kind in RUNS - SEEN and self.guard.ours(full):
+                raise Refused("that can run, and nobody could read what it does. It lies in the errand's folder, they can start it themselves")
+            text, hint = self._inside(full)
+            self._yes(f"{'Start the program' if kind in RUNS else 'Open'} {plain(os.path.basename(full), 80)} on the PC's screen?", plain(full, 600) + ("" if text is None else f"\n{text.strip() and text or 'There is nothing in it.'}"), hint)
+            if self._inside(full)[0] != text:
+                raise ValueError("it has changed while the question stood, so it wasn't started. Look at it, then ask again")
         if not hasattr(os, "startfile"):
             raise ValueError("that only works on Windows")
         os.startfile(full)
@@ -1365,7 +1668,7 @@ class Errand:
             raise ValueError("that are more than 1000 files; put them into fewer, or ask which ones they want")
         total = sum(os.path.getsize(f) for f in fresh)
         if total > 2e9 and to != ["box"]:
-            self._yes(f"Send {len(fresh)} {'file' if len(fresh) == 1 else 'files'}, {size(total)}? That takes a while and needs the room.", "\n".join(plain(f, 200) for f in fresh[:10]))
+            self._yes(f"Send {len(fresh)} {'file' if len(fresh) == 1 else 'files'}, {size(total)}? That takes a while and needs the room.", "\n".join(plain(f, 200) for f in fresh[:10]) + (f"\n... and {len(fresh) - 10} more" if len(fresh) > 10 else ""))
         self.files = [(f, sorted(set(t) | set(to), key=list(HEADS).index) if f in new else t) for f, t in self.files] + [(f, to) for f in fresh]
         self.chosen = list(dict.fromkeys(self.chosen + to))
         return f"{len(new)} {'file goes' if len(new) == 1 else 'files go'} to {' and '.join(HEADS[h] for h in to)}." + (" That is where they said it should go." if self.to else "") + " Don't say so yourself, that is added to your answer."
@@ -1472,6 +1775,59 @@ class Errand:
 
 class No(Refused):
     """The person said no, or can't be asked."""
+
+
+def room(path):
+    """The Recycle Bin for this path: (which one, how many bytes go in). An error if there is none, or if nobody can tell."""
+    if not WIN:
+        return "", float("inf")
+    import winreg
+    at, name = ctypes.create_unicode_buffer(300), ctypes.create_unicode_buffer(100)
+    if not ctypes.windll.kernel32.GetVolumePathNameW(path, at, 300) or ctypes.windll.kernel32.GetDriveTypeW(at.value) != 3 or not ctypes.windll.kernel32.GetVolumeNameForVolumeMountPointW(at.value, name, 100):
+        raise ValueError("no bin on this drive")
+    def said(root, key, what):
+        try:
+            with winreg.OpenKey(root, "Software\\Microsoft\\Windows\\CurrentVersion\\" + key) as k:
+                return winreg.QueryValueEx(k, what)[0]
+        except FileNotFoundError:
+            return None
+    bins, volume = "Explorer\\BitBucket", "Explorer\\BitBucket\\Volume\\" + name.value[len("\\\\?\\Volume"):].strip("\\")
+    if said(winreg.HKEY_CURRENT_USER, volume, "NukeOnDelete") != 0 or said(winreg.HKEY_CURRENT_USER, bins, "NukeOnDelete") \
+            or any(said(root, "Policies\\Explorer", what) for root in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE) for what in ("NoRecycleFiles", "RecycleBinSize")):
+        raise ValueError("the bin is switched off")
+    return name.value, int(said(winreg.HKEY_CURRENT_USER, volume, "MaxCapacity")) << 20
+
+
+def weight(path):
+    """How many bytes lie there, all in all. An error if something in it never goes into a Recycle Bin."""
+    def one(f, below=0):
+        s = os.lstat(f)
+        if getattr(s, "st_file_attributes", 0) & 0x441000 or WIN and (len(f) >= 260 or below + 80 >= 260):        # it lies only in the cloud, or its name is too long, here or in the bin
+            raise ValueError("doesn't go into the bin")
+        return s.st_size
+    def stop(problem):
+        raise problem
+    total = one(path)
+    if os.path.isdir(path) and not os.path.islink(path) and not (WIN and os.path.isjunction(path)):
+        for at, folders, names in os.walk(path, onerror=stop):
+            total += sum(one(os.path.join(at, n), len(os.path.join(at, n)) - len(path)) for n in folders + names)
+    return total
+
+
+def gone(files):
+    """Those of them that wouldn't be in the Recycle Bin afterwards, but gone for good. Also when it can't be found out."""
+    lost, bins = [], {}
+    for f in files:
+        try:
+            (which, most), heavy = room(f), weight(f)
+            if heavy >= most:
+                raise ValueError("too large for the bin")
+            bins.setdefault(which, [most, 0, []]); bins[which][1] += heavy; bins[which][2].append(f)
+        except (OSError, ValueError, TypeError):
+            lost.append(f)
+    for most, heavy, some in bins.values():     # each would fit, but the last one would push the first one out
+        lost += some if heavy >= most else []
+    return lost
 
 
 def recycle(path):

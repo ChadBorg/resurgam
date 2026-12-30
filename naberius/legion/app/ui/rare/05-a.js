@@ -34,10 +34,14 @@ export function* skates({lean = 26, hip = [6, -60], on = {knee: [-6, -37], ankle
   yield; if (hands === "back") {
     const w = [hip[0] + 17, hip[1] - 7], sh = [hip[0] - lean * .84 + 10, hip[1] - 39], n = Math.hypot(w[0] - sh[0], w[1] - sh[1]) || 1, u = [(w[1] - sh[1]) / n, (sh[0] - w[0]) / n], h = Math.sqrt(Math.max(100, 33 * 33 - n * n / 4)), e = [mix(sh[0], w[0], .5) + u[0] * h, mix(sh[1], w[1], .5) + u[1] * h]
     s.group(() => { s.line([e, [mix(e[0], w[0], .5), mix(e[1], w[1], .5)], w], [9, 9.4, 9.4], M.coat, {lift: .4}) }); s.group(() => { s.line([[w[0] + 3, w[1] - 5], [w[0] + 1, w[1] + 5]], 4, M.coat, {lift: 1}); s.line([[w[0], w[1] - 5], [w[0] - 2, w[1] + 5]], 1.6, M.gold, {lift: 2}) }); s.group(() => { s.poly([[w[0] - 3, w[1] - 5], [w[0] - 11, w[1] - 4], [w[0] - 13, w[1] + 2], [w[0] - 5, w[1] + 5]], M.pelt, {puff: 3, lift: 2.2}); for (const y of [-3, 0, 3]) s.line([[w[0] - 10, w[1] + y], [w[0] - 15, w[1] + y + 1.4]], [2.6, 1], M.claw, {lift: 2.6}) })
+    // his other hand has it by the wrist: it comes from behind him, over the top, and on one of its fingers is the ring
+    for (const [i, long] of [[0, 6], [1, 7.6], [2, 6.4]]) s.group(() => { const x = w[0] - 10.6 + i * 3.1; s.line([[x - 1.4, w[1] - 7], [x, w[1] - 5], [x + .4, w[1] + long - 6]], [3, 3.2, 2.8], M.pelt, {lift: 3}); s.line([[x + .4, w[1] + long - 6], [x + .2, w[1] + long - 3]], [2.2, 1], M.claw, {lift: 3}) }, M.rim, -1.4); { const [x, y] = worn({hip}); s.dot(x - 1, y, M.eye, 1, 3, 1); s.dot(x, y - 1, M.eye, 2, 1, 1) }
     s.group(() => { s.line([sh, [mix(sh[0], e[0], .5), mix(sh[1], e[1], .5)], e], [18, 13, 10], M.coat, {lift: 1.6}); s.poly([[e[0] - 6, e[1] - 5], [e[0] + 3, e[1] - 4], [e[0] + 7, e[1] + 1], [e[0] + 1, e[1] + 5], [e[0] - 6, e[1] + 4]], M.coat, {puff: 4, lift: 1.4}); for (const k of [.45, .62, .8]) { const p = [mix(sh[0], e[0], k), mix(sh[1], e[1], k)]; s.line([[p[0] - 3, p[1] + 4], [p[0] + 1, p[1] - 1], [p[0] + 1, p[1] - 5]], 1.1, M.coat, {lift: -1} ) } })
   }
   yield; const H = 0; at(side({tip: Math.round(tip), look, jaw, lid: 0, ear: .35}), -17 - 11 * S, U - 91 + H, false); const old = side({tip: Math.round(4 + far), look: 0, lid, low: .24}); at(old, 17 - 13 * S, U - 93 + H, true); if (snow) at(snowed(old, 2, 3), 17 - 13 * S, U - 93 + H, true); at(middle({tip: near, lid: mid ? 0 : .5, down: 0, look: mid}), -6 * S, U - 84 + H, false); yield; return plug(s)
 }
+// Where the ring is: on the middle one of the fingers that hold his wrist
+export const worn = ({hip}) => [Math.round(hip[0] + 9.6), Math.round(hip[1] - 9)]
 export const skater = o => { const g = skates(o); for (let r; ;) if ((r = g.next()).done) return r.value }
 // Small holes between arm and back are cloth in the shade, not a view through him
 function plug(s, most = 12) {

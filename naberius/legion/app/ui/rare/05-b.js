@@ -53,7 +53,7 @@ export function* world(rock, w, h, pad, {frost, wall, thaw}) {
       if (hangs) c = off < .7 ? C.glass[1] : C.glass[0]
       else if (frame) { const ledge = m === M.rock && ny < -.5 && (x < left(y) - 0 && x > 6 || x < 242) && y > 100; c = ledge && mat(x, y - 2) !== M.rock ? C.snow[1] : pick(C.rock, 1.1 + 1.5 * up + .4 * lift, x, y, .7) }
       else c = lake(x, y)
-      own = frame || hangs ? 1 : 0; if (!own) b = thaw[0] + 8 + thaw[1] * (1 - clamp(Math.hypot((x - cx) * .92, y - 96) / 118)) + thaw[2] * (soft(x * .09 + 3, y * .12) * .7 + soft(x * .3, y * .34) * .3)
+      own = frame || hangs ? 1 : 0; if (!own) b = thaw[0] + 8 + (.42 + .58 * clamp((x - 66) / 40)) * (thaw[1] * (1 - clamp(Math.hypot((x - cx) * .92, y - 96) / 118)) + thaw[2] * (soft(x * .09 + 3, y * .12) * .7 + soft(x * .3, y * .34) * .3))          // on the left it's shut before the bat spreads its wings there
       t = y >= 158 ? frost[0] + grows * frost[1] : wall[0] + wall[1] * clamp(Math.hypot((x - cx) * .92, y - 96) / 118) + wall[2] * (soft(x * .09 + 3, y * .12) * .7 + soft(x * .3, y * .34) * .3)
     }
     ice[i] = c; ice[i + 1] = ice[i + 2] = ice[i + 3] = 128; when[i >> 2] = Math.round(t); back[i >> 2] = Math.round(b); stands[i >> 2] = own

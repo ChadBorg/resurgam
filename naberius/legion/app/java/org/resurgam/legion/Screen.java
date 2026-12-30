@@ -13,7 +13,7 @@ import android.view.MotionEvent;
 abstract class Screen extends Activity {
     Droid droid;
     Sheet sheet;
-    boolean started;
+    volatile boolean started, dark;                       // dark: it only went because the screen did. Nothing else lies over it, a game for instance
 
     abstract Stage.Side side();
 
@@ -33,13 +33,15 @@ abstract class Screen extends Activity {
 
     @Override protected void onStart() {
         super.onStart();
-        started = true;
+        started = droid.opened = true;
+        dark = false;
         sheet.whole();
         sheet.seen(true);
     }
 
     @Override protected void onStop() {
         started = false;
+        dark = !getSystemService(android.os.PowerManager.class).isInteractive();
         sheet.seen(false);
         super.onStop();
     }
@@ -54,7 +56,10 @@ abstract class Screen extends Activity {
         if (has) {
             sheet.whole();
             droid.focused(sheet);
-        } else droid.shell.on(() -> droid.shell.buttons.none());
+        } else {
+            droid.shell.on(() -> droid.shell.buttons.none());
+            droid.unfocused();
+        }
     }
 
     @Override public void onConfigurationChanged(Configuration now) {
