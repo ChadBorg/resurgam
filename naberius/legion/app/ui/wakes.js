@@ -17,9 +17,9 @@ const FAST = 18                                             // ms for a drawing 
 const less = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)"), quiet = () => !MOVING || !!less?.matches          // "Remove animations" of Android
 let seed = 11; const random = () => (seed = seed * 16807 % 2147483647) / 2147483647, between = ([a, b]) => a + random() * (b - a), other = (n, not) => { const i = Math.floor(random() * (n - (not >= 0 && n > 1 ? 1 : 0))); return not >= 0 && n > 1 && i >= not ? i + 1 : i }
 const moves = c => MOVES[c.dataset?.sign], open = l => l === 2 || l === 3, state = n => n.replace(/-$/, "")
-// The rows of one drawing, and it painted: how warm, from the light at rest to the one it goes to. A sign without a drawing of its own for the light has the same in both. While a switch goes over, base says which of its two states a drawing is made from: 0 the one it leaves, 1 the one it goes to
+// The rows of one drawing, and it painted: how warm, from the light at rest to the one it goes to. A drawing that would be lighter or darker than its neighbours says itself how warm it is, for a sign gets light once while it wakes, not twice. A sign without a drawing of its own for the light has the same in both. While a switch goes over, base says which of its two states a drawing is made from: 0 the one it leaves, 1 the one it goes to
 const drawn = (c, [, base, own]) => { const w = c.wakes, n = w.left && !base ? w.left : c.dataset.sign, r = base && HIS[n + "+"] || HIS[n] || SIGN[n]; return r ? r.map((r, y) => own[y] ?? r) : own }          // what's laid of bones has no rows: there it says itself what it is, and tinted() knows it
-const paint = (c, which, d, warm, top) => { c.lit = null; tinted(c, `${which} ${warm.toFixed(2)} ${top}`, () => drawn(c, d), warm, top) }
+const paint = (c, which, d, warm, top) => { warm = d[3] ?? warm; c.lit = null; tinted(c, `${which} ${warm.toFixed(2)} ${top}`, () => drawn(c, d), warm, top) }
 const still = (c, l) => { if (c.lit !== l) shine(c, l) }
 // Brings a sign to where it has to be: 1 at rest, 0 at rest and far from the candle, 2 the candle stands on it, 3 its page is open. Whoever comes in the middle of a move goes on from there
 export function wake(c, l) {
@@ -43,7 +43,7 @@ function flip(c) {
   if (!w || quiet() || !c.isConnected) { if (w) { stops(c); w.at = open(w.goal) ? 1e9 : 0; still(c, Math.max(0, w.goal)) } return turned(c, to) }
   const ms = w.struck >= 0 ? 40 : soon(w, performance.now()); if (ms) { c.late = setTimeout(flip, ms, c); return } if (small?.c === c) ends()
   if (w.goal !== 2) { stops(c); w.ups.push(performance.now()); w.at = open(w.goal) ? 1e9 : 0; c.dataset.sign = to; c.lit = null; still(c, Math.max(0, w.goal)); return }          // the candle isn't there: it's simply the other one
-  stops(c); c.dataset.sign = to; w.left = from; w.at = 1e9; w.up = true; hits(c, to === state(to) ? m.on : m.off || m.on.toReversed().map(([ms, base, own]) => [ms, 1 - base, own]))
+  stops(c); c.dataset.sign = to; w.left = from; w.at = 1e9; w.up = true; hits(c, to === state(to) ? m.on : m.off || m.on.toReversed().map(([ms, base, ...own]) => [ms, 1 - base, ...own]))
 }
 // One after the other they answer, from the first to the last, and lie down again
 export const greets = l => l.forEach((c, i) => setTimeout(() => { if (c.isConnected) strike(c, true) }, i * 110))
