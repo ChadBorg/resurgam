@@ -17,9 +17,12 @@ module.exports = async t => {
     const line = await on(() => { for (let i = 0; i < main.page.count(); i++) if (/Fire in the sticks/.test((main.list.rows.get(i) || {}).textContent)) return i; return -1; }); await at(line); await press("a"); await wait(300);
     want("a press opens its page", /Settings.*Fire in the sticks/.test(await title()), await title()); want("with six lines", (await on(() => main.page.count())) === 6, await rows());
     want("two small sticks beside it", await on(() => !!main.pair.isConnected && main.pair.width === 96));
-    // what is drawn is what was written
-    await on(() => { const f = Shell.onRings; window.told = null; Shell.onRings = r => { window.told = r; return f(r); }; });
-    const same = await until(async () => { const r = await on(() => window.told), l = read("l"); return r && l && r.l.join() === l.join() && r.r.join() === read("r").join() && {r, l}; }, 6); want("they're told the very numbers that were written", !!same, [await on(() => window.told), read("l"), read("r")]);
+    // what is drawn is what was written. The flame never stands still, so one can't ask for what was told and for what is written and compare the two: between the questions it has moved on, on a busy computer every time.
+    // So every number that is found in the files has to come to the page, sooner or later. From the first one told on, for what was there before nobody has listened
+    await on(() => { const f = Shell.onRings; window.told = {l: [], r: []}; Shell.onRings = r => { for (const k in window.told) window.told[k].push(r[k].join()); return f(r); }; });
+    const hears = await until(() => on(() => window.told.l.length > 0), 6), found = {l: new Set(), r: new Set()}; await until(() => { for (const k in found) found[k].add(String(read(k))); return found.l.size > 7 && found.r.size > 7; }, 4);
+    const missing = () => on(f => Object.keys(f).flatMap(k => f[k].filter(c => !window.told[k].includes(c)).map(c => `${k} ${c}`)), {l: [...found.l], r: [...found.r]}); await until(async () => !(await missing()).length, 6);
+    want("they're told the very numbers that were written", hears && found.l.size > 2 && found.r.size > 2 && !(await missing()).length, {hears, found: [found.l.size, found.r.size], missing: await missing()});
     want("and show them, as light", await on(() => { const g = main.pair.getContext("2d"), p = (x, y) => [...g.getImageData(x, y, 1, 1).data], a = p(14 + 7, 17), b = p(81 - 7, 44); return a[0] > 60 && b[0] > 60 && a[0] > a[1] && a[1] >= a[2]; }));
 
     // each line, with the buttons
@@ -33,6 +36,8 @@ module.exports = async t => {
     const all = ["candles", "rest", "menu", "him", "files", "warns", "looks", "game"];
     const next = async () => { const i = await on(() => main.list.i); await button("down"); await until(() => on(i => main.list.i !== i, i), 4); };          // on a busy computer the light may still stand on the old line, and a press would only show the new one's word
     for (let i = 0; i < 8; i++) { await press("a"); let now; if (!await until(async () => (now = (await set()).to).length === 7 && !now.includes(all[i]), 2)) want(`line ${i + 1} switches ${all[i]} off, and only that`, false, now); await press("a"); await until(async () => (await set()).to.length === 8, 2); if (i < 7) await next(); } want("each of them switches one thing off and on again", (await set()).to.length === 8, (await set()).to);
+    // Down and A in one go, 50 ms apart, as somebody does who knows the way: the line one has gone to switches, whether its word can be read yet or not. Every other pace: presses.mjs
+    const lost = []; for (const k of all) { await wait(450); await button("down"); await button("a"); if (!await until(async () => { const {to} = await set(); return to.length === 7 && !to.includes(k); }, 2)) lost.push(k); if ((await set()).to.length === 8) continue; await button("a"); await until(async () => (await set()).to.length === 8, 2); } want("down and A in one go: no press is lost", !lost.length && (await set()).to.length === 8, [lost, (await set()).to]);
     await button("b"); await wait(200); want("back: the line one came from", (await on(() => main.list.i)) === 5 && (await on(() => main.page.count())) === 6); await button("b"); await wait(200); want("and once more: in the settings, on its line", (await on(() => main.list.i)) === line && /Settings/.test(await title()), [await on(() => main.list.i), line]);
     want("nobody looks any more: nothing is told", await until(() => on(() => Shell.onRings === null), 4));
 

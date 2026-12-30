@@ -22,8 +22,9 @@ const PLAYS = async ([where, gaps]) => {
   const touch = i => row(i).querySelector(".txt").click(); for (const i of lines.filter(i => i && row(i)).slice(0, 4)) { M.list.go(0); await quiet(); let was = before(i); touch(i); await sleep(60); const f = where === "files" && P.items[i], first = right(i, was), there = M.list.i === i; was = before(i); touch(i); await sleep(60); const second = right(i, was); if (!there || first !== (!f || f.kind === "folder") || !second) out.finger.push(`${name(i)}: ${there ? "" : "not there, "}first ${first}, second ${second}`) }
   return {...out, lines: lines.length, kinds: new Set(lines.slice(0, 4).map(i => P.items?.[i].kind === "folder")).size}
 }
-const plays = async where => { const F = await L.open({low: false, query: "role=only&clear&fire"}); try { return [where, await F.top.evaluate(PLAYS, [where, GAPS])] } finally { await F.close() } }
-for (const [where, r] of await Promise.all(["settings", "answers", "files"].map(plays))) {
+// Opened one after the other, and only then played beside each other: a busy computer doesn't get three of them up at once
+const pages = []; for (const where of ["settings", "answers", "files"]) pages.push([where, await L.open({low: false, query: "role=only&clear&fire"})])
+for (const [where, r] of await Promise.all(pages.map(async ([where, F]) => [where, await F.top.evaluate(PLAYS, [where, GAPS])]))) {
   const name = {settings: "the settings", answers: "what it answers to", files: "a folder"}[where]; if (process.env.LOUD) console.log(name, JSON.stringify(r))
   want(`${name}: down and A in one go, and the line one has gone to does it, its word there with it`, !r.lost.length, `${r.lost.length} of ${r.n}: ${r.lost.slice(0, 8).join("; ")}`); want(`${name}: enough lines`, r.lines >= (where === "answers" ? 8 : where === "files" ? 4 : 6), r.lines)
   if (where !== "files") want(`${name}: most of them before one could read it`, r.blind > r.spells / 2, `${r.blind} of ${r.spells}`); want(`${name}: held and let go of, nothing is pressed`, !r.held.length, r.held.join("; ")); want(`${name}: a finger as ever`, !r.finger.length && r.kinds === (where === "files" ? 2 : 1), `${r.finger.join("; ")} ${r.kinds}`)
