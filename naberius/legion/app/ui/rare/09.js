@@ -110,9 +110,10 @@ export class Below {
   // ---- what he does
   *play() {
     const l = this.l, s = l.s, me = this, wait = function* (n) { while (me.n < n - 1) yield 1 }, a = s.armR, {left: x, mid: m, right: y} = s, go = glides(set, a)
+    const comes = (list, first = 0) => l.run((function* () { yield first; for (const v of list) { me.pull = v; yield 2 } })(), "pull"); yield* wait(T.reach - 4); comes([.12, .26, .4, .52, .62, .7]); this.says("stone", .3, .3)          // what he wants sets off before he does
     yield* wait(T.reach); while (l.busy.leaf) yield 1; l.hush("armR", "right"); a.tap = -1; y.look = 0; Object.assign(y, {tip: 8, lid: 0, ear: 0, jaw: 0})
     // Without looking: over the arm of the chair, down beside it, the hand open on the way, the shoulder after it; and what he wants comes up out of the floor to meet it, for his arm is only as long as it is
-    this.outer = true; const comes = (list, first = 0) => l.run((function* () { yield first; for (const v of list) { me.pull = v; yield 2 } })(), "pull"); comes([.12, .26, .4, .52, .62, .7]); this.says("stone", .3, .3)
+    this.outer = true;
     const sinks = (k, n = 2) => l.run((function* () { const a = s.lowR || 0; for (let i = 1; i <= n; i++) { s.lowR = lerp(a, k, i / n); yield 1 } })(), "lowR")
     yield* go([[[61, -56], [55, -48], "lie", 1, {wide: 1}]]); sinks(4, 8); yield* go([[[62, -57], [58, -46], "case", 1, {loose: 3}], [[63, -57], [62, -43], "case", 1, {loose: 3}], [[64, -56], [66, -40], "case", 1, {loose: 3}], [[65, -56], [69, -37], "case", 1, {loose: 3}], [[66, -54], [71, -35], "case", 1, {loose: 3}], [[66, -53], [71, -33], "case", 2, {loose: 3}], [[66, -51], [71, -31], "case", 3, {loose: 3}]]); y.look = 2; y.ear = -.6
     yield* wait(T.grip); for (const [v, z, n] of [[-29.6, 3, 2], [-28, 3, 2], [-26.6, 2, 1], [-25.6, 1, 1], [-24.8, 0, 1]]) { set(a, bends([70, v], s.lowR), [70, v], "case", {loose: z}); yield n } y.ear = 0
