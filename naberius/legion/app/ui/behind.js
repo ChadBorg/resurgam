@@ -24,8 +24,8 @@ export class Behind {
   marks(x0, y0, x1, y1) { const d = this.dirty; this.dirty = d ? [Math.min(d[0], x0), Math.min(d[1], y0), Math.max(d[2], x1), Math.max(d[3], y1)] : [x0, y0, x1, y1] }
   // A talisman in its pose. Those of the draught come again and again, so they stay; the ones that burn or grow don't
   drawn(i) {
-    const o = this.poses[i]; if (o.burn || o.grow !== undefined) return charm(CHARMS[i], o); const e = v => Math.round((v || 0) * 8), sway = o.sway | 0, key = [i, sway, e(o.lift), e(o.lit), o.bare ? 1 : 0].join(); let q = this.kept.get(key); if (q) return q
-    q = charm(CHARMS[i], {sway, lift: e(o.lift) / 8, lit: e(o.lit) / 8, bare: o.bare}); this.kept.set(key, q); if (this.kept.size > CHARMS.length * KINDS) this.kept.delete(this.kept.keys().next().value); return q
+    const o = this.poses[i]; if (o.burn || o.grow !== undefined) return charm(CHARMS[i], o); const e = v => Math.round((v || 0) * 8), sway = o.sway | 0, key = [i, sway, e(o.lift), e(o.lit), o.bare ? 1 : 0, o.nail | 0].join(); let q = this.kept.get(key); if (q) return q
+    q = charm(CHARMS[i], {sway, lift: e(o.lift) / 8, lit: e(o.lit) / 8, bare: o.bare, nail: o.nail | 0}); this.kept.set(key, q); if (this.kept.size > CHARMS.length * KINDS) this.kept.delete(this.kept.keys().next().value); return q
   }
   hangs(i, pose) { this.poses[i] = pose; const p = CHARMS[i], r = Math.ceil(p.w / 2) + 14; this.marks(p.x - r, p.y - (pose.burn || pose.bare ? 18 : 6), p.x + r + 1, p.y + p.long + 12) }
   paints() {
@@ -78,7 +78,7 @@ export class Behind {
   // ---- what happens on it. Of the great ones there's never more than one at a time
   *turn(name, play) { while (this.big || name === "fists" && this.now - this.touch < 3 * S) yield this.any(3, 7) * S; this.big = name; yield* play(); this.big = "" }
   *air() { for (;;) { if (this.big !== "fists") yield* this.draught(this.any() < .5 ? 1 : -1); yield this.any(10, 21) * S } }
-  *light() { for (let n = 0; ; n++) { yield* this.turn("light", () => (n % 3 === 1 ? this.passes() : this.pulse())); yield this.any(28, 55) * S } }
+  *light() { for (let n = 0; ; n++) { yield* this.turn("light", () => (n % 3 === 1 ? this.passes() : n % 7 === 5 ? this.feels() : this.pulse())); yield this.any(28, 55) * S } }
   *fire() {
     for (;;) {
       let i = 0; yield* this.turn("fire", () => { const can = CHARMS.map((p, k) => k).filter(k => !CHARMS[k].stays && k !== this.last); i = this.last = can[Math.floor(this.any() * can.length)]; return this.burns(i) }); this.bare = i; yield this.any(60, 170) * S
@@ -106,6 +106,11 @@ export class Behind {
     const [x, y] = this.open(), B = blow(x, y, 20 + Math.floor(this.any() * 60), 1, TOP, FOOT, false), way = this.any() < .5 ? 1 : -1; yield 40
     for (let t = 0; t <= 6200; t += EIGHT) { const k = Math.min(1, t / 900, (6200 - t) / 900), u = t < 2500 ? (t - 900) / 1600 * .5 : t < 3700 ? .5 : .5 + (t - 3700) / 1500 * .6; this.sees(B, {head: this.head, crack: .8, glow: .9 * k, dim: true, by: [x + way * (u * 2 - 1) * 62, 17]}); yield EIGHT } this.lets(B)
   }
+  // It isn't always the fist. Now and then a hand feels its way along one course, slowly, as if there were a door somewhere: one stone after the other gives a little and goes back
+  *feels() {
+    const [x, y] = this.open(), way = this.any() < .5 ? 1 : -1, B = blow(x, y, 1, way, TOP, FOOT, "hand"), five = way > 0 ? B.outs : [...B.outs].reverse(), s = {head: this.head, push: 1, crack: -1}; for (const o of five) o.k = 0
+    for (let t = 0; t < 8200; t += EIGHT) { five.forEach((o, i) => { const u = (t - i * 720) / 3000; o.k = u <= 0 || u >= 1 ? 0 : Math.min(1, u * 4, (1 - u) * 2.6) ** .8 }); if (t === 3000) this.crumbs(3, x, B.y, 40); this.sees(B, s); yield EIGHT } this.lets(B)
+  }
   // One catches fire at a corner. The line creeps up, ash comes off it and falls, the nail stays
   *burns(i) {
     const p = CHARMS[i], long = 5200 + p.long * 46; let n = 0; for (let t = 0; t < long; t += EIGHT, n++) { const k = t / long, burn = Math.max(.012, k < .1 ? k * .45 : .045 + (k - .1) / .9 * .955); this.hangs(i, {burn, t: n}); if (n > 5 && this.any() < .34) this.crumbs(1, p.x + (this.any() - .5) * p.w * .8, p.y + p.long * (1 - burn) + 2); yield EIGHT }
@@ -119,9 +124,9 @@ export class Behind {
   // The blows. A fist: a dull one, one that lifts the stones, one that nearly gets through and then pushes. The seals hold
   *blows(many = 0) {
     const [x, y] = this.open(), one = this.any(); many ||= one < .2 ? 1 : one < .42 ? 2 : 3; const dim = this.quiet, light = dim ? .5 : 1, B = blow(x, y, 1 + Math.floor(this.any() * 90), this.any() < .5 ? 1 : -1, TOP, FOOT), s = {head: this.head, push: 0, crack: 0, gape: 0, glow: 0, blood: 0, dry: 0, dim}
-    const near = CHARMS.map((p, i) => [i, Math.hypot(p.x - x, p.y + p.long / 2 - y)]).filter(([i]) => !this.poses[i].bare).sort((a, b) => a[1] - b[1]).map(a => a[0]), shine = CHARMS.map(() => 0), me = this
-    const shows = () => { this.sees(B, s); for (const i of near) { const lift = Math.round(8 * pull(CHARMS[i], {x, y, push: s.push})) / 8, lit = Math.round(8 * shine[i] * light) / 8, was = this.poses[i]; if ((was.lift || 0) !== lift || (was.lit || 0) !== lit) this.hangs(i, {lift, lit, held: true}) } }
-    const knock = (push, crack, gape, glow, jolt) => { s.push = push; s.crack = Math.max(s.crack, crack); s.gape = Math.max(s.gape, gape); s.glow = glow * light; this.shake = [0, jolt]; this.crumbs(Math.round(4 + push * 9), x, B.y + 2, 30 + 40 * push); shows() }
+    const near = CHARMS.map((p, i) => [i, Math.hypot(p.x - x, p.y + p.long / 2 - y)]).filter(([i]) => !this.poses[i].bare).sort((a, b) => a[1] - b[1]).map(a => a[0]), shine = CHARMS.map(() => 0), me = this; let nail = 0          // each blow drives the nail of the nearest one out by a dot, and the blood draws it back in
+    const shows = () => { this.sees(B, s); for (const i of near) { const lift = Math.round(8 * pull(CHARMS[i], {x, y, push: s.push})) / 8, lit = Math.round(8 * shine[i] * light) / 8, was = this.poses[i], n = i === near[0] ? Math.round(nail) : 0; if ((was.lift || 0) !== lift || (was.lit || 0) !== lit || (was.nail || 0) !== n) this.hangs(i, {lift, lit, nail: n, held: true}) } }
+    const knock = (push, crack, gape, glow, jolt) => { nail = Math.min(3, nail + (jolt > 1 || !nail ? 1 : 0)); s.push = push; s.crack = Math.max(s.crack, crack); s.gape = Math.max(s.gape, gape); s.glow = glow * light; this.shake = [0, jolt]; this.crumbs(Math.round(4 + push * 9), x, B.y + 2, 30 + 40 * push); shows() }
     const ebbs = function* (to, n) { const from = s.push, g = s.glow; for (let k = 1; k <= n; k++) { me.shake = [0, k === 1 ? -1 : 0]; s.push = to + (from - to) * (1 - k / n) ** 1.7; s.glow = g * (1 - .75 * k / n); shows(); yield TWELVE } }
     for (const i of near) this.hangs(i, {held: true}); yield 700          // nothing moves any more, no paper, no light. That comes first
     knock(.34, .16, .1, .3, 1); yield TWELVE; yield* ebbs(.03, 7); yield this.any(620, 1150)
@@ -131,7 +136,7 @@ export class Behind {
       for (let k = 0; k < 25; k++) { s.push = .9 + .13 * k / 25 + .035 * (k % 3 === 0) + .02 * Math.sin(k * 2.3); s.glow = light * (.8 + .2 * soft(k * .4, x)); near.forEach((i, n) => { shine[i] = Math.max(0, Math.min(1, (k - 7 - n * 2.2) / 4)) }); if (k % 7 === 3) this.crumbs(2, x, B.y + 3, 60); shows(); yield TWELVE }          // now it pushes. One seal after the other begins to shine, the nearest first
       for (const [push, jolt] of [[.7, 1], [.74, 0], [.5, 0], [.55, 0], [.38, 0]]) { this.shake = [0, jolt]; s.push = push; near.forEach(i => { shine[i] = 1 }); s.glow *= .85; shows(); yield 1.5 * TWELVE }          // and they press it back, in jerks
     }
-    const from = s.push, open = s.gape, g = s.glow; for (let k = 1; k <= 22; k++) { const u = k / 22; s.blood = Math.min(1, u * 1.15); s.push = Math.max(0, from * (1 - Math.max(0, u - .25) / .6)); s.gape = open * (1 - u * .9); s.glow = g * Math.max(0, 1 - u * 1.4); near.forEach((i, n) => { shine[i] = Math.max(0, Math.min(shine[i], 1.7 - u * 1.8 - n * .02)) }); shows(); yield EIGHT }
+    const from = s.push, open = s.gape, g = s.glow, far = nail; for (let k = 1; k <= 22; k++) { const u = k / 22; nail = far * (1 - u); s.blood = Math.min(1, u * 1.15); s.push = Math.max(0, from * (1 - Math.max(0, u - .25) / .6)); s.gape = open * (1 - u * .9); s.glow = g * Math.max(0, 1 - u * 1.4); near.forEach((i, n) => { shine[i] = Math.max(0, Math.min(shine[i], 1.7 - u * 1.8 - n * .02)) }); shows(); yield EIGHT }
     s.push = s.gape = s.glow = 0; s.blood = 1; for (const dry of [.2, .4, .75]) { s.dry = dry; shows(); yield 900 }
     const scar = {way: B.way.filter(w => w[2] <= s.crack), c: BLOOD[0]}; this.scars.push(scar); near.forEach(i => this.hangs(i, {})); this.lets(B); this.act(this.fades(scar), 50 * S)
   }
