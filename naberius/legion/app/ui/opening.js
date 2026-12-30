@@ -5,7 +5,6 @@ export const PLAYS = false
 import * as eaten from "./eaten.js"
 import {RATE} from "./play.js"
 import {el, slip} from "./dom.js"
-import {fills, drops} from "./ahead.js"
 const {Eaten, W, H, GONE} = eaten
 export const AGAIN = 600e3          // so long after a look he only does the short one
 export const AWAY = 12          // so many pictures it takes when somebody touches him: half a second
@@ -62,5 +61,5 @@ export class Opening {
   get near() { return this.plays && !/^(none|over)$/.test(this.was) }
   // What it needs, painted while he reads: a bite at a time, and only what takes long. When there's nothing to paint, null
   wants(stage) { return this.plays && this.moves && this.made !== stage ? this.makes(stage) : null }
-  *makes(stage) { try { yield* this.eaten.ready(); const brief = this.short; if (!(yield* fills(stage, brief ? "sword-short" : "sword"))) yield* this.moves.paints(stage, brief) } finally { this.made = stage } }
+  *makes(stage) { try { yield* this.eaten.ready(); yield* this.moves.paints(stage, this.short) } finally { this.made = stage } }
 }

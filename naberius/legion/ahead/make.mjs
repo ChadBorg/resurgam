@@ -1,5 +1,5 @@
 // Paints the sheets of his big scenes once and packs them for the app: ../app/ui/ahead-NAME.bin, read by ahead.js there. To be run after anything has changed that one sees in these scenes; tests/legion-app.d/ahead.mjs says when that is so.
-//   node make.mjs [UI [NAME ...]]          UI: the folder of the page, ../app/ui if nothing is said. Without names all of them. About half a minute, no browser
+//   node make.mjs [UI [NAME ...]]          UI: the folder of the page, ../app/ui if nothing is said. Without names all that come along (SHIPS in ahead.js). About half a minute, no browser
 import {readFileSync, writeFileSync, existsSync} from "node:fs"
 import {createHash} from "node:crypto"
 import {deflateSync} from "node:zlib"
@@ -26,5 +26,5 @@ export async function make(ui, name) {
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [ui = new URL("../app/ui", import.meta.url).pathname, ...names] = process.argv.slice(2)
-  for (const name of names.length ? names : Object.keys(BOOKS)) { const t = performance.now(), b = await make(ui, name); if (!b) { console.log(`${name}: isn't there yet, no file`); continue } writeFileSync(`${process.env.OUT || ui}/ahead-${name}.bin`, b.packed); console.log(`${name}: ${b.sheets} sheets, ${(b.plain.length / 1e6).toFixed(1)} MB in memory, ${(b.packed.length / 1e6).toFixed(2)} MB in the app, ${((performance.now() - t) / 1000).toFixed(0)} s`) }
+  const {SHIPS} = await import(pathToFileURL(resolve(ui, "ahead.js"))); for (const name of names.length ? names : SHIPS) { const t = performance.now(), b = await make(ui, name); if (!b) { console.log(`${name}: isn't there yet, no file`); continue } writeFileSync(`${process.env.OUT || ui}/ahead-${name}.bin`, b.packed); console.log(`${name}: ${b.sheets} sheets, ${(b.plain.length / 1e6).toFixed(1)} MB in memory, ${(b.packed.length / 1e6).toFixed(2)} MB in the app, ${((performance.now() - t) / 1000).toFixed(0)} s`) }
 }
