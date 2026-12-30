@@ -76,6 +76,7 @@ export function follows(s) {
 }
 export function rests(s) {
   let o = s; for (const [arm, key] of BOTH) {
+    if (s[arm]?.what === "grasps") { o = {...o, [arm]: {...s[arm], own: unit(s[arm].wrist[0] - s[arm].elbow[0], s[arm].wrist[1] - s[arm].elbow[1]).map(v => Math.round(v * 20) / 20)}}; continue }          // with the gun across his lap it's the same sleeve as when it carries the book, and the move itself says where the elbow is
     const a = s[arm], w = wish(a, s, arm === "armL"); if (!a || !RESTING.on || s.away || !w && !s[key]?.late) continue
     const e = s[key]?.at || (w ? w.to.map(Math.round) : a.elbow), more = {}
     if (w?.own) more.own = a.what === "rests" || a.what === "slide" ? [a.wrist[0] - a.elbow[0], a.wrist[1] - a.elbow[1]].map(Math.round) : [-.985, .174]
