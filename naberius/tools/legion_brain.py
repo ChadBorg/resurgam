@@ -1337,7 +1337,7 @@ class Errand:
             if lie[path][2] or ending(name) not in RUNS and not (ending(name) in TEXT and name.casefold() in names):
                 runs, others = runs + (ending(name) in RUNS), others + (ending(name) not in RUNS)
                 continue
-            with open(path, encoding="utf-8", errors="replace") as f:
+            with open(path, encoding="utf-8-sig", errors="replace") as f:
                 text = f.read(20001)
             hints.append(self.guard.command(text or "#", 20000)[2])
             if len(texts) > 4:
@@ -1387,14 +1387,14 @@ class Errand:
                 raise ValueError(f"{full} isn't there")
             kind, text, hint = ending(full), "", ""
             if kind in SEEN and os.path.isfile(full):         # a script is a command, whoever wrote it: it is read, and held to the same rules
-                with open(full, encoding="utf-8", errors="replace") as f:
+                with open(full, encoding="utf-8-sig", errors="replace") as f:
                     text = f.read(20001)
                 hint = self.guard.command(text or "#", 20000)[2]
             elif kind in RUNS and self.guard.ours(full):
                 raise Refused("that can run, and nobody could read what it does. It lies in the errand's folder, they can start it themselves")
             self._yes(f"{'Start the program' if kind in RUNS else 'Open'} {plain(os.path.basename(full), 80)} on the PC's screen?", plain(full, 600) + (f"\n{text}" if text else ""), hint)
             if text:
-                with open(full, encoding="utf-8", errors="replace") as f:
+                with open(full, encoding="utf-8-sig", errors="replace") as f:
                     if f.read(20001) != text:
                         raise ValueError("it has changed while the question stood, so it wasn't started. Look at it, then ask again")
         if not hasattr(os, "startfile"):
