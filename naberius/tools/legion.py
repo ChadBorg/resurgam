@@ -544,7 +544,11 @@ def cap(text):
 
 def told(text, most):
     """The beginning of what a yes is asked for. What is left out is said, for the yes counts for all of it."""
-    return text if len(text) <= most else f"{text[:most].rstrip()}\n... and {len(text) - len(text[:most].rstrip())} more letters that aren't shown here"
+    if len(text) <= most:
+        return text
+    start = text[:most].rstrip()
+    left = len(text) - len(start)
+    return f"{start}\n... and {'1 more letter that isn' if left == 1 else f'{left} more letters that aren'}'t shown here"
 
 
 def brief(text, most):

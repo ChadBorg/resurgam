@@ -75,7 +75,11 @@ def plain(text, most=0):
 
 def shown(text, most):
     """The beginning of something a yes is asked for. What is left out is said: nobody may think they have read all of it."""
-    return text if len(text) <= most else f"{text[:most].rstrip()}\n... and {len(text) - len(text[:most].rstrip())} more letters that aren't shown here"
+    if len(text) <= most:
+        return text
+    start = text[:most].rstrip()
+    left = len(text) - len(start)
+    return f"{start}\n... and {'1 more letter that isn' if left == 1 else f'{left} more letters that aren'}'t shown here"
 
 
 def secret(name, folder=False):
@@ -1313,7 +1317,7 @@ class Errand:
             out.append(f"{UNSEEN.sub('?', path)} | {plain(hit, 240)}")
             if len(out) >= 60:
                 break
-        note = (" I didn't get through everything in a minute; name a folder." if self.unfinished else "") + (f" {skipped} files are only in OneDrive and weren't searched." if skipped else "")
+        note = (" I didn't get through everything in a minute; name a folder." if self.unfinished else "") + (f" {'1 file is' if skipped == 1 else f'{skipped} files are'} only in OneDrive and {'was' if skipped == 1 else 'were'}n't searched." if skipped else "")
         return INSIDE + "\n".join(out) + note if out else "No file has that in it." + note
 
     def do_read_document(self, a):
