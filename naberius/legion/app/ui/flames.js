@@ -1,7 +1,7 @@
 // The small flames on the candles, as real ones behave: the foot stays on the wick and the whole drop leans from there, the tip comes last. Calm it only breathes.
 // In a draught it leans, gets long and thin, ducks, comes back past its middle and settles. Every flame has a weight, a size and a mood of its own, and feels the air where it stands.
 import {MAT as M, Sheet, grain, soft} from "./paint.js"
-import {GROUPS, gust} from "./candles.js"
+import {GROUPS, gust, sliced} from "./candles.js"
 // How a flame stands on its wick: a drop, widest a third of the way up, that comes to a point at both ends. 1 is the edge, 4 the core. Real ones side by side are never the same, so there are four:
 // calm and slender, leaning to the right, leaning to the left, and a low broad one that nearly drowns in its own wax. The foot is the last row and stands on the wick
 const FORMS = {
@@ -58,7 +58,7 @@ export class Air {
     if (n >= this.next) { this.next = this.after(6, 15); const small = this.rand() < .4, dir = this.rand() < .5 ? -1 : 1; if (!life.held && !life.asleep) this.blows(small ? {x: this.cx + (this.rand() - .5) * 190, y: this.gy - 20 - 40 * this.rand(), k: .55 + .25 * this.rand(), far: 70, fast: 4, long: 8 + 8 * this.rand()} : {x: dir > 0 ? this.cx - 135 : this.cx + 135, dir, k: .55 + .38 * this.rand(), long: 9 + 16 * this.rand(), fast: 5 + 4 * this.rand(), far: 330}) }
     if (s.tear && !this.tore) this.blows({x: this.cx + s.tear.x, y: this.gy + s.tear.y, k: 1, long: 9, fast: 8, far: 230}); this.tore = !!s.tear
     const wings = []; for (const b of life.flock) { if (b.mode !== "fly") { this.were.delete(b.i); continue } const x = this.cx + b.x, y = this.gy + b.y, w = this.were.get(b.i); if (w) wings.push([x, y, clamp((x - w[0]) * .17, -1.1, 1.1), Math.abs(y - w[1]) * .05]); this.were.set(b.i, [x, y]) }
-    groups.forEach((g, i) => { const own = (s.tint && s.tint[i] || 0) > .5, push = s.draught && s.draught[i] || 0; for (const f of g) {
+    groups.forEach((g, i) => { if (s.cut || g.cut) { g.cut = !!s.cut; g.forEach((f, k) => { const c = sliced(i, k, s.cut), n = c && !c.top ? c.sunk : 0; f.y += n - (f.sunk || 0); f.sunk = n }) } const own = (s.tint && s.tint[i] || 0) > .5, push = s.draught && s.draught[i] || 0; for (const f of g) {
       let a = this.feels(f) + Math.sign(push) * (Math.abs(push) > 1.5 ? .95 : .42 * Math.abs(push)), spark = false, low = false; f.gust = null
       for (const [x, y, vx, vy] of wings) { const d = Math.hypot(f.x - x, (f.y - y) * 1.2); if (d < 44) a += (vx + Math.sign(f.x - x) * vy) * (1 - d / 44) }
       const w = s.wicks && s.wicks[i + "," + g.indexOf(f)]; f.out = w === "out"; const [bx, by] = s.blow || [-9, -60], b = s.wind >= 0 ? gust(s.wind, f.x - this.cx - bx, f.y + 3 - this.gy - by, f.seed) : null
@@ -69,9 +69,9 @@ export class Air {
   // What a group gives: one sees it on wax, floor and wall. It follows its flames, but slower, as light in a big room does: never a jump. When he slams the book it follows the wind itself, at once
   shines(g, l) {
     const sum = how => g.reduce((a, f) => a + how(f), 0) / g.length
-    if (g.some(f => f.gust)) { l.k = sum(f => f.gust ? f.gust.light : 1); l.x = 2 * sum(f => f.gust ? f.gust.lean : 0); l.y = 0; return }
+    if (g.some(f => f.gust)) { l.k = sum(f => f.gust ? f.gust.light : 1); l.x = 2 * sum(f => f.gust ? f.gust.lean : 0); l.y = 0 - sum(f => f.sunk || 0); return }
     const lean = sum(f => f.lean), blown = ramp((Math.abs(lean) - .12) / .36), to = 1 + GAIN * (sum(f => f.h / f.own) - 1) * (1 - blown) - LOST * blown, x = clamp(WIDE * sum(f => f.spark ? 0 : f.lean * Math.max(3, f.high - 1) * .92), -14, 14)
-    l.k += clamp((to - l.k) * .3, -SLOW, SLOW); l.x += clamp((x - l.x) * .25, -.65, .65); l.y += clamp((sum(f => (f.h - 1) * REST[f.size]) - l.y) * .3, -.5, .5)
+    l.k += clamp((to - l.k) * .3, -SLOW, SLOW); l.x += clamp((x - l.x) * .25, -.65, .65); l.y += clamp((sum(f => (f.h - 1) * REST[f.size] - (f.sunk || 0)) - l.y) * .3, -.5, .5)
   }
   // One flame, one moment: pulled up by its own heat, pushed by the air, and it can't stop at once
   one(f, a, size, spark, low, up = 1) {
