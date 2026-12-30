@@ -6,7 +6,7 @@ import {smith, parts, FIST} from "./smith.js"
 import {GUN, wretch} from "./wretch.js"
 import {CX, GY, LIE} from "./scene.js"
 import {returns} from "./errand.js"
-import {fuses} from "./fused.js"
+import {fuses, HOLDS} from "./fused.js"
 const {GEM} = parts, R = Math.PI / 180, mix = (a, b, k) => a.map((v, i) => lerp(v, b[i], k)), sum = (a, b) => [a[0] + b[0], a[1] + b[1]], near = (v, n) => Math.round(v * n) / n, turned = ([x, y], a) => [x * Math.cos(a * R) - y * Math.sin(a * R), x * Math.sin(a * R) + y * Math.cos(a * R)]
 //   a number that goes from place to place: [[moment, number], ...]
 const keys = (l, t) => { let i = 0; while (i < l.length - 1 && l[i + 1][0] <= t) i++; if (t <= l[0][0]) return l[0][1]; if (i === l.length - 1) return l[i][1]; return lerp(l[i][1], l[i + 1][1], (t - l[i][0]) / (l[i + 1][0] - l[i][0])) }
@@ -62,7 +62,8 @@ const poses = (a, list, t) => {
   let i = 0; while (i < list.length - 1 && list[i + 1][0] <= t) i++; const [t0, w, what, o] = list[i], n = list[i + 1] || list[i], k = n[0] > t0 ? clamp((t - t0) / (n[0] - t0), 0, 1) : 0, both = what === n[2], wrist = both ? mix(w, n[1], k) : w, as = (p, q) => Math.round(q * lerp(o[p] || 0, both ? n[3][p] || 0 : o[p] || 0, k)) / q
   Object.assign(a, {what, free: what !== "lie", wrist: [...wrist], elbow: both && (o.elbow || n[3].elbow) ? mix(o.elbow || joint(w, o), n[3].elbow || joint(n[1], n[3]), k) : o.elbow ? [...o.elbow] : joint(wrist, o), how: as("how", 5), roll: as("roll", 1), out: 0, tap: -1, wide: 0, half: 0, loose: 0, turns: 1, whole: 0, gun: null})
 }
-const CATCHES = {what: "staff", free: false, whole: 1, elbow: [58, -57], tap: -1, wide: 0, half: 0, loose: 0, roll: 0, how: 0, out: 0, turns: 0, gun: null}
+//   as fuses() holds it (HOLDS), so it stays one arm
+const CATCHES = {what: "staff", free: false, whole: 1, elbow: HOLDS.elbow, tap: -1, wide: 0, half: 0, loose: 0, roll: 0, how: 0, out: 0, turns: 0, gun: null}
 const sounds = (me, t) => {
   if (t === TUGS[0]) me.onSound?.("ribs", .9); if (t === TUGS[1] || t === TUGS[2]) me.onSound?.("cloth", .9); if (TUGS.includes(t)) me.onSound?.("coils", .4)
   if (t === GULPS[0]) me.onSound?.("splinter", 1); if (t === GULPS[1]) me.onSound?.("ribs", 1); if (t === GULPS[2]) me.onSound?.("wet", 1); if (GULPS.includes(t)) { me.onSound?.("squelch", 1); me.onFeel?.("thud") }
@@ -87,7 +88,7 @@ export function* crosses(me, g, {called = () => false} = {}) {
       s.event = null; s.act = {right: !air, behind: back, before: over, lamps: [{x: Math.round(X), y: Math.round(Y), z: 12, r: 28, k: (air ? .3 : .5) * gem, own: 1}, {x: -70, y: -40, z: 40, r: 70, k: 1.1 * (1 - full)}]}
     } else { s.act = null; const o = {cock: 1, gem: 1, crack: clamp((t - BREAKS) / 4, 0, 1), load: 6}, y = DIPS[t - CATCH] || 0; s.event = {key: "caught" + t, make: () => stands(o, y), once: true} }
     if (t < THROW) { const a = 4 * R, w = [g.grip[0] + 16 * Math.cos(a), g.grip[1] + 16 * Math.sin(a)]; Object.assign(A, {what: "cramp", free: true, how: 2, out: 0, roll, wrist: w, elbow: joint(w)}) } else poses(A, RIGHT, t)
-    if (t < CATCH) poses(L, LEFT, t); else Object.assign(L, CATCHES, {wrist: [75, -63 + (DIPS[t - CATCH] || 0)]})
+    if (t < CATCH) poses(L, LEFT, t); else Object.assign(L, CATCHES, {elbow: [...HOLDS.elbow], wrist: [HOLDS.wrist[0], HOLDS.wrist[1] + (DIPS[t - CATCH] || 0)]})
     // his near head turns to what the other hand holds now, and only then
     const turns = ease.both(clamp((t - CATCH - 2) / 8, 0, 1)); sounds(me, t); Object.assign(l, {look: -1, lid: near(lerp(.3, .5, turns), 10), ear: 0, x: 0, y: 0, tip: Math.round(-12 * turns), jaw: 0}); m.look = -1; m.down = t < FULL ? .6 : t < THROW ? .4 : .2; m.lid = .2; s.hush = .45; s.hop = t === CATCH ? 1 : 0; s.chest = 0
     yield 1
@@ -102,7 +103,7 @@ export function* crosses(me, g, {called = () => false} = {}) {
       over.push({key: "quick" + i, make: () => smith("three", {aim, from: [8, 0], air: 1, cock: 1, gem: 1, load: 6}), x: p[0], y: p[1], once: true}); if (from.two + v < 118) over.push({key: "qskin" + i, make: () => eaten(black(), [X, Y], from.two + v, 5, PALE), x: 0, y: 0, once: true}); if (from.one + v < 62) over.push({key: "qdress" + i, make: () => eaten(dress, seat, from.one + v, 3), x: X - seat[0], y: Y - seat[1], once: true})
       s.event = null; s.act = {right: false, behind: [], before: over, lamps: [{x: Math.round(X), y: Math.round(Y), z: 12, r: 28, k: .5, own: 1}]}
     }
-    const home = clamp(k * 1.2, 0, 1); Object.assign(A, {what: home < .7 ? "swing" : "lie", free: home < 1, how: 0, out: 0, roll: 0, loose: 0, wrist: mix(from.R, LIE.wrist, home), elbow: mix(from.r, LIE.elbow, home)}); if (done) Object.assign(L, CATCHES, {wrist: [75, -63]}); else Object.assign(L, {what: "cramp", free: true, whole: 0, how: -.6, out: 0, roll: 80, turns: 1, wrist: mix(from.L, [75, -63], z), elbow: mix(from.l, [58, -57], z)})
+    const home = clamp(k * 1.2, 0, 1); Object.assign(A, {what: home < .7 ? "swing" : "lie", free: home < 1, how: 0, out: 0, roll: 0, loose: 0, wrist: mix(from.R, LIE.wrist, home), elbow: mix(from.r, LIE.elbow, home)}); if (done) Object.assign(L, CATCHES, {elbow: [...HOLDS.elbow], wrist: [...HOLDS.wrist]}); else Object.assign(L, {what: "cramp", free: true, whole: 0, how: -.6, out: 0, roll: 80, turns: 1, wrist: mix(from.L, HOLDS.wrist, z), elbow: mix(from.l, HOLDS.elbow, z)})
     if (i === 1) me.onSound?.("cloth", .6); if (done) { me.onSound?.("locks", .8); me.onFeel?.("tap") } l.tip = Math.round(-12 * k); s.hop = 0; yield 1
   }
 }
