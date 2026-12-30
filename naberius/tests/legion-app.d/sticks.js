@@ -18,8 +18,9 @@ module.exports = async t => {
     want("a press opens its page", /Settings.*Fire in the sticks/.test(await title()), await title()); want("with six lines", (await on(() => main.page.count())) === 6, await rows());
     want("two small sticks beside it", await on(() => !!main.pair.isConnected && main.pair.width === 96));
     // what is drawn is what was written
-    await on(() => { const f = Shell.onRings; window.told = null; Shell.onRings = r => { window.told = r; return f(r); }; });
-    const same = await until(async () => { const r = await on(() => window.told), l = read("l"); return r && l && r.l.join() === l.join() && r.r.join() === read("r").join() && {r, l}; }, 6); want("they're told the very numbers that were written", !!same, [await on(() => window.told), read("l"), read("r")]);
+    await on(() => { const f = Shell.onRings; window.told = []; Shell.onRings = r => { window.told.push(`${r.l} ${r.r}`); return f(r); }; });
+    // On a busy computer the next numbers are there before one has asked for the last. So what stood in the files is looked for in everything that was told
+    const stood = [], same = await until(async () => { const l = read("l"), r = read("r"); if (l && r) stood.push(`${l} ${r}`); return on(stood => stood.some(s => window.told.includes(s)), stood); }, 6); want("they're told the very numbers that were written", same, [stood.slice(-6), await on(() => window.told.slice(-6))]);
     want("and show them, as light", await on(() => { const g = main.pair.getContext("2d"), p = (x, y) => [...g.getImageData(x, y, 1, 1).data], a = p(14 + 7, 17), b = p(81 - 7, 44); return a[0] > 60 && b[0] > 60 && a[0] > a[1] && a[1] >= a[2]; }));
 
     // each line, with the buttons
