@@ -79,9 +79,9 @@ export function* lights(base, stars = true) {
   { const p = disc(-14, DISC[2]); for (let j = 0; j < p.n; j++) for (let i = 0; i < p.n; i++) { const v = p.o[j * p.n + i], x = DISC[0] + i - p.m, y = DISC[1] + j - p.m, k = y * UW + x; if (v !== 255 && y >= 0 && !d[k * 4 + 3]) o[k] = MOON[v] } } return o
 }
 export const lit = (base, what = [], stars = true) => { const g = lights(base, stars); let r = g.next(); while (!r.done) r = g.next(); for (const w of what) lay(r.value, ...w); return r.value }
-// One piece laid in, lit as it stands there
-export function lay(o, p, X, Y, {flip = false, ink = INK, air = 0, dim = 0, mask = null, under = null, k = 9} = {}) {
-  const d = p.data, born = p.born; X = R(X); Y = R(Y); for (let b = 0; b < p.h; b++) { const y = Y + b - p.oy; if (y < 0 || y >= UH) continue; for (let a = 0; a < p.w; a++) { const i = (b * p.w + a) * 4; if (!d[i + 3] || born && born[i >> 2] > k) continue; const x = X + (flip ? p.ox - a - 1 : a - p.ox); if (x < 0 || x >= UW || under && !under(x, y)) continue; const v = level(x, y, (d[i + 1] / 127.5 - 1) * (flip ? -1 : 1), d[i + 2] / 127.5 - 1, (d[i + 3] - 128) / 16, air) - dim, m = d[i]; o[y * UW + x] = ink[m * 8 + (m === M.eye ? 5 : clamp(v | 0, 0, 7))]; if (mask) mask[y * UW + x] = 1 } } return o
+// One piece laid in, lit as it stands there. dim: so much darker, eyes: how far they glow, whatever the light does
+export function lay(o, p, X, Y, {flip = false, ink = INK, air = 0, dim = 0, mask = null, under = null, k = 9, eyes = 5} = {}) {
+  const d = p.data, born = p.born; X = R(X); Y = R(Y); for (let b = 0; b < p.h; b++) { const y = Y + b - p.oy; if (y < 0 || y >= UH) continue; for (let a = 0; a < p.w; a++) { const i = (b * p.w + a) * 4; if (!d[i + 3] || born && born[i >> 2] > k) continue; const x = X + (flip ? p.ox - a - 1 : a - p.ox); if (x < 0 || x >= UW || under && !under(x, y)) continue; const v = level(x, y, (d[i + 1] / 127.5 - 1) * (flip ? -1 : 1), d[i + 2] / 127.5 - 1, (d[i + 3] - 128) / 16, air) - dim, m = d[i]; o[y * UW + x] = ink[m * 8 + (m === M.eye ? eyes : clamp(v | 0, 0, 7))]; if (mask) mask[y * UW + x] = 1 } } return o
 }
 // ---- his bones. 0,0 is the ground between his feet, as in all drawings of him
 const turned = (deg, x, y, d = 1) => { const a = deg * Math.PI / 180, c = Math.cos(a), n = Math.sin(a); return p => p.map(([u, v]) => [x + d * (u * c - v * n), y + u * n + v * c]) }
