@@ -10,7 +10,7 @@ const REST = {
   struck: {left: {tip: -8, x: -1, y: 3, jaw: .8}, mid: {look: 1, down: 0, x: 0, y: 4, tip: -8, jaw: 1}, right: {tip: 12, x: 0, y: 3, jaw: .8}, armR: {elbow: [76, -88], wrist: [90, -78], what: "case", sleeve: "leans"}, book: {x: 92, y: -71, lean: -12}, hem: 3},
   spent: {left: {tip: -10, x: 0, y: 0, jaw: 0}, mid: {look: 1, down: 1, x: 2, y: 2, tip: -6, jaw: 0}, right: {tip: 8, x: 0, y: 0, jaw: 0}, armR: {elbow: [60, -56], wrist: [64, -43], what: "case", sleeve: "hangs"}, book: {x: 64, y: -35, lean: 0}, hem: 0}}
 // The blade's way in the cut. k: 1 when it begins, 0 when it's through. His fist comes down on the same round line, so the bow it leaves behind and the pictures before it are one movement
-const FROM = -137, DOWN = [4, -60], THROUGH = [88, 151], bowed = k => ({aim: 189 + FROM * k, at: [THROUGH[0] - DOWN[0] * k ** 1.3, THROUGH[1] + DOWN[1] * k ** 1.3], away: 1 - .15 * k, sweep: k < .7 ? {from: FROM, shift: DOWN, rest: k} : null})
+const FROM = -137, DOWN = [1, -70], THROUGH = [85, 161], bowed = k => ({aim: 189 + FROM * k, at: [THROUGH[0] - DOWN[0] * k ** 1.3, THROUGH[1] + DOWN[1] * k ** 1.3], away: 1 - .15 * k, sweep: k < .7 ? {from: FROM, shift: DOWN, rest: k} : null})
 // What's left of the bow in the pictures after it: it stays where it was, his fist goes on
 const LEFT = gone => ({from: FROM, shift: DOWN, aim: 189, at: THROUGH, gone})
 // n: the picture. to: which stance he is on the way to; go: how far his feet, his hips and what is above them have come, in twenty-fourths. at, elbow: where his fist and his elbow are in the picture. aim: where the blade points, 0 to the left, 90 up, 180 to the right. away: how much of its length one sees. lamp: up there it's dark, only the stone in the sword lights his hand
@@ -22,13 +22,13 @@ export const KEYS = [
   {n: 22, to: "loaded>struck", go: [0, 0, 0], at: [81, 39], elbow: [67, 86], aim: 24, away: .56, view: "long", sleeve: "reach", behind: true, lamp: 1.6},
   {n: 24, to: "loaded>struck", go: [16, 8, 0], at: [81, 39], elbow: [66, 87], aim: 24, away: .56, view: "long", sleeve: "reach", behind: true, lamp: 1.6},
   {n: 25, to: "loaded>struck", go: [24, 17, 1], at: [82, 51], elbow: [59, 95], aim: 31, away: .65, view: "long", sleeve: "reach", lamp: 1.6},
-  {n: 26, to: "loaded>struck", go: [24, 22, 9], at: [84, 84], elbow: [50, 111], aim: 52, away: .85, view: "long", sleeve: "reach", lamp: .8},
-  {n: 27, to: "loaded>struck", go: [24, 24, 16], elbow: [44, 121], view: "long", sleeve: "folds", lamp: 1.1, ...bowed(.62)},
-  {n: 28, to: "loaded>struck", go: [24, 24, 21], elbow: [43, 131], view: "long", sleeve: "folds", lamp: 1.1, ...bowed(.27)},
-  {n: 29, to: "loaded>struck", go: [24, 24, 24], elbow: [48, 134], view: "long", sleeve: "folds", lamp: 1.1, ...bowed(0)},
-  {n: 30, sweep: LEFT(.5), to: "struck>spent", go: [24, 7, 8], at: [79, 151], elbow: [47, 127], aim: 202, away: 1, view: "long", sleeve: "folds", lamp: 1.1},
-  {n: 31, sweep: LEFT(.8), to: "struck>spent", go: [24, 16, 18], at: [66, 145], elbow: [45, 119], aim: 210, away: 1, view: "over", sleeve: "folds", lamp: 1.1},
-  {n: 32, to: "struck>spent", go: [24, 24, 24], at: [61, 143], elbow: [42, 114], aim: 211.5, away: 1, view: "over", sleeve: "folds", lamp: 1.1, stands: 1}]
+  {n: 26, to: "loaded>struck", go: [24, 22, 9], at: [84, 84], elbow: [53, 118], aim: 52, away: .85, view: "long", sleeve: "reach", lamp: .8},
+  {n: 27, to: "loaded>struck", go: [24, 24, 16], elbow: [35, 118], view: "cut", sleeve: "folds", lamp: 1.1, ...bowed(.62)},
+  {n: 28, to: "loaded>struck", go: [24, 24, 21], elbow: [39, 125], view: "cut", sleeve: "folds", lamp: 1.1, ...bowed(.27)},
+  {n: 29, to: "loaded>struck", go: [24, 24, 24], elbow: [50, 117], view: "cut", sleeve: "folds", lamp: 1.1, ...bowed(0)},
+  {n: 30, sweep: LEFT(.5), to: "struck>spent", go: [24, 7, 8], at: [77, 158], elbow: [52, 113], aim: 199, away: 1, view: "cut", sleeve: "folds", lamp: 1.1},
+  {n: 31, sweep: LEFT(.8), to: "struck>spent", go: [24, 16, 18], at: [68, 154], elbow: [53, 111], aim: 206, away: 1, view: "over", sleeve: "folds", lamp: 1.1},
+  {n: 32, to: "struck>spent", go: [24, 24, 24], at: [66, 152], elbow: [52, 110], aim: 207, away: 1, view: "over", sleeve: "folds", lamp: 1.1, stands: 1}]
 export const STILL = 29          // the picture in which the blade is through
 // The same for any picture between them, as the scene wants to have it
 export function stroke(n) {
