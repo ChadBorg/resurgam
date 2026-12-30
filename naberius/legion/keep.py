@@ -135,7 +135,7 @@ class Swap:
     def __init__(self, app, folder, port=None, steady=STEADY, pause=3):
         self.app, self.folder, self.at, self.steady, self.pause = app, folder, os.path.join(folder, "updates"), steady, pause
         self.port = port or read(os.path.join(folder, "settings.json")).get("port", 47632)
-        self.mine = self.only()
+        self.mine, self.born = self.only(), time.monotonic()
 
     def only(self):
         """Of two keepers only one may touch anything."""
@@ -179,33 +179,59 @@ class Swap:
         if not self.mine or not what or what["number"] <= number(self.app) or what["number"] in never:
             shutil.rmtree(self.path("new"), ignore_errors=True)
             return
-        n, names = what["number"], [name[3:] for name in what["files"] if name.startswith("pc/")]
+        self.bring(self.path("new"), what["number"], [name[3:] for name in what["files"] if name.startswith("pc/")], never)
+
+    def bring(self, new, n, names, never):
+        """Out of that folder into Legion's own. True if it is in."""
         try:
             # its own keeper has to run here, or nothing would start at the next sign-in
-            said = subprocess.run([sys.executable, "-I", self.path("new", "keep.py"), "check"], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60, creationflags=HIDDEN).stdout
+            said = subprocess.run([sys.executable, "-I", os.path.join(new, "keep.py"), "check"], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60, creationflags=HIDDEN).stdout
             if said.strip() != f"keeper {n}":
-                self.note(never=never + [n]); shutil.rmtree(self.path("new"), ignore_errors=True)
+                self.note(never=never + [n]); shutil.rmtree(new, ignore_errors=True)
                 return self.log(f"{called(n)} doesn't run on this PC. It stays out")
-            shutil.rmtree(self.path("old"), ignore_errors=True)
-            os.makedirs(self.path("old"), exist_ok=True)
-            have = [name for name in os.listdir(self.app) if os.path.isfile(os.path.join(self.app, name)) and not name.endswith(".part")]
-            for name in have:
-                with open(os.path.join(self.app, name), "rb") as f:
-                    safe(self.path("old", name), f.read())
-            about = {"number": n, "added": [name for name in names if name not in have], "later": 0}
-            self.note("trial", step="trial", **about); self.note("back", step="back", **about, never=never + [n]); self.note("over", step="", never=never + [n])
+            now, there = self.now(), [name for name in os.listdir(self.app) if os.path.isfile(os.path.join(self.app, name)) and not name.endswith(".part")]
+            if now["step"] == "trial" and os.path.exists(self.path("old", "legion.py")):          # what is there hasn't proven itself yet: the way back still leads to the one before
+                have = os.listdir(self.path("old"))
+            else:
+                have = there
+                shutil.rmtree(self.path("old"), ignore_errors=True)
+                os.makedirs(self.path("old"), exist_ok=True)
+                for name in have:
+                    with open(os.path.join(self.app, name), "rb") as f:
+                        safe(self.path("old", name), f.read())
+            about = {"number": n, "added": [name for name in dict.fromkeys(there + names) if name not in have], "later": 0}
+            self.note("trial", step="trial" if "legion.py" in have else "", **about)          # with nothing before it, there is no way back
+            self.note("back", step="back", **about, never=never + [n]); self.note("over", step="", never=never + [n])
             self.note(step="in", **about)
         except (OSError, subprocess.SubprocessError) as problem:
             return self.later(n, problem)
         try:
             for name in names:
-                move(self.path("new", name), os.path.join(self.app, name))
+                move(os.path.join(new, name), os.path.join(self.app, name))
+            for name in {"version.json", "version.txt"} & {*there} - {*names}:         # or it would take itself for the one before
+                move(os.path.join(self.app, name), os.path.join(new, name + ".part"))
             move(self.path("trial.json"), self.path("now.json"))
         except OSError as problem:
-            self.home()
+            self.home(patient=new == self.path("new"))
             return self.later(n, problem)
-        shutil.rmtree(self.path("new"), ignore_errors=True)
+        shutil.rmtree(new, ignore_errors=True)
         self.log(f"{called(n)} is in. Now it has to show that it runs")
+        return True
+
+    def take(self, new):
+        """The setup brings one, with nobody keeping Legion meanwhile. The same way, only that the person decides which: also the same again, or one that didn't run before."""
+        if self.now()["step"] in ("in", "back") and not self.home(patient=False):
+            return False
+        self.mend()
+        os.makedirs(self.app, exist_ok=True)
+        return self.bring(new, number(new), [name for name in os.listdir(new) if os.path.isfile(os.path.join(new, name))], self.now()["never"])
+
+    def out(self):
+        """The setup takes it out again. That number may be tried another time."""
+        if not self.now()["step"]:
+            return False
+        self.note(step="back")              # from here on it is gone through to the end, also after a power cut
+        return self.home(patient=False)
 
     def later(self, n, problem):
         self.log(f"{called(n)} couldn't be put in ({type(problem).__name__}). The old one stays, and it is tried again in an hour")
@@ -213,13 +239,16 @@ class Swap:
         with contextlib.suppress(OSError):
             self.note(later=time.time() + 3600)
 
-    def home(self, why=""):
-        """Back, however long something holds on to one of the files."""
+    def home(self, why="", patient=True):
+        """Back, however long something holds on to one of the files. Not patient: else the next keeper goes on with it."""
         while True:
             try:
-                return self.back(why)
+                self.back(why)
+                return True
             except OSError as problem:
                 self.log(f"the way back waits: {type(problem).__name__}")
+                if not patient:
+                    return False
                 time.sleep(10)
 
     def back(self, why=""):
@@ -250,16 +279,19 @@ class Swap:
             return {}
 
     def watch(self, p):
-        """The first ten minutes of a new one. Why it can't stay, or nothing."""
-        n, begun, missed = self.now()["number"], time.monotonic(), 0
-        while time.monotonic() - begun < self.steady or missed:
+        """The first ten minutes of a new one, in which the PC is awake. Why it can't stay, or nothing."""
+        n, last, awake, missed = self.now()["number"], time.monotonic(), 0, 0
+        most = 100 if last - self.born < self.steady else 20         # the keeper comes with the sign-in, and then everything is slow
+        while awake < self.steady or missed:
             missed = 0 if self.hello().get("number") == n else missed + 1
-            if missed >= 20:
+            most = most if missed else 20
+            if missed >= most:
                 return "didn't answer"
             for _ in range(6):
                 if p.poll() is not None:
                     return "" if p.returncode == 0 and self.hello().get("legion") else "broke off"          # it only may end by itself when there is another one
                 time.sleep(self.pause / 6)
+                now = time.monotonic(); awake += min(now - last, 2 * self.pause); last = now          # a longer gap: the PC slept
         with contextlib.suppress(OSError):
             self.note(step="", number=0)
             shutil.rmtree(self.path("old"), ignore_errors=True)
@@ -305,6 +337,16 @@ def keep(command, folder, pauses=PAUSES, steady=STEADY, wait=time.sleep, swap=No
         wait(pauses[min(max(tries - 1, 0), len(pauses) - 1)])
 
 
+def by_hand(what, app, folder):
+    """For the setup, which has stopped Legion before: "in" brings in what lies beside this file, "out" is the way back. Whether it's done."""
+    for _ in range(20):
+        swap = Swap(app, folder)
+        if swap.mine:                       # Windows takes a moment to let go of what a stopped keeper held
+            return swap.take(HERE) if what == "in" else swap.out()
+        time.sleep(.25)
+    return False
+
+
 def check():
     """A new keeper shows what it can before it is let in, in a folder of its own: nobody would be there to bring the old one back. It mends a swap that was cut off, and starts again what breaks off."""
     with tempfile.TemporaryDirectory() as at:
@@ -322,5 +364,7 @@ def check():
 if __name__ == "__main__":
     if sys.argv[1:] == ["check"]:       # the old one asks whether this one runs here at all
         print("keeper" if check() else "no keeper", number(HERE)); sys.exit()
+    if sys.argv[1:2] in (["in"], ["out"]):
+        print("done" if by_hand(*sys.argv[1:4]) else "not done"); sys.exit()
     base = os.environ.get("NABERIUS_LEGION") or os.path.join(os.environ.get("LOCALAPPDATA") or os.path.expanduser(r"~\AppData\Local"), "Naberius", "Legion")
     keep([sys.executable, "-I", os.path.join(HERE, "legion.py"), "run"], base, swap=Swap(HERE, base))

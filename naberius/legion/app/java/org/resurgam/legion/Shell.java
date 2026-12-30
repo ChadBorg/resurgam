@@ -620,6 +620,11 @@ final class Shell implements Carrier.Home {
                 : to.startsWith("app:") ? "It's here now, in Download, Legion." : "It's on " + (to.startsWith("box:") ? "your PC" : to.startsWith("go:") ? "your Go" : "your Thor") + " now.");
     }
 
+    @Override public void forget(String id) {
+        jobs.forget(id);
+        all("forgot", new JSONArray().put(id), 0);
+    }
+
     private void set(boolean online, String why) {
         synchronized (this) {
             this.online = online;
@@ -917,11 +922,11 @@ final class Shell implements Carrier.Home {
 
     private JSONObject repeat(String id) {
         if (!id.matches("[0-9a-z]{8,40}")) return Text.object("status", 400, "problem", "call", "words", "");
+        if (carrier.retry(id, true)) return Text.object("status", 200);
         JSONObject job = jobs.get(id);
         if (job != null && job.has("opens")) {
             carrier.open(job.optString("from"), false);
-            jobs.forget(id);
-            all("forgot", new JSONArray().put(id), 0);
+            forget(id);
             return Text.object("status", 200);
         }
         long since = turn();

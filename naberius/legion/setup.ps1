@@ -120,15 +120,25 @@ function Switch-Folder([string]$new, [string]$now) {
         Remove-Folder "$now.old"
         Invoke-Stubborn { Move-Item -LiteralPath $now -Destination "$now.old" -ErrorAction Stop }
     }
-    Invoke-Stubborn { Move-Item -LiteralPath $new -Destination $now -ErrorAction Stop }
+    try { Invoke-Stubborn { Move-Item -LiteralPath $new -Destination $now -ErrorAction Stop } } catch { Undo-Switch $now; throw }
 }
 
 function Undo-Switch([string]$now) {
+    # Never a moment longer without one than Windows needs for two names
     if (Test-Path -LiteralPath "$now.old") {
-        Remove-Folder $now
+        Remove-Folder "$now.off"
+        if (Test-Path -LiteralPath $now) { Invoke-Stubborn { Move-Item -LiteralPath $now -Destination "$now.off" -ErrorAction Stop } }
         Invoke-Stubborn { Move-Item -LiteralPath "$now.old" -Destination $now -ErrorAction Stop }
+        try { Remove-Folder "$now.off" } catch { Say 'Some old files stay until the next update.' }
     }
 }
+
+function Lock-Setup($at) {
+    # Only one setup at a time changes anything. When one is cut off, Windows lets go of the file, but it stays there and tells the next one
+    try { [IO.File]::Create((Join-Path $at.base 'setup.lock')) } catch { throw 'Another window is changing Legion right now. Wait until that one is done.' }
+}
+
+function Unlock-Setup($lock) { $lock.Dispose(); Remove-Item -LiteralPath $lock.Name -Force -ErrorAction SilentlyContinue }
 
 # ---------------------------------------------------------------- starting and stopping
 function Get-Running($at) {
@@ -190,6 +200,29 @@ function Show-Trouble($at) {
             Get-Content -LiteralPath $file -Tail 8 -Encoding UTF8 | ForEach-Object { Say "  $_" 'DarkGray' }
         }
     }
+}
+
+function Get-Step($at) {
+    # How far keep.py is with a new version: in, trial, back, or nothing
+    try { ([IO.File]::ReadAllText((Join-Path $at.state 'updates/now.json')) | ConvertFrom-Json).step } catch { return }
+}
+
+function Move-Legion($at, [string]$way, [string]$from) {
+    # keep.py changes the files one by one, so there is always a Legion that starts, whenever the power goes. False: nothing is changed
+    (Get-Said (Join-Path $at.python 'python.exe') '-I', '-X', 'utf8', (Join-Path $from 'keep.py'), $way, $at.app, $at.state) -eq 'done'
+}
+
+function Repair-Legion($at, [bool]$fromDisk) {
+    # An update was cut off, by the power or because the window was closed
+    $lost = -not (Test-Path -LiteralPath $at.python) -and (Test-Path -LiteralPath "$($at.python).old")
+    if (-not $lost -and -not ($fromDisk -and (Test-Path -LiteralPath (Join-Path $at.base 'setup.lock')))) { return }
+    try { $lock = Lock-Setup $at } catch { return }                     # it isn't cut off, another window is at it
+    try {
+        if ($lost) { Undo-Switch $at.python }
+        if (Test-Legion $at) { return }
+        Say 'The last update was cut off. I put that right.'
+        $null = Start-Legion $at                                        # keep.py looks after the files before it starts him
+    } finally { Unlock-Setup $lock }
 }
 
 # ---------------------------------------------------------------- the parts
@@ -431,10 +464,10 @@ function Test-Rule($at) {
 
 function Get-RuleWords($at) {
     # For the one step with administrator rights, in plain sight. A "no" that Windows may have kept for this program goes first, or it would win.
-    # No double quotes in here: it goes through a command line
-    $exe = (Join-Path $at.python 'pythonw.exe') -replace "'", "''"
-    "try { Get-NetFirewallApplicationFilter -Program '$exe' -ErrorAction SilentlyContinue | Get-NetFirewallRule | Remove-NetFirewallRule; " +
-    "New-NetFirewallRule -Name '$($at.rule)' -DisplayName 'Naberius: only your own devices in Tailscale' -Direction Inbound -Action Allow -Program '$exe' -Protocol TCP -LocalPort $($at.port) -RemoteAddress '100.64.0.0/10' -Profile Any -ErrorAction Stop } catch { exit 1 }"
+    # No double quotes in here: it goes through a command line. The path is handed over encoded, so odd letters in the user's name do no harm
+    $exe = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes((Join-Path $at.python 'pythonw.exe')))
+    "try { `$exe = [Text.Encoding]::Unicode.GetString([Convert]::FromBase64String('$exe')); Get-NetFirewallApplicationFilter -Program `$exe -ErrorAction SilentlyContinue | Get-NetFirewallRule | Remove-NetFirewallRule; " +
+    "New-NetFirewallRule -Name '$($at.rule)' -DisplayName 'Naberius: only your own devices in Tailscale' -Direction Inbound -Action Allow -Program `$exe -Protocol TCP -LocalPort $($at.port) -RemoteAddress '100.64.0.0/10' -Profile Any -ErrorAction Stop } catch { exit 1 }"
 }
 
 function Invoke-Admin($at, [string]$words) {
@@ -468,31 +501,11 @@ function Install-Legion($at, [bool]$first) {
 
     Step 'Getting Naberius'
     $null = New-Item -ItemType Directory -Force -Path $at.base
-    $python = Get-Python $at
-    $app = Get-Files $at (Join-Path $(if ($python) { $python } else { $at.python }) 'python.exe')
-    Stop-Legion $at
-    if ($python) { Switch-Folder $python $at.python }
-    Remove-Item -LiteralPath (Join-Path $at.state 'updates/now.json') -Force -ErrorAction SilentlyContinue       # half an update by itself: this one is whole
-    Switch-Folder $app $at.app
-    try { New-Picture $at } catch { Say 'Without his picture, though.' }
-    $card = Get-Card
-    $words = @('setup', 'box') + $(if ($card) { @('--mac', $card) } else { @() })
-    if ((Get-Legion $at $words) -notlike '*mother box now*') { Undo-Legion $at $python; throw "Naberius is here, but he doesn't start." }
-    Add-StartMenu $at
-    Done 'He is here. You find him as "Legion" in the Start menu.'
-
-    Step 'The firewall'
-    if ($first -or (Test-Rule $at)) { Add-Rule $at } else { Oops "It has no rule for him. If a device can't find this PC, pick 'Is everything all right?', that makes one." }
-
-    Step 'Starting him'
-    Add-SignIn $at
-    if (-not (Start-Legion $at)) {
-        Show-Trouble $at
-        if (Undo-Legion $at $python) { throw "The new version doesn't start, so I put the old one back. Nothing is lost." }
-        throw "He doesn't start. Restart the PC and look again: ""Legion"" in the Start menu."
+    $ran = (Test-Legion $at) -or @(Get-Running $at | Where-Object { $_.Name -eq 'pythonw' }).Count
+    $lock = Lock-Setup $at
+    try { Install-Files $at $first } finally {
+        try { if ($ran -and -not (Test-Legion $at)) { $null = Start-Legion $at } } finally { Unlock-Setup $lock }
     }
-    foreach ($folder in $at.app, $at.python) { try { Remove-Folder "$folder.old" } catch { Say 'Some old files stay until the next update.' } }
-    Done 'He is running, and he starts by himself when you sign in to Windows.'
 
     Step 'Looking into your devices'
     if (Add-Command $at) { Done 'Type legion in any terminal, and you look into the Go, the Thor and this PC. It is also number 8 in this menu.' }
@@ -512,13 +525,47 @@ function Install-Legion($at, [bool]$first) {
     if ($first) { Show-Pair $at }
 }
 
+function Install-Files($at, [bool]$first) {
+    # The part that changes Legion himself. Whatever goes wrong in here, the version before is back and runs
+    $python = Get-Python $at
+    $app = Get-Files $at (Join-Path $(if ($python) { $python } else { $at.python }) 'python.exe')
+    Stop-Legion $at
+    if ($python) { Switch-Folder $python $at.python }
+    if (-not (Move-Legion $at 'in' $app)) { if ($python) { Undo-Switch $at.python }; throw "The new version couldn't be put in, so the old one stays. Maybe something holds on to a file. Try it again later." }
+    try { New-Picture $at } catch { Say 'Without his picture, though.' }
+    $card = Get-Card
+    $words = @('setup', 'box') + $(if ($card) { @('--mac', $card) } else { @() })
+    if ((Get-Legion $at $words) -notlike '*mother box now*') { $null = Undo-Legion $at $python; throw "Naberius is here, but he doesn't start." }
+    Add-StartMenu $at
+    Done 'He is here. You find him as "Legion" in the Start menu.'
+
+    Step 'The firewall'
+    if ($first -or (Test-Rule $at)) { Add-Rule $at } else { Oops "It has no rule for him. If a device can't find this PC, pick 'Is everything all right?', that makes one." }
+
+    Step 'Starting him'
+    Add-SignIn $at
+    $runs = Start-Legion $at
+    if ($runs -and -not $first -and (Get-Step $at) -ne 'trial') {        # keep.py was quicker
+        Show-Trouble $at
+        if ($python) { Stop-Legion $at; Undo-Switch $at.python; $null = Start-Legion $at }
+        throw "The new version doesn't run, so the old one is back. Nothing is lost."
+    }
+    if (-not $runs) {
+        Show-Trouble $at
+        if (Undo-Legion $at $python) { throw "The new version doesn't start, so I put the old one back. Nothing is lost." }
+        throw "He doesn't start. Restart the PC and look again: ""Legion"" in the Start menu."
+    }
+    foreach ($folder in $at.app, $at.python) { try { Remove-Folder "$folder.old" } catch { Say 'Some old files stay until the next update.' } }
+    Done 'He is running, and he starts by himself when you sign in to Windows.'
+}
+
 function Undo-Legion($at, $python) {
     # Back to the version before, if there was one. True if that one runs
     Stop-Legion $at
-    if (-not (Test-Path -LiteralPath "$($at.app).old")) { return $false }
+    $before = Get-Step $at
+    if ($before -and -not (Move-Legion $at 'out' $at.app)) { Say 'Something holds on to a file. He goes on with it when he starts.' }
     if ($python) { Undo-Switch $at.python }
-    Undo-Switch $at.app
-    Start-Legion $at
+    if ($before) { Start-Legion $at } else { $false }
 }
 
 function Show-Pair($at) {
@@ -564,9 +611,12 @@ function Update-Legion($at) {
         $text = Get-Content -LiteralPath $new -Raw
         Remove-Item -LiteralPath $new
     } else {
-        $new = Get-Files $at (Join-Path $at.python 'python.exe')
-        $text = Get-Content -LiteralPath (Join-Path $new 'setup.ps1') -Raw
-        Remove-Folder $new
+        $lock = Lock-Setup $at
+        try {
+            $new = Get-Files $at (Join-Path $at.python 'python.exe')
+            $text = Get-Content -LiteralPath (Join-Path $new 'setup.ps1') -Raw
+            Remove-Folder $new
+        } finally { Unlock-Setup $lock }
     }
     & ([scriptblock]::Create($text)) update
 }
@@ -590,6 +640,15 @@ function Remove-Legion($at) {
     Step 'Remove Legion from this PC'
     if (-not (Ask 'Really? Your devices can no longer give this PC work then.')) { return $false }
     $all = Ask 'Also forget the links and what he remembers? "n" keeps that for later.'
+    $lock = Lock-Setup $at
+    try { Remove-Files $at $all } finally { Unlock-Setup $lock }
+    if (-not (Get-ChildItem -LiteralPath $at.base -Force)) { Remove-Folder $at.base }
+    Done 'He is gone from this PC.'
+    Say 'What he made for you is still in the folder Legion, in your Downloads or your Documents. Claude Code and Tailscale are still here too.'
+    $true
+}
+
+function Remove-Files($at, [bool]$all) {
     Stop-Legion $at
     Remove-ItemProperty -Path $at.signin -Name $at.name -ErrorAction SilentlyContinue
     Remove-Command $at
@@ -598,12 +657,8 @@ function Remove-Legion($at) {
         Wait-Enter 'Windows asks once more, to take the rule out of the firewall. Press Enter, then say Yes'
         if (-not (Invoke-Admin $at "Remove-NetFirewallRule -Name '$($at.rule)'")) { Oops 'The rule stays in the firewall. Without Naberius it opens nothing.' }
     }
-    foreach ($folder in $at.app, $at.python) { foreach ($end in '', '.old', '.new') { Remove-Folder "$folder$end" } }
+    foreach ($folder in $at.app, $at.python) { foreach ($end in '', '.old', '.new', '.off') { Remove-Folder "$folder$end" } }
     if ($all) { Remove-Folder $at.state }
-    if (-not (Get-ChildItem -LiteralPath $at.base -Force)) { Remove-Folder $at.base }
-    Done 'He is gone from this PC.'
-    Say 'What he made for you is still in the folder Legion, in your Downloads or your Documents. Claude Code and Tailscale are still here too.'
-    $true
 }
 
 function Show-Menu($at) {
@@ -658,6 +713,7 @@ function Start-Setup([string]$do, [bool]$fromDisk) {
         try { $before = [Console]::OutputEncoding; [Console]::OutputEncoding = New-Object Text.UTF8Encoding $false } catch { $before = $null }
         Write-Host ''; Write-Host '  L E G I O N' -ForegroundColor Red; Write-Host ''
         Test-Windows
+        Repair-Legion $at $fromDisk
         $here = Test-Path -LiteralPath (Join-Path $at.app 'legion.py')
         if ($do -eq 'update' -or -not $here -or -not $fromDisk) { Install-Legion $at (-not $here) }
         Show-Menu $at

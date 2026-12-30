@@ -31,6 +31,7 @@ final class Fake implements Phone, org.resurgam.legion.Files.Shelf, Pictures {
     final List<String> asked = new java.util.concurrent.CopyOnWriteArrayList<>();
     volatile byte[] key;
     volatile long free = 50L << 30;
+    volatile boolean shut;                              // its folder can't be written to
     volatile JSONArray picks = new JSONArray();
     Runnable leaves = () -> { }, arranges = () -> { };
     // as a device that gets new versions
@@ -412,7 +413,7 @@ final class Fake implements Phone, org.resurgam.legion.Files.Shelf, Pictures {
         String ref = (hidden ? "open/" : "in/") + Text.number(16) + "/" + name;
         File f = at(ref);
         f.getParentFile().mkdirs();
-        if (!f.createNewFile()) throw new IOException("there");
+        if (shut || !f.createNewFile()) throw new IOException("there");
         return ref;
     }
 
