@@ -1,7 +1,7 @@
 // The glove as he wears it while he reads, in the size of the room: the one of claws.js (drawn for the near picture), brought down to what one can read here. Black iron over his own hand, long claws, the red stone on its back, one crack that glows, and round his cuff the fan: five ribs with skin of iron between them, each ending in a spike that bends back and holds his sleeve.
 // It goes along with every way he holds that hand, because it's drawn over the same knuckles and bends (hand() in naberius.js asks for them)
 import {MAT as M, Sheet} from "./paint.js"
-const {cos, sin, PI, hypot, max, min, round, floor, abs} = Math, R = PI / 180, mix = (a, b, k) => a + (b - a) * k, over = (p, q, k) => [mix(p[0], q[0], k), mix(p[1], q[1], k)]
+const {cos, sin, PI, hypot, max, min, round, floor, ceil, abs} = Math, R = PI / 180, mix = (a, b, k) => a + (b - a) * k, over = (p, q, k) => [mix(p[0], q[0], k), mix(p[1], q[1], k)]
 //   its tones, those of the glove from near
 const T = {k0: [M.steel, -5], k1: [M.steel, .4], k2: [M.steel, 2.4], k3: [M.steel, 4.4], k4: [M.steel, 6.4], warm: [M.rim, -.4], bone: [M.lash, 0], gap: [M.dark, -2], deep: [M.pelt, -4], dark: [M.pelt, -2], lite: [M.pelt, 2], worn: [M.steel, 4.4], dull: [M.steel, 6.4], lip: [M.steel, 8.2], pale: [M.steel, 8.9], rim: [M.rim, 0], rim2: [M.rim, -1.6], edge: [M.steel, 2.6], red0: [M.eye, -3], red1: [M.eye, -1], red2: [M.eye, 1], red3: [M.eye, 4], blood0: [M.gore, -4], blood1: [M.gore, -2.2], blood2: [M.gore, -.4]}
 export const poly = (s, p, t) => s.poly(p, T[t][0], {flat: true, lift: T[t][1]}), line = (s, p, t, w = 1) => s.line(p, w, T[t][0], {lift: T[t][1]}), dot = (s, x, y, t) => s.put(floor(x * s.z) + s.ox, floor(y * s.z) + s.oy, T[t][0], 0, 0, T[t][1])
@@ -56,12 +56,12 @@ const KINDS = {
   swing: {          // on the corner of the book, the fingers side by side, each with one bend
     back: [[1.8, -4.8], [2, 6], [.4, 9.2], [-3, 11], [-7.6, 11], [-11.2, 9], [-13, 3], [-12.4, -5], [-8.4, -8.2], [-4, -7.2], [-1, -5.8]],
     fingers: [turtle([-11, -5], 184, [8, 6.4], -16, 9, -26), turtle([-12, -.4], 176, [8.6, 6.8], -16, 9.6, -26), turtle([-11, 4.4], 167, [8.2, 6.4], -16, 9, -26), turtle([-8.6, 8.4], 157, [6.6, 5.4], -16, 8, -26)],
-    thumb: turtle([-3.8, -6.4], 212, [6, 5.4], -18, 8.4, -30), gem: [-3.2, 1], plates: [[[[1, -4.6], [-4, -5.8], [-8.8, -5.4], [-7.6, -2.6], [-2, -3]], [[.6, -4.6], [-4, -5.6], [-8.6, -5.2]]], [[[-8.4, -1.8], [-11.4, -3], [-11.6, 4], [-8.8, 5], [-7.6, 2.6]], [[-8.6, -1.8], [-11.2, -2.8]]], [[[1.4, 5.4], [-6.4, 5.8], [-9.4, 8], [-7, 10.4], [-1, 9.8], [1.6, 7.4]], [[1, 5.4], [-6.2, 5.8], [-9, 8]]]], cracks: [[[-7, 1.2], [-9.4, .4], [-11.4, 2.4], [-14, 2], [-17, 3.2], [-20, 3]], [[-4.4, 4], [-6, 6.6], [-5.6, 9]]], shade: [[-10, -6], [-24, -6], [-28, 1], [-28.6, 6], [-24, 7.6], [-16, 11], [-9, 11]], fan: {}
+    thumb: turtle([-3.8, -6.4], 212, [6, 5.4], -18, 8.4, -30), gem: [-3.2, 1], plates: [[[[1, -4.6], [-4, -5.8], [-8.8, -5.4], [-7.6, -2.6], [-2, -3]], [[.6, -4.6], [-4, -5.6], [-8.6, -5.2]]], [[[-8.4, -1.8], [-11.4, -3], [-11.6, 4], [-8.8, 5], [-7.6, 2.6]], [[-8.6, -1.8], [-11.2, -2.8]]], [[[1.4, 5.4], [-6.4, 5.8], [-9.4, 8], [-7, 10.4], [-1, 9.8], [1.6, 7.4]], [[1, 5.4], [-6.2, 5.8], [-9, 8]]]], cracks: [[[-6.9, -1.1], [-9.7, -2.1], [-12.5, -1.5], [-14.9, -3.5], [-18.5, -3.8]], [[-5.9, 4.5], [-6.4, 6.5], [-5.2, 9.3]]], shade: [[-10, -6], [-24, -6], [-28, 1], [-28.6, 6], [-24, 7.6], [-16, 11], [-9, 11]], fan: {}
   },
   pinch: {          // the corner of a leaf between the claw of his thumb, from above, and that of his first finger, from below; the other three stand off a little behind it
     holds: true, leaf: [[-31, -4], [-37, -8.4], [-35.4, 1.6]], back: [[1.8, -4.8], [2, 6], [.4, 9.2], [-3, 11], [-7.6, 11], [-11.2, 9], [-13, 3], [-12.4, -5], [-8.4, -8.2], [-4, -7.2], [-1, -5.8]],
     fingers: [turtle([-10.4, -5.4], 184, [8.4, 6.4], -4, 9, -64), turtle([-11.6, -.2], 176, [9, 6.8], -14, 11, -30), turtle([-11, 4.9], 172, [7, 4.4], -22, 8.4, -24), turtle([-8.6, 9.6], 164, [5.4, 3], -30, 7, -20)],
-    thumb: turtle([-3.6, -6.8], 200, [8.2, 6.6], -10, 12.6, -46), gem: [-3.2, 1], plates: [[[[-6, -4.6], [-11.6, -4.4], [-11.6, 4], [-8.8, 4.8], [-7.2, 2.4]], []], [[[1.4, 5.6], [-5.6, 5.6], [-9.2, 7.6], [-7, 10.4], [-1, 9.8], [1.6, 7.6]], [[1, 5.8], [-5.4, 5.8], [-8.8, 7.6]]]], cracks: [[[-7, 1.2], [-9.4, .4], [-11.4, 2.4], [-14, 2], [-17, 3.2], [-20, 3]], [[-4.4, 4], [-6, 6.6], [-5.6, 9]]], shade: [[-10, -6], [-24, -6], [-28, 1], [-28.6, 6], [-24, 7.6], [-16, 11], [-9, 11]], fan: {}
+    thumb: turtle([-3.6, -6.8], 200, [8.2, 6.6], -10, 12.6, -46), gem: [-3.2, 1], plates: [[[[-6, -4.6], [-11.6, -4.4], [-11.6, 4], [-8.8, 4.8], [-7.2, 2.4]], []], [[[1.4, 5.6], [-5.6, 5.6], [-9.2, 7.6], [-7, 10.4], [-1, 9.8], [1.6, 7.6]], [[1, 5.8], [-5.4, 5.8], [-8.8, 7.6]]]], cracks: [[[-6.9, -1.1], [-9.7, -2.1], [-12.5, -1.5], [-14.9, -3.5], [-18.5, -3.8]], [[-5.9, 4.5], [-6.4, 6.5], [-5.2, 9.3]]], shade: [[-10, -6], [-24, -6], [-28, 1], [-28.6, 6], [-24, 7.6], [-16, 11], [-9, 11]], fan: {}
   }}
 // Drawn for this size, not made smaller: one piece of iron along a way, in rows of one whole dot. The first row on the side of the light is its edge, then a middle tone, then dark, the last one in shadow, and round all of it a dot of black.
 //   cuts: where one plate ends and the next begins, in dots along the way. The plate before a cut stands out over the one behind it, so a joint is a step in the outline. under: the candles reach it from below
@@ -77,11 +77,13 @@ export function rod(s, p, w, {cuts = [], under = false, mid = 1.1, from = 0, nic
   }
 }
 const finger = (s, way, w, o) => { spike(s, way[2], way[3], way[4], w); const l = hypot(way[1][0] - way[0][0], way[1][1] - way[0][1]); rod(s, way.slice(0, 3), w, {cuts: [l], ...o}) }
-//   the stone, dot by dot: 3 its own light, 2 red, 1 the side that lies in the dark, o black all round it, c where the crack comes out of it. Smaller than on the large glove, so that one sees the hand it sits on
-const GEM = ["...ooooo...", "..o22222oo.", ".o2333222oo", "c222332221o", "oo22221111o", ".oo222111oo", "..oo111oo..", "...ooooo..."]
-export const stone = (s, x, y, lit) => { const X = round(x) - 5, Y = round(y) - 4, l = 2.4 * (lit - .6); GEM.forEach((r, j) => { for (let i = 0; i < r.length; i++) { const c = r[i]; if (c === ".") continue; const [m, v] = c === "o" ? T.k0 : c === "c" ? T.red2 : [M.eye, {1: -3, 2: -1, 3: 1}[c] + l]; s.put(X + i + s.ox, Y + j + s.oy, m, 0, 0, v) } }) }
+//   the stone, dot by dot: 3 its own light, 2 red, 1 the side that lies in the dark, o black all round it, c and d where the two cracks come out of it. Smaller than on the large glove, so that one sees the hand it sits on
+const GEM = ["...ooooo...", "..c22222oo.", ".o2333222oo", "o222332221o", "oo22221111o", ".od222111oo", ".doo111oo..", "...ooooo..."]
+export const stone = (s, x, y, lit) => { const X = round(x) - 5, Y = round(y) - 4, l = 2.4 * (lit - .6); GEM.forEach((r, j) => { for (let i = 0; i < r.length; i++) { const c = r[i]; if (c === ".") continue; const [m, v] = c === "o" ? T.k0 : c === "c" ? T.red2 : c === "d" ? T.red1 : [M.eye, {1: -3, 2: -1, 3: 1}[c] + l]; s.put(X + i + s.ox, Y + j + s.oy, m, 0, 0, v) } }) }
 //   the corner he has got hold of: it lifts off the leaf, one sees its pale back, and under it lies a shadow
 const leaf = (s, [a, b, c]) => { const d = [1, 1.6]; s.poly([a, b, c].map(([x, y]) => [x + d[0], y + d[1]]), M.dark, {flat: true, lift: -2}); s.poly([a, b, c], M.sheet, {flat: true, lift: 0}); line(s, [b, c], "gap"); s.line([a, b], 1, M.sheet, {lift: 2}) }
+//   a crack in the iron, dot by dot away from the stone: bright where it leaves it, then dark. The long one is two dots thick at the stone and one at its end
+const crack = (s, p, long) => { let n = 0; for (let i = 1; i < p.length; i++) { const [a, b] = p[i - 1], [c, d] = p[i], k = ceil(max(abs(c - a), abs(d - b))); for (let j = i > 1 ? 1 : 0; j <= k; j++, n++) { const x = a + (c - a) * j / k, y = b + (d - b) * j / k; if (long && n < 5) dot(s, x, y + 1, n < 3 ? "red1" : "red0"); dot(s, x, y, long ? n < 4 ? "red2" : n < 7 ? "red1" : "red0" : n < 2 ? "red1" : "red0") } } }
 // What hand() in naberius.js gives when he wears it: the same calls, other shapes. o: {lit, run}
 export function gloved(s, X, Y, turned, roll, o) {
   roll ||= o.roll || 0          // pinches() has no turn of its own
@@ -89,7 +91,7 @@ export function gloved(s, X, Y, turned, roll, o) {
   const own = () => { if (first) { first = false; const thumb = () => finger(s, P(K.thumb), 4.4, {nicks: [8.6]}); if (K.shade) poly(s, P(K.shade), "k0"); if (!K.holds) thumb(); for (const i of [3, 2, 1, 0]) finger(s, P(K.fingers[i]), i === 3 ? 3.6 : 4, {under: i === 3, nicks: [[11.6], [5.6], [9.2], []][i]});
     // the back of his hand: a dark ground, and on it the plates that run together at the stone, each with a light edge on top
     s.group(() => poly(s, P(K.back), "k1"), M.steel, -5); for (const [p, e, tone] of K.plates) { const q = P(p); line(s, [...q, q[0]], "k0", 2); poly(s, q, tone || "k1"); if (e.length) { line(s, P(e).map(([x, y]) => [x, y + 1]), "k2"); line(s, P(e), "k4") } }
-    const [g] = P([K.gem]); if (K.holds) { leaf(s, P(K.leaf)); thumb() } for (const [i, c] of (K.cracks || []).entries()) { if (!i) line(s, P(c), "red0", 1.8); line(s, P(c), i ? "red0" : "red1"); if (!i) line(s, P(c.slice(0, 3)), "red2") } s.late = o.off ? null : () => stone(s, ...g, o.lit) } }          // the stone sits on top of all of it
+    const [g] = P([K.gem]); if (K.holds) { leaf(s, P(K.leaf)); thumb() } for (const [i, c] of (K.cracks || []).entries()) crack(s, P(c), !i); s.late = o.off ? null : () => stone(s, ...g, o.lit) } }          // the stone sits on top of all of it
   if (K) return {spot() {}, knuckle() {}, seam() {}, lames() {}, plane: own, finger: own}
   return {
     spot() {}, knuckle() {}, seam() {}, lames() {},

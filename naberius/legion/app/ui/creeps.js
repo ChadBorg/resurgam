@@ -40,7 +40,7 @@ export function creeps(bare, clad, {off: n, lit = .6, to}, {wrist: [X, Y], elbow
     const way = Array.from({length: 13}, (_, i) => jump(mix(tail, head, i / 12))); line(s, way, "gap", [3, 6]); line(s, way, "dark", [1.4, 4]); line(s, way.map(([x, y]) => [x, y - 1]), "worn"); line(s, way.slice(3).map(([x, y]) => [x, y + 1]), "red0")
   }
   if (n < 21) {
-    const [x, y] = head > 0 ? jump(head) : at(along(PATH, go)), shut = part(n, 18.2, 20.6), small = mix(1, .62, shut)
+    const [x, y] = head > 0 ? jump(head) : at(along(PATH, go)), shut = part(n, 18.6, 20.4), small = mix(1, .62, shut)
     if (n > 10.4) crawls(s, [x, y], head > 0 ? [-1, 0] : [-C, -S], {step: Math.floor(n) % 2, out: part(n, 10.4, 12), shut, thread: go > 0 && head < .5 ? [.3, .2].map(d => at(along(PATH, max(0, go - d)))) : []})
     stone(s, x, y, mix(lit, 1, part(n, 0, 3)))
   }
