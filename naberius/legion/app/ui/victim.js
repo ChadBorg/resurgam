@@ -3,7 +3,7 @@ import {MAT as M, Sheet, cloud, grain, smooth, zoomed} from "./paint.js"
 import {clutch, sworn, fist, turned} from "./sword.js"
 import {sleeved} from "./stand.js"
 const {round, hypot, min, max, abs, PI, sin, cos} = Math, BONE = M.claw, SKIN = M.snout, FUR = M.mane
-const arc = (x, y, a, b = a, n = 18, t = 0) => Array.from({length: n}, (_, i) => { const w = i * 2 * PI / n, u = a * cos(w), v = b * sin(w), c = cos(t), s = sin(t); return [x + u * c - v * s, y + u * s + v * c] })
+export const arc = (x, y, a, b = a, n = 18, t = 0) => Array.from({length: n}, (_, i) => { const w = i * 2 * PI / n, u = a * cos(w), v = b * sin(w), c = cos(t), s = sin(t); return [x + u * c - v * s, y + u * s + v * c] })
 const S = p => smooth(p, 5)
 // An eye in terror: black and large, with one hard light in it, deep in a dark hole. White is only a sickle on the side it's turned away from, veins in it (reference/sword, "A bat that is held", 3)
 const eye = (s, x, y, r, [px, py], d = 1) => {
@@ -17,18 +17,18 @@ const bead = (s, x, y, r, d = 1) => { s.line([[x - r * 1.7, y + r * .5], [x - r,
 // The lightest step a material may take: blood stays dark red, his cloth stays behind the creature
 const TOP = {[M.throat]: 3.9, [M.coat]: 3.9, [M.gold]: 4.2, [M.ear]: 3.6, [M.nose]: 4.3, [M.iron]: 4.2, [M.mane]: 4.3, [M.snout]: 5.4}
 // One light, from one side, painted into the drawing: what the candles do doesn't matter to it any more, and he behind it keeps his black. [x, y, z] where it comes from; low, high: the darkest and the lightest step
-function baked(s, [lx, ly, lz], {low = .3, high = 5.7, at = null, far = 0} = {}) {
+export function baked(s, [lx, ly, lz], {low = .3, high = 5.7, at = null, far = 0} = {}) {
   const l = hypot(lx, ly, lz), d = s.data; for (let y = 0, i = 0; y < s.h; y++) for (let x = 0; x < s.w; x++, i += 4) { const m = d[i]; if (!m || m === M.dark || m === M.eye) continue
     const nx = (d[i + 1] - 127.5) / 127, ny = (d[i + 2] - 127.5) / 127, nz = Math.sqrt(max(0, 1 - nx * nx - ny * ny)), own = d[i + 3] / 16 - 8, k = max(0, (nx * lx + ny * ly + nz * lz) / l), fall = at && far ? 1 / (1 + (hypot(x - at[0], y - at[1]) / far) ** 2) : 1, v = low + (high - low) * k ** 1.25 * fall + own * .5, lev = min(v, TOP[m] ?? 7)
     d[i + 1] = d[i + 2] = 128; d[i + 3] = max(1, min(255, round(128 + 32 * (lev - 2.6)))) }
   return s
 }
-const tooth = (s, a, b, w = 4) => { s.line([a, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], b], [w, w * .7, 1], BONE, {lift: 3}) }
+export const tooth = (s, a, b, w = 4) => { s.line([a, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], b], [w, w * .7, 1], BONE, {lift: 3}) }
 // Its fur, wherever it lies close: many short hairs that go the way the fur grows, dark and light. in_: whether a place belongs to it
 const pelted = (s, [x0, y0, x1, y1], in_, flow, n = 90, seed = 0) => { for (let i = 0; i < n; i++) { const x = x0 + (x1 - x0) * grain(i * 7 + seed, 3), y = y0 + (y1 - y0) * grain(i * 5 + seed, 11); if (!in_(x, y)) continue; const [a, b] = flow(x, y), l = hypot(a, b) || 1, h = 4 + 4 * grain(i, 5); s.line([[x, y], [x + a / l * h * .6, y + b / l * h * .6], [x + a / l * h, y + b / l * h + .8]], [2, 1.6, 1], FUR, {lift: [-2.6, -1.6, -3, 1.2, -2][i % 5]}) } }
 // Its back: joint after joint out of the split skull, each with its pair of ribs like a centipede's legs, wet and red between them, the sting at the end
 // Fur along a line: short pointed locks, one over the other like tiles, longer and shorter, all lying the way "flow" says. rows: how many layers, the first one outermost and darkest
-function ruff(s, line, flow, {long = 9, rows = 2, step = 4, lift = -2, seed = 0, into = 3} = {}) {
+export function ruff(s, line, flow, {long = 9, rows = 2, step = 4, lift = -2, seed = 0, into = 3} = {}) {
   const p = smooth(line, 10, false), n = p.length - 1; for (let r = 0; r < rows; r++) s.group(() => { let way = r * step / rows; for (let i = 1; i <= n; i++) { const [ax, ay] = p[i - 1], [bx, by] = p[i], l = hypot(bx - ax, by - ay) || 1e-6; while (way < l) { const k = way / l, x = ax + (bx - ax) * k, y = ay + (by - ay) * k, ux = (bx - ax) / l, uy = (by - ay) / l, [fx, fy] = flow(x, y), g = grain(round(x * 3) + seed, round(y * 3) + r * 7), h = long * (.6 + .7 * g) * (1 - .16 * r), w = step * (.72 + .3 * g), dx = -fx * into * (r + .4), dy = -fy * into * (r + .4)
     s.poly([[x + dx - ux * w, y + dy - uy * w], [x + dx + fx * h * .55 - ux * w * .3, y + dy + fy * h * .55 - uy * w * .3 + h * .06], [x + dx + fx * h, y + dy + fy * h + h * .16], [x + dx + fx * h * .4 + ux * w * .7, y + dy + fy * h * .4 + uy * w * .7], [x + dx + ux * w, y + dy + uy * w]], FUR, {puff: 2, lift: lift + r * .9 + (g > .7 ? .6 : 0)}); way += step } way -= l } }, M.dark, -1)
 }
@@ -99,8 +99,8 @@ function wing(s, root, elbow, tips, end) {
   for (const t of tips) s.group(() => s.line([elbow, [(elbow[0] + t[0]) / 2 + (t[1] - elbow[1]) * .08, (elbow[1] + t[1]) / 2 - (t[0] - elbow[0]) * .08], t], [2.4, 2, 1], FUR, {lift: 1.4}), M.dark, -1); s.group(() => s.line([root, elbow], [6, 4], FUR, {lift: 1}), M.dark, -1); s.line([elbow, [elbow[0] + 2, elbow[1] - 6]], [3, 1], BONE, {lift: 1})
 }
 // His arm, nearer to us and so larger: the same sleeve, cuff and hand he has in the cut, only drawn z times as large from his shoulder on. All points in the picture. S: his shoulder, E: his elbow, F: the middle of his fist; aim: which way what he holds goes through it; left: it's the arm on the left of the picture
-const limb = ({S, E, F, z, aim = 90, view = "palm", kind = "reach", left = true, sword = null}) => { const d = left ? -1 : 1, X = S[0] - d * 41 * z, Y = S[1] + 78 * z, own = ([x, y]) => [d * (x - X) / z, (y - Y) / z], off = fist([0, 0], aim, view), f = own(F), elbow = own(E), wrist = [f[0] - off[0], f[1] - off[1]], put = (s, make) => s.lay(zoomed(z, make), round(X), round(Y), left)
-  return {sleeve: s => put(s, () => sleeved({kind, elbow, wrist})), hand: s => put(s, () => sword ? sworn({elbow, wrist, aim, view, ...sword}) : clutch({elbow, wrist, aim, view}))} }
+export const limb = ({S, E, F, z, aim = 90, view = "palm", kind = "reach", left = true, sword = null, tall = 0}) => { const d = left ? -1 : 1, X = S[0] - d * 41 * z, Y = S[1] + 78 * z, own = ([x, y]) => [d * (x - X) / z, (y - Y) / z], off = fist([0, 0], aim, view), f = own(F), elbow = own(E), wrist = [f[0] - off[0], f[1] - off[1]], put = (s, make) => s.lay(zoomed(z, make), round(X), round(Y), left)
+  return {sleeve: s => put(s, () => sleeved({kind, elbow, wrist, ...(tall && {tall})})), hand: s => put(s, () => sword ? sworn({elbow, wrist, aim, view, ...sword}) : clutch({elbow, wrist, aim, view}))} }
 const FROM = {1: [-.6, -.65, .5], 2: [-.7, -.6, .5], 3: [-.3, -.8, .5], 4: [-.6, -.65, .5]}          // where the light comes from
 const LIMBS = {1: [{S: [83, 90], E: [102, 134], F: [54, 146], z: 1.35, aim: 92}], 2: [{S: [83, 90], E: [130, 152], F: [76, 180], z: 1.5, aim: 92}],
   3: [{S: [104, 92], E: [112, 146], F: [66, 184], z: 1.45, aim: 92}, {S: [186, 102], E: [236, 126], F: [221, 90], z: 1.5, aim: 190, kind: "folds", left: false}],
