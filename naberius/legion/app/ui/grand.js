@@ -27,17 +27,20 @@ const spine = (s, way, {step = 5, w = 4, thorn = 4, out = 1, rim = -.4, hot = -1
       s.poly([q(-h, -W * .36), q(-h * .3, -W * .5), q(h, -W * .44), q(h, W * .44), q(-h, W * .5)], M.pelt, {puff: 2, lift: i % 2 ? .6 : 1.2}) }) }, M.batRim, rim); return list }
 // Its skull from the side: more than half of it is the round brow, the eye sits low in front of it, the face is short, and right at its end stand two fangs that are far too large. It looks to the left at deg 0. jaw: 0 shut, 1 wide open, face -1: the other way
 const SKULL = {top: [[7, 1.4], [8.8, -1.6], [8.8, -5.4], [6.6, -8.6], [3, -10], [-.6, -9.2], [-2.8, -6.8], [-3.8, -4.4], [-6, -4.6], [-8.4, -4], [-9, -1.8], [-8, -.2], [-3.4, .6], [1, 1.8], [4.4, 2.6]], low: [[4.2, 1.6], [7, 3.4], [5.6, 7], [1, 7.6], [-5, 6], [-7.8, 4.6], [-7.6, 2.6], [-2, 4.2], [2, 3.6]]}
-const skull = (s, [x, y], deg, {big = 1, jaw = .5, eye = 1, face = 1, rim = .2, wound = 0} = {}) => {
+const skull = (s, [x, y], deg, {big = 1, jaw = .5, eye = 1, face = 1, rim = .2, wound = 0, ears = 0} = {}) => {
   s.turn(0, 0, deg, big, x, y); const f = l => l.map(([a, b]) => [a * face, b]), a = 44 * jaw * R, c = Math.cos(a), n = Math.sin(a), low = l => f(l.map(([X, Y]) => { const u = X - 5, v = Y - 2.6; return [5 + u * c + v * n, 2.6 - u * n + v * c] })), tooth = (p, lift) => s.poly(p, M.claw, {flat: true, lift})
   s.group(() => { s.poly(low(SKULL.low), M.pelt, {puff: 2, lift: .8}) }, M.batRim, rim - .8); tooth(low([[-6.8, 3.6], [-6.4, -.8], [-5.2, 3.6]]), -.8); tooth(low([[-3.6, 4.4], [-3, 2], [-2, 4.8]]), -1.8)
-  s.group(() => { s.poly(f(SKULL.top), M.pelt, {puff: 4, lift: 1}) }, M.batRim, rim); for (const [p, l] of [[[[-3.8, .2], [-2.8, 4.4], [-1.6, .8]], .6], [[[-7.8, -.6], [-6.6, 6.6], [-5, 0]], 2.2]]) s.group(() => tooth(f(p), l), wound ? M.eye : M.dark, wound)
+  // the skin of its ears has dried on to the bone. Without them nobody takes it for a bat
+  const ear = (p, q) => { s.group(() => s.poly(f(p), M.pelt, {puff: 2, lift: 1}), M.batRim, rim); s.poly(f(q), M.lining, {flat: true, lift: 1}) }
+  if (ears) ear([[-1.6, -7.4], [4, -8.4], [4.2, -13], [1, -8.8 - ears], [-2.6, -12]], [[-.4, -9], [2.6, -9.2], [2.8, -12.4], [1, -6.2 - ears], [-1.4, -11.4]])
+  s.group(() => { s.poly(f(SKULL.top), M.pelt, {puff: 4, lift: 1}) }, M.batRim, rim); if (ears) ear([[3.6, -7.6], [9.8, -3.6], [13, -8.6], [12.8, -7.4 - ears], [6.4, -12.4]], [[5.4, -8.2], [9.4, -5.4], [11.6, -9], [11.6, -5 - ears], [7, -11.6]]); for (const [p, l] of [[[[-3.8, .2], [-2.8, 4.4], [-1.6, .8]], .6], [[[-7.8, -.6], [-6.6, 6.6], [-5, 0]], 2.2]]) s.group(() => tooth(f(p), l), wound ? M.eye : M.dark, wound)
   s.poly(f([[-3.6, -3.6], [-1.6, -5.4], [1.4, -4.8], [2.2, -2.4], [.4, -.8], [-2.6, -1]]), M.dark, {flat: true}); s.line(f([[-4.2, -.4], [-.6, .4], [3.4, -.8], [5.4, .8]]), 1, M.claw, {lift: -1.4}); s.line(f([[7.2, -5.6], [5.4, -7.8], [2.8, -8.6], [-.4, -7.8], [-2.2, -5.6]]), 1.2, M.claw, {lift: -1.7})
   if (eye > .1) s.dot(...f([[-1, -2.9]])[0], M.eye, eye > .8 ? 2 : -.4, 2, 1); s.poly(f([[-8.4, -3.2], [-6.8, -3.4], [-7.2, -1.6]]), M.dark, {flat: true}); s.straight()
 }
 // Its ribs, shut round the neck: four of them on each side of the breastbone, arched, and between them one looks into where it's still warm. beat: how warm
 const CAGE = [4.6, 6.8, 7.8, 7.6, 6.4]
-function basket(s, y, {beat = .4} = {}) {
-  const [x] = at(y), X = Math.round(x), Y = Math.round(y) - 7, W = v => { const k = clamp(v / 3.2, 0, 3.99), i = Math.floor(k); return mix(CAGE[i], CAGE[i + 1], k - i) }; s.group(() => {
+function basket(s, y, {beat = .4, apart = 0} = {}) {
+  const [x] = at(y), X = Math.round(x), Y = Math.round(y) - 7, W = v => { const k = clamp(v / 3.2, 0, 3.99), i = Math.floor(k); return mix(CAGE[i], CAGE[i + 1], k - i) - (Math.abs((v - 4) / 3.1 - Math.round((v - 4) / 3.1)) * 3.1 > .95 ? apart : 0) }; s.group(() => {
     for (let b = 0; b < 14; b++) for (let a = -8; a <= 8; a++) { const w = W(b); if (Math.abs(a) > w) continue; const f = (b - 1.6 - 2.4 * Math.pow(a / w, 2)) / 3.1, near = Math.abs(f - Math.round(f)) * 3.1, d = Math.hypot(a / 7, (b - 6.4) / 7), edge = Math.abs(a) > w - 1.2
       if (a === 0) s.dot(X, Y + b, M.claw, b < 11 ? -1.5 : -2.6); else if (near < .56 && f > -.4 && f < 3.4 || edge) s.dot(X + a, Y + b, a < -4 && !edge ? M.claw : M.pelt, edge ? .6 : a < -4 ? -1.7 : a < 0 ? 2.6 : a < 4 ? 1.6 : .4); else s.dot(X + a, Y + b, d < .82 ? M.eye : M.dark, d < .42 ? -1 + 1.6 * beat : d < .82 ? -2.2 : 0) }
   }, M.batRim, -.3)
@@ -61,7 +64,7 @@ export function stone(s, X, Y, {size = 1, open = .5, a = .5, b = .5, lit = 0} = 
 }
 // ---- what all three stand on: the old staff as he knows it, silver above and below his hand, the red thread between
 const cut = (from, to, keep) => { for (let y = 0; y < from.h; y++) for (let x = 0; x < from.w; x++) { const i = (y * from.w + x) * 4; if (from.data[i + 3] && keep(x - from.ox, y - from.oy)) { const X = x - from.ox + to.ox, Y = y - from.oy + to.oy, o = (Y * to.w + X) * 4; if (X >= 0 && Y >= 0 && X < to.w && Y < to.h) to.data.set(from.data.subarray(i, i + 4), o) } } }
-const collar = (s, y, w) => { const [x] = at(y); s.group(() => { s.poly([[x - w, y - 1.4], [x + w, y - 1.4], [x + w, y + 1.4], [x - w, y + 1.4]], M.iron, {flat: true, lift: .6, tone: (a, b) => (b < y - .4 ? 1 : -1.2) + (a < x - w * .3 ? .6 : a > x + w * .4 ? -1.6 : 0)}) }, M.dark, 0) }
+const collar = (s, y, w) => { const [x] = at(y); s.group(() => { s.poly([[x - w, y - 1.4], [x + w, y - 1.4], [x + w, y + 1.4], [x - w, y + 1.4]], M.iron, {flat: true, lift: .6, tone: (a, b) => (b < y - .4 ? 1 : -1.2) + (a < x - w * .3 ? .6 : a > x + w * .4 ? -1.6 : 0)}) }, M.dark, 0); s.dot(x - 1, y - .9, M.batRim, 3, 2, 1) }
 const sheet = () => new Sheet(124, 190, 62, 170), old = () => staff({down: 1, up: 1})
 function hold(s) { for (let i = 0; i < 9; i++) { const y = -76.6 + i * 2.6, [x] = at(y); s.line([[x - 3.4, y + .8], [x + 3.4, y - .8]], 1.5, M.coat, {lift: i % 2 ? -.8 : .8}) } collar(s, -80, 4.2); collar(s, -53, 3.8) }
 // The old claw's short finger, before the stone again
@@ -109,4 +112,82 @@ export function wings({a = .5, b = .45, open = .5, lit = 0, eye = 1} = {}) {
   wing(s, -1, [-2, -93], W, [[-25, -144], [-28.4, -129], [-28, -112], [-20, -98]], [-9, -95], [-6, -143.4])
   cut(old(), s, () => true); stone(s, ...C, {a, b, open, lit, size: 1}); short(s)
   skull(s, [-11.6, -90], 4, {big: .92, jaw: 1, eye}); basket(s, -86); hold(s); splint(s); s.more = {heart: C}; return s
+}
+// ==== The crook, second round
+// The old claw as it stands in the dark behind the new one: every dot where it was, only less light. far: how much less
+const behind = (from, to, y0, far) => { cut(from, to, () => true); for (let y = 0; y < to.h; y++) if (y - to.oy < y0) for (let x = 0; x < to.w; x++) { const i = (y * to.w + x) * 4, X = x - to.ox, Y = y - to.oy; if (to.data[i + 3]) to.data[i + 3] = Math.max(1, to.data[i + 3] - Math.round(16 * (far + (Y < -136 && X > -4 && X < 10 ? 3 : 0)))) } }
+// Its neck, bent over: seven vertebrae, each with a low knob on its back, blood in the gaps
+const neck = (s, way, {n = 7, w = [5.2, 4], knob = 1.5, gap = 1.3, hot = -.8, rim = -.6} = {}) => {
+  const p = smooth(way, 12, false), len = [0]; for (let i = 1; i < p.length; i++) len.push(len[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1])); const all = len[len.length - 1], pos = d => { let i = 1; while (i < len.length - 1 && len[i] < d) i++; const k = clamp((d - len[i - 1]) / (len[i] - len[i - 1] || 1), 0, 1), a = p[i - 1], b = p[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [two(a, b, k), [(b[0] - a[0]) / l, (b[1] - a[1]) / l]] }
+  s.group(() => { s.line(p, 1.5, M.eye, {lift: hot}); for (let i = 0; i < n; i++) { const k = i / (n - 1), W = mix(w[0], w[1], k) / 2, h = all / n / 2 - gap, at = (a, b) => { const [[x, y], [u, v]] = pos((i + .5) * all / n + a); return [x + v * b, y - u * b] }
+    s.poly([at(-h, -W * .9), at(-h * .5, -W * .4), at(h * .5, -W * .4), at(h, -W * .9), at(h, W * .8), at(h * .62, W * .5), at(h * .3, W * .6), at(-h * .1, W + knob), at(-h * .5, W * .6), at(-h, W * .8)], M.pelt, {puff: 2, lift: .8}); for (const e of [-1, 1]) s.dot(...at(e * h * .76, W * .3), M.claw, -1.2, 1, 1); s.dot(...at(-h * .1, W + knob * .3), M.claw, -1, 1, 1) } }, M.batRim, rim)
+}
+// Its head, turned half to us, bent down over the stone: ears up, both eyes on it, the stone's tip between its fangs
+const FACE = [
+  "rr...................",
+  "ror...............rr.",
+  "ro#r.............r#r.",
+  "ro#pr...........rp#r.",
+  "ro#ppr..........rp#r.",
+  "ro#pppr........rpp#r.",
+  ".ro#pppr.......rpp#r.",
+  ".ro#ppppr.....rpp#r..",
+  "..ro#pppPoooorPp##r..",
+  "..#o##pPoooooopP##r..",
+  "..#o##############r..",
+  "..#o###eee####eee.r..",
+  "..#####eEe####eEe#r..",
+  "...o#######nn####r...",
+  "...ro######nn###r....",
+  "....rrWWddddddWWr....",
+  "......WW.dddd.WW.....",
+  "......WW..dd..WW.....",
+  ".......W......WW.....",
+  ".......W.......W....."]
+const LOOK = {"#": [M.pelt, .4], o: [M.pelt, 2.4], r: [M.batRim, .4], p: [M.batEar, .4], P: [M.batEar, -1.4], e: [M.eye, 1], E: [M.eye, 3], n: [M.dark, 0], d: [M.dark, 0], W: [M.white, 1.6]}
+// Its wing, hung up in the bend by the claw of its thumb, the lit stone behind it. As with a real one before a lamp: the light sits in the skin where the lamp is nearest and dies away to the edge, the finger bones
+// come out of one point, thin and dark, and between their tips the edge hangs in. The digits are how much light comes through (glow moves them all), k and K its bones, c the claws. It never covers a dot of the old claw
+const WING = [
+  "........cC..",
+  ".......cc...",
+  "......cKk...",
+  ".....cKkk45.",
+  "....cK3k455.",
+  "...cK33k455.",
+  "..cK333k455.",
+  ".cK3333k455.",
+  ".K33333k4555",
+  "cK33333k4555",
+  "c.22333k4455",
+  "....233k4455",
+  "....233k4445",
+  ".....23k3444",
+  ".....23k3444",
+  ".....23k3344",
+  "....223k3344",
+  "....233k3334",
+  "....23k33334",
+  "...223k33333",
+  "...23k333333",
+  "...23k333333",
+  "..223k.33333",
+  "..23k...3333",
+  "..2k.....333",
+  ".22k.....333",
+  ".2k.......33",
+  ".kc.......3k",
+  ".c........kc",
+  "..........c."]
+const SKIN = [[M.lining, -1.6], [M.lining, -.6], [M.lining, 2.2], [M.eye, -2], [M.eye, -1.8], [M.eye, -.5], [M.eye, .8]], CLAW = {k: [M.pelt, -.4], K: [M.pelt, 1.4], c: [M.batRim, -.6], C: [M.batRim, 1]}
+const pane = (s, X, Y, glow = .5, rows = WING) => rows.forEach((r, j) => { for (let i = 0; i < r.length; i++) { const c = r[i], x = Math.round(X) + i + s.ox, y = Math.round(Y) + j + s.oy; if (c === "." || s.data[(y * s.w + x) * 4] && !(j < 3)) continue; const [m, l] = CLAW[c] || SKIN[clamp(Math.round(+c + (glow - .5) * 5), 0, 6)]; s.put(x, y, m, 0, 0, l) } })
+// A thigh bone from one point to another, two knobs at each end
+const femur = (s, a, b) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]), u = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], v = [-u[1], u[0]]; s.group(() => { s.line([a, two(a, b, .5), b], [2.6, 2, 2.6], M.pelt, {lift: 1}); for (const [p, e] of [[a, -1], [b, 1]]) for (const d of [-1, 1]) { const x = p[0] + v[0] * d * 1.3 + u[0] * e * .5, y = p[1] + v[1] * d * 1.3 + u[1] * e * .5, r = 1.35; s.poly([[x - r, y - r * .4], [x - r * .4, y - r], [x + r * .4, y - r], [x + r, y - r * .4], [x + r, y + r * .4], [x + r * .4, y + r], [x - r * .4, y + r], [x - r, y + r * .4]], M.pelt, {puff: 1.6, lift: 1.4}) } }, M.batRim, -.6) }
+// One thigh bone tied to the foot of the wood, as one splints a break
+function splinted(s) { thigh(s, at(-22)[0] + 1.2, -33, false); for (const [y, l] of [[-28.2, -.6], [-25.8, -1.6], [-22.2, -.8], [-19.8, -2]]) { const q = at(y)[0]; tendon(s, [q - 3.4, y + .8], [q + 7.4, y - .7], {w: 1, lift: l}) } }
+export function crook2({a = .5, b = .45, open = .5, lit = 0, far = 1.7, size = .9, C = [1.4, -116.4], glow = .5, head = [-6.6, -146], apart = 1.2, from = 1} = {}) {
+  const s = sheet(); behind(old(), s, -94, far)
+  pane(s, -23, -128, glow)
+  stone(s, ...C, {a, b, open, lit, size})
+  neck(s, from ? [[-2, -89], [-10, -91.6], [-18.4, -96.4], [-23.6, -105], [-24.4, -117], [-21.4, -129], [-14, -137], [-4.6, -138]] : [[0, -84], [-9, -88], [-18, -94], [-23.6, -104], [-24.4, -117], [-21.4, -129], [-14, -137], [-4.6, -138]])
+  s.rows(FACE, ...head, LOOK); basket(s, -86, {apart}); hold(s); splinted(s); s.more = {heart: C}; return s
 }
