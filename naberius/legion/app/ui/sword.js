@@ -173,7 +173,7 @@ export const closed = (aim, z = 1) => zoomed(z, () => { const s = new Sheet(200,
 // His whole arm with it. way: which way the sleeve comes to the wrist
 // His arm with the closed fist as in sworn(), but round something else that goes through it
 export function clutch({elbow, wrist, aim = 90, view = "palm", lamp = 0, bend = 0, heel = null, front = false, F = fist(wrist, aim, view, bend)}) {          // front: his hand is bent back so far that its heel comes to lie behind the cuff
-  const s = new Sheet(330, 330, 165, 210), way = [wrist[0] - elbow[0], wrist[1] - elbow[1]]; cuff = arm({elbow, wrist, what: view === "palm" ? "sword" : "fist", way, tail: 0}); if (!front) s.lay(cuff, 0, 0); holds(s, wrist, F, view, HAND[view].turn(aim), aim, way, false, lamp, heel); if (front) s.lay(cuff, 0, 0); return s
+  const s = new Sheet(330, 330, 165, 210), way = [wrist[0] - elbow[0], wrist[1] - elbow[1]], cuff = arm({elbow, wrist, what: view === "palm" ? "sword" : "fist", way, tail: 0}); if (!front) s.lay(cuff, 0, 0); holds(s, wrist, F, view, HAND[view].turn(aim), aim, way, false, lamp, heel); if (front) s.lay(cuff, 0, 0); return s
 }
 export function sworn({elbow, wrist, aim = 90, view = "palm", bend = 0, tail = 0, lamp = 0, way = [wrist[0] - elbow[0], wrist[1] - elbow[1]], other = null, hold = HOLD, ...o} = {}) {          // hold: how far behind the guard he has it, 0 right under it, where the upper one of two hands is          // other: his second hand, that comes across to it
   const s = new Sheet(330, 330, 165, 210), F = fist(wrist, aim, view, bend), G = middle(F, aim, hold), under = view === "palm"; if (other) s.lay(across(other, true), 0, 0, true)
