@@ -51,7 +51,7 @@ export const joins = ([X, Y], tip = 0) => { const a = tip * Math.PI / 180, c = M
 // What is between his collar and it, while it's being pulled: a, b: where the neck comes out of the collar, left and right; c, d: where it goes into the head, right and left. It has been wrung, so everything in it runs slantwise, and it's narrow in the middle and wide where it holds on.
 // open: how far the hide has torn, from the right. gone: how many of the bands under it have let go
 // Studied from skin-1 and -2: a band isn't a thread, it's flat, dark in itself, and only its edge is pale and wet; at both ends it goes out into the flesh like a fan
-export function neck({a, b, c, d, open = 1, gone = 0, alone = false, rest = false}) {          // alone: it doesn't come out of the front of the collar. rest: only what's left of it, down in the collar
+export function neck({a, b, c, d, open = 1, gone = 0, alone = false, rest = false, wide = 0}) {          // wide: all four bands, thick, also when alone. alone: it doesn't come out of the front of the collar. rest: only what's left of it, down in the collar
   const s = new Sheet(170, 170, 85, 160), slim = v => 1 - (.16 + .3 * open) * 4 * v * (1 - v), P = (u, v) => { const L = mid(a, d, v), R = mid(b, c, v), m = mid(L, R), w = slim(v); return [lerp(m[0], u < 0 ? L[0] : R[0], Math.abs(u) * w), lerp(m[1], u < 0 ? L[1] : R[1], Math.abs(u) * w)] }          // u: -1 to 1 across, v: 0 at the collar, 1 at the head
   const edge = (u, n = 10) => Array.from({length: n + 1}, (_, i) => P(u, i / n)), t = lerp(1.02, -.5, open), rip = v => clamp((Math.min(v, 1 - v) - .04) / .14)          // t: how far across the hide still reaches in the middle; at both ends it still goes all the way round
   if (!alone && !rest) s.poly([[a[0] - 1, a[1] - 1], [b[0] + 1, b[1] - 1], [b[0] + 3, b[1] - 18], [a[0] - 3, a[1] - 18]], M.dark, {flat: true, lift: -3})          // behind it, down in the collar, there's nothing but dark
@@ -63,9 +63,9 @@ export function neck({a, b, c, d, open = 1, gone = 0, alone = false, rest = fals
         if (i % 3 === 2 && open > .5) { ring([[-.56, -.6], [-.3, .9], [-.1, 1.4]], -1.2); ring([[.5, -1.6], [.42, .2]], -1.6) } else ring([[-.56, -.8], [-.3, .7], [0, 1.3], [.3, .7], [.56, -.8]], -1) } }          // bent as rings are that one looks at from below, none quite like the next, and every third one is torn open
     // four bands, from both sides, none like the other
     for (const [i, [u0, u1, w, m]] of [[.96, .5, 1.5, 0], [.5, .98, 1.1, 1], [-.12, .62, 1.3, 0], [-.7, -.24, 1.4, 1]].entries()) {
-      if (alone && i === 1) continue
-      const at = v => P(lerp(u0, u1, v) + .1 * Math.sin(v * 6 + i * 2), v), fan = [6, 2.6, 1.6, 2.6, 6].map(x => x * w * .8)
-      if (i >= gone) { s.line([0, .24, .5, .76, 1].map(at), fan, M.throat, {lift: .2 + .9 * m}); s.line((alone ? [.34, .5, .7] : [.06, .3, .5, .7, .94]).map(v => { const [x, y] = at(v); return [x - w * .9, y] }), 1, M.lash, {lift: .8}); continue }
+      if (alone && !wide && i === 1) continue
+      const at = v => P(lerp(u0, u1, v) + .1 * Math.sin(v * 6 + i * 2), v), fan = [6, 2.6, 1.6, 2.6, 6].map(x => x * w * (wide ? 1.05 : .8))
+      if (i >= gone) { s.line([0, .24, .5, .76, 1].map(at), fan, M.throat, {lift: .2 + .9 * m}); s.line((alone ? wide ? [.3, .46, .62, .8, .92] : [.34, .5, .7] : [.06, .3, .5, .7, .94]).map(v => { const [x, y] = at(v); return [x - w * .9, y] }), 1, M.lash, {lift: .8}); continue }
       for (const [v, k] of [[0, .24 + .05 * i], [1, .66 - .06 * i]]) { const p = at(v), q = at(k), drop = v ? 5 + 2 * i : 1.6; s.line([p, mid(p, q, .6), [q[0] + (i % 2 ? 2.4 : -2), q[1] + drop]], [fan[0], 2.8, 1], M.throat, {lift: 1.8}); s.line([mid(p, q, .4), [q[0] + (i % 2 ? 1.6 : -2.6), q[1] + drop - 1]], 1, M.lash, {lift: .4}) }          // it has let go: a short end springs back into the collar, a longer one hangs from above
     }
     // the hide, wrung in long folds; where it tears it hangs in rags, with the fur outside
@@ -83,7 +83,35 @@ export function neck({a, b, c, d, open = 1, gone = 0, alone = false, rest = fals
 }
 // What comes after it: it wells up over the edge of the collar, runs along the gold and down his shirt, stops at the belt until there's enough of it, goes on along the edge of the coat and hangs from the hem in drops. Dark, slow, and never straight.
 // k: how far it has come, 0 to 1. soak: how dry it is, 0 to 1. shut: 1 the coat has fallen shut over the lower half of it, 2 there's no shirt any more either, only what's on the collar
+// The cloth of his sleeve between its teeth: the folds run together there, and the long teeth stand in it
+export function tugs({tip = 0, jaw = .3, through = false} = {}) {          // through: his arm goes through its mouth, from below up behind the snout
+  const s = new Sheet(100, 100, 66, 60); s.turn(10, 10, tip, .8, -10, -10); const y = 6 + 14 * jaw
+  if (through) {
+    s.group(() => s.poly([[-25, 3], [-16, 4.6], [-5, 6.4], [-3, 13], [1, 24], [-3, 30], [-14, 27], [-19, 18], [-24, 10]], M.coat, {puff: 5, lift: .4}), M.rim, -2)
+    for (const l of [[[-22, 6], [-16, 14], [-12, 25]], [[-15, 6.4], [-11, 13], [-6, 26]], [[-9, 7], [-6, 13], [-1, 22]]]) { s.line(l, 1.4, M.coat, {lift: -3}); s.line(l.map(([x, v]) => [x - 1.6, v]), 1, M.coat, {lift: 2.2}) }
+    for (const [x, h] of [[-27, 7], [-22.4, 4.4], [-18, 4], [-13.6, 5.4], [-9.6, 3.6]]) s.line([[x, 2.8], [x + .6, 4 + h * .5], [x + 1.2, 4 + h]], [2.6, 2, .8], M.bone, {lift: .6}); return s
+  }
+  s.group(() => { s.poly([[-44, -7], [-36, -1], [-29, 3], [-20, 5.4], [-11, 6.6], [-16, y * .7 + 3], [-24, y + 1], [-32, y + 4], [-43, y + 8]], M.coat, {puff: 3, lift: .6}) }, M.rim, -2)
+  for (const [a, b, c] of [[[-42, -2], [-32, 3], [-15, 6.4]], [[-43, 5], [-31, 6.6], [-16, 7]], [[-42, y + 3], [-30, y], [-17, y * .6 + 3.4]]]) { s.line([a, b, c], 1.2, M.coat, {lift: -3}); s.line([a, b, c].map(([x, v]) => [x, v - 1.6]), 1, M.coat, {lift: 2.4}) }
+  for (const [x, h] of [[-28, 6], [-23.4, 3.6], [-19, 3], [-14.6, 4.4]]) s.line([[x, 2.6], [x + .6, 4 + h * .5], [x + 1.2, 4 + h]], [2.4, 1.8, .8], M.bone, {lift: .6}); for (const [x, h] of [[-25.6, 4.4], [-20.6, 3]]) s.line([[x, y + 1], [x + .4, y + 1 - h]], [2, .8], M.bone, {lift: -.8})
+  return s
+}
 const RUNS = [[0, .92, [[-11.6, -97], [-10.6, -91], [-11.4, -87], [-8.8, -82], [-8, -77], [-5.6, -73], [-4.6, -68], [-2.8, -64], [-3.4, -59], [-1.8, -54], [-2.6, -50], [-4.4, -48.6], [-7.4, -48], [-8.6, -44], [-8.4, -39], [-11, -34], [-10.6, -28], [-13.6, -22], [-14, -15], [-17.4, -9], [-17.8, -2], [-21, 4], [-21.4, 9], [-23, 12]]], [.12, .5, [[10.4, -92], [10.8, -88], [8.2, -83], [8.4, -79], [6, -74], [4.6, -71], [5, -66], [3.2, -62], [3.8, -57]]], [.3, .7, [[-4.6, -68], [-5.6, -63], [-4.8, -59], [-6, -55]]]]
+// What comes after it when one of them is off: one thick dark surge that wells up out of the collar, goes over its edge and stays. k: how far it has come, 0 to 1. mid: out of the middle, over both edges; else over the left shoulder, and the other way round over the right
+// Few and thick, for his coat is as red as it is: so it's nearly black in itself, and what one sees is that it's wet: its thick lower edge has the light on it, and there's one streak on each. soak: it dries into the cloth
+const OVER = {edge: [[-18.4, -111], [-22, -107], [-28, -101], [-34, -95.4], [-39.4, -90]], ends: [[-37.6, -73, 5.6], [-28, -57, 8], [-18.6, -70, 6]]}, INNER = {edge: [[-13.8, -109], [-12.4, -101], [-11.6, -93], [-10.6, -86]], ends: [[-13.4, -69, 6.4]]}
+export function surge({k = 1, mid: both_ = false, soak = 0} = {}) {
+  const s = new Sheet(110, 90, 55, 118), {edge, ends} = both_ ? INNER : OVER, dry = Math.min(1, 2 * soak), sides = both_ ? [p => p, ([x, y]) => [-x * .96, y + 4 + .1 * x]] : [p => p]
+  for (const g of sides) {
+    const n = ends.length, low = ends.map(([x, y, w], i) => { const e = both_ ? edge[2] : edge[edge.length - 1 - Math.round((i + .3) * 1.4)], q = clamp(k * (1.15 - .12 * ((i + 1) % 2))); return [lerp(e[0], x, q), lerp(e[1] + 2, y, q), w] })
+    const L = []; for (const [i, [x, y, w]] of low.entries()) { const h = w * .5, up = y - w * 1.5; L.push([x - h, up], [x - h * 1.1, y - h], [x - h * .5, y], [x + h * .5, y], [x + h * 1.1, y - h], [x + h, up]); if (i < n - 1) { const [u, v] = low[i + 1]; L.push([(x + h + u - low[i + 1][2] * .5) / 2, Math.min(y, v) - w * 1.9 * k - 1]) } }
+    const all = (both_ ? [...edge, ...[...L].reverse()] : [...edge, ...L]).map(g), l = -4.6 + 1.6 * dry
+    s.poly(all, M.throat, {flat: true, lift: l})
+    if (dry < 1) for (const [i, [x, y, w]] of low.entries()) { const h = w * .5; s.line([[x - h * .9, y - h * 1.4], [x - h * .5, y - 1], [x + h * .5, y - 1], [x + h * .9, y - h * 1.4]].map(g), 1.8, M.throat, {lift: 1.6 - 5 * dry}); s.line([[x - h * .8, y - h * 1.1], [x - h * .3, y - 1.4], [x + h * .4, y - 1.4]].map(g), 1, M.lash, {lift: .6 - 6 * dry}); s.line([[x - h * .3, y - w], [x - h * .2, lerp(y - w, edge.at(-1)[1], .45)], [x + h * .3, lerp(y - w, edge.at(-1)[1], .8)]].map(g), 1, M.throat, {lift: (i % 2 ? 2.4 : .6) - 6 * dry}) }
+    if (dry < 1) s.line(edge.slice(1, -1).map(([x, y]) => [x, y + 1.4]).map(g), 1, M.throat, {lift: 1.4 - 5 * dry})          // where it goes over the edge
+  }
+  return s
+}
 export const HEM = [-23, 13]
 export function bleeds({k = 1, soak = 0, shut = 0} = {}) {
   const s = new Sheet(60, 130, 30, 105), dry = 1.1 - 3 * soak
