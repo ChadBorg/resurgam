@@ -79,6 +79,9 @@ export const STANCES = {
   // the last third of a blow, straight down in front of him: hips far back, his back nearly lying, all of his weight ahead of his feet (reference/sword, the woodchoppers)
   hews: {flies: 44, chest: [-12, 14], hips: [4, 16], roll: -26, twist: [-.8, -.4], wide: [-18, 44], dip: [-30, -62], tilt: [4, -4], out: [8, 2], open: [12, 6], knee: [-1, 9], edge: -1.4,
     R: {foot: [40, 49, 1], toes: BEHIND, light: .8, way: [[14, -50, 9.6], [25, -40, 9.6], [34, -28, 8.4], [38, -20, 6.8], [44, -9, 6.2]]}, L: {foot: [-23, -23, 9], toes: FRONT, light: 3.4, way: [[-2, -49, 10.6], [-17, -41, 12], [-29, -29, 11], [-28, -18, 8.6], [-24, -7, 7.8]]}},
+  // the same when it's done: the coat has come down again and hangs
+  leant: {flies: 8, chest: [-12, 14], hips: [4, 16], roll: -26, twist: [-.8, -.4], wide: [4, 16], dip: [2, -14], tilt: [4, -4], out: [8, 2], open: [3, 2], knee: [-1, 9], edge: -1.4,
+    R: {foot: [40, 49, 1], toes: BEHIND, light: .8, way: [[14, -50, 9.6], [25, -40, 9.6], [34, -28, 8.4], [38, -20, 6.8], [44, -9, 6.2]]}, L: {foot: [-23, -23, 9], toes: FRONT, light: 3.4, way: [[-2, -49, 10.6], [-17, -41, 12], [-29, -29, 11], [-28, -18, 8.6], [-24, -7, 7.8]]}},
   cleaved: {flies: 14, chest: [0, 40], hips: [0, 31], roll: 0, twist: [0, 0], wide: [-20, 20], dip: [-2, -2], tilt: [4, 4], out: [8, -8], open: [11, 11], knee: [-1, 0], edge: -1.8,
     R: {foot: [36, 37, 5], toes: [[-9, 2], [-2, 4.6], [5, 4], [11, .6]], light: 2.6, way: [[8, -42, 9.6], [26, -38, 10.6], [40, -29, 10], [39, -19, 7.6], [36, -9, 7]]}, L: {foot: [-36, -37, 5], toes: [[-10, .6], [-4, 3.6], [3, 4], [9, 1]], light: 3, way: [[-8, -42, 9.6], [-26, -38, 10.6], [-40, -29, 10], [-39, -19, 7.6], [-36, -9, 7]]}},
   loaded: {flies: 24, chest: [18, 0], hips: [24, 3], roll: 10, twist: [.85, .3], wide: [-20, 9], dip: [-17, -11], tilt: [-5, 6], out: [9, -10], open: [2, 0], knee: [-1, 6], edge: -1.4,

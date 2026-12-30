@@ -24,7 +24,7 @@ export class Gape {
   }
   // room: the cave without him, him: the same with him, to: what is laid over the page. foot: how far down the blade has come, that's what the halves lean round; beyond the lower edge the picture is open from top to bottom. left, right: how far each half leans, in degrees, and how far it has slipped, to the side and down. thick: how thick the slab is, 0 as long as it's only a slit. runs: how far the blood has run, 0 to 1
   paint(room, him, to, {foot = 212, left = {}, right = {}, deg = 7, thick = 0, runs = 1} = {}) {
-    const his = this.finds(room, him), HALF = [left, right].map(({deg: g = deg, x = 0, y = 0}) => ({c: cos(g * PI / 180), n: sin(g * PI / 180), x, y, slips: x || y})), [l, r] = this.edge; l.fill(-1); r.fill(W); this.face ||= [new Uint8Array(330), new Uint8Array(330)]
+    this.foot = foot; const his = this.finds(room, him), HALF = [left, right].map(({deg: g = deg, x = 0, y = 0}) => ({c: cos(g * PI / 180), n: sin(g * PI / 180), x, y, slips: x || y})), [l, r] = this.edge; l.fill(-1); r.fill(W); this.face ||= [new Uint8Array(330), new Uint8Array(330)]
     for (let j = 0; j < 2; j++) for (let i = 0; i < 330; i++) this.face[j][i] = max(0, round(thick * (j ? .7 : 1) * (.62 + .9 * cloud(i * .05, j * 9 + 2, 2)) * min(1, max(0, foot - i + 40) / 70)))
     for (let y = 0, o = 0; y < H; y++) for (let x = 0; x < W; x++, o++) {
       to[o] = 0; let under = 0
@@ -56,7 +56,7 @@ export class Gape {
   }
   // Where the blade has just been it comes out in a gush, down over both cut sides, and gathers below
   gushes(dot, runs) {
-    const [l, r] = this.edge; for (const [j, y0, y1, w, inn] of [[0, 128, 216, 7, -5], [0, 160, 216, 9, -11], [1, 120, 216, 5, -4], [1, 166, 216, 7, -7]]) { const e = this.edge[j][y0], d = j ? 1 : -1; if (e < 0 || e >= W) continue; for (let y = y0; y < min(y1, y0 + 96 * runs); y++) { const t = (y - y0) / (y1 - y0), wide = w * (.35 + .75 * t) + 1.6 * sin(y * .23 + j), x = e + d * inn + 3 * (cloud(y * .05, w, 2) - .5) * 6; for (let k = 0; k < wide; k++) { const q = k / wide; dot(round(x) + d * k * -1, y, BLOOD[q < .14 ? 2 : q < .3 ? 5 - (y >> 2) % 2 : q < .75 ? 3 : 2]) } if (y % 13 < 3) dot(round(x) - d * 2, y, BLOOD[6]) } }
-    for (let x = 0; x < W; x++) { const h = 5 + 4 * cloud(x * .06, 3, 2) - abs(x - 116) * .13; for (let k = 0; k < h * runs; k++) dot(x, H - 1 - k, BLOOD[k > h - 2 ? 4 : k > h - 3 ? 3 : 2]) }
+    const [l, r] = this.edge; for (const [j, y0, y1, w, inn] of [[0, 128, 216, 7, -5], [0, 160, 216, 9, -11], [1, 120, 216, 5, -4], [1, 166, 216, 7, -7]]) { const e = this.edge[j][y0], d = j ? 1 : -1; if (e < 0 || e >= W) continue; for (let y = y0; y < min(y1, y0 + 96 * runs) && this.edge[j][y] >= 0 && this.edge[j][y] < W; y++) { const t = (y - y0) / (y1 - y0), wide = w * (.35 + .75 * t) + 1.6 * sin(y * .23 + j), x = e + d * inn + 3 * (cloud(y * .05, w, 2) - .5) * 6; for (let k = 0; k < wide; k++) { const q = k / wide; dot(round(x) + d * k * -1, y, BLOOD[q < .14 ? 2 : q < .3 ? 5 - (y >> 2) % 2 : q < .75 ? 3 : 2]) } if (y % 13 < 3) dot(round(x) - d * 2, y, BLOOD[6]) } }
+    if (this.foot >= H) for (let x = 0; x < W; x++) { const h = 5 + 4 * cloud(x * .06, 3, 2) - abs(x - 116) * .13; for (let k = 0; k < h * runs; k++) dot(x, H - 1 - k, BLOOD[k > h - 2 ? 4 : k > h - 3 ? 3 : 2]) }
   }
 }
