@@ -47,7 +47,7 @@ export class Cave {
     const l = this.life = new Life(seed, {born: busy || !fresh}); l.hot = this.heat; this.whims = new Whims(this); this.rings = new Rings(); this.opening = new Opening(this); this.evening = l.evening = new Evening(this); this.ear = new Ear(l); l.onSound = (...a) => this.ear.says(...a); this.ear.start(); l.onFeel = n => Shell.feel?.(n); l.onSlip = slip; this.wire()
     if (gone) { this.at = h.at; this.gone = true; A.empty(l, h.at) }
     if (!busy && fresh) { this.opens = true; const who = l.pick(l.flock); this.act(function* () { yield 30; yield* born(l, who) }) } else if (busy) this.wants(true)
-    this.active = Shell.clock(); this.paint(); if (!document.hidden) this.goes()
+    if (busy) l.step(); this.active = Shell.clock(); this.paint(); if (!document.hidden) this.goes()          // the first picture has the letter already, or he'd be seen reading for one moment
   }
   // Whatever was told before there was somebody to hear it comes at once, in the middle of the line that sets its ear. So first he gets his hands, then he listens
   wire() {

@@ -6,7 +6,7 @@ import {CX, GY, LIE, UNDER} from "./scene.js"
 import {set, SIT} from "./room-life.js"
 import {low} from "./tome.js"
 import {claws} from "./tear.js"
-import {slips, bites} from "./ringed.js"
+import {slips, bites, ringed} from "./ringed.js"
 const TURN = Math.PI * 2, LAP = -34, ELBOW = [55, -54]
 export const TEAR = [66, -124], IN = [71, -117]          // where the air is torn, and where a letter hangs over his hand
 // ---- the book
@@ -121,10 +121,10 @@ export function* burns(me, from, how) {
   b.hot = 2; b.k = 5; s.ring = [1, 1, 0]; me.onSound?.("done"); me.onFeel?.("pulse"); for (const v of [1.4, 1.25, 1, .8, .55, .4, .22, .1]) { s.fire = v; flake(me, l); yield 2 } s.fire = 0; s.letter = null; b.hot = 1; me.hurry = false; s.right.lid = 0
   for (let i = 0; i < 16; i++) flake(me, l)
 }
-// Somebody opens the app while a copy is under way: then he's been at it for a while. The book lies in his lap, the letter burns, and it has burnt as far as the copy is
+// Somebody opens the app while a copy is under way: then he's been at it for a while. The book lies in his lap, the letter burns, and it has burnt as far as the copy is. With the glove: it has long been his ring, his bare fingers hold the letter
 export function midway(me, count, from, already) {
   const {s} = me; me.hush("mid", "left", "right", "armR"); Object.assign(s.book, {edge: true, lies: true, lean: 0, x: -1, y: LAP, glow: 0, k: already * 5}); set(s.armL, [55, -54], [20, -64], "rests"); set(s.armR, ELBOW, [62, -89], "grip"); Object.assign(s.mid, {down: .2, read: 0, lid: .4, look: .5})
-  s.sag = 2; s.chest = 1; s.from = from; s.letter = {x: CX + IN[0], y: GY + IN[1], count, burnt: already}
+  s.sag = 2; s.chest = 1; s.from = from; s.letter = {x: CX + IN[0], y: GY + IN[1], count, burnt: already}; if (s.wears) ringed(s)
 }
 // The fire chokes. He looks at what's left, and lets it fall to pieces
 function* breaks(me, l) {
