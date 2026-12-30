@@ -40,7 +40,7 @@ export function atShelf({reach = 0, sniff = 0, look = 0, lid = 0, tilt = 0, brea
     place(sleeved({kind: "hangs", elbow: [48, -50], wrist: [46, -34], b}), -x, U); place(arm({elbow: [48, -50], wrist: [46, -34], what: "hang", way: [-2, 16]}), -x, U)          // the far arm only hangs
     place(body({behind: true, b, turn}, K, () => behind({breath: b, turn})), 0, 0)
     const R = REACH[reach], near = atBooks({a: turn, x, b, wrist: R.wrist, hangs: R.what === "hang" || R.what === "case"}), [, [ex, ey], [wx, wy]] = near, wrist = [x - wx, wy], way = [ex - wx, wy - ey]
-    sleeves(s, K, U, near, true)
+    sleeves(s, K, U, near, true, {behind: true})
     if (R.swung) place(swung(R.swung), x - wrist[0] - 10, U + wrist[1] + 2); if (R.tome) place(kept({out: 1, lit: 5}), x - wrist[0] - 38.6, U + wrist[1] - 28); if (book) place(taken(), x - wrist[0] - (R.small ? 0 : 25), U + wrist[1] + (R.small ? 19 : 2))
     place(arm({wrist, what: R.what, way, loose: R.loose || press}), x, U, true)
     const to = round ? 0 : -5          // he bends his necks to the books

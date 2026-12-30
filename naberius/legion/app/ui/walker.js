@@ -97,7 +97,7 @@ export function walker({t = null, turn = null, arm = "swing", tip = 0, near = 0,
   zoomed(size, () => {
     // turned to the side his arms are others than from the front, see turned.js: a hand has its place, and the rest follows
     const turnedArms = turn != null && !goes && !P && !mid && !reads && !takes && does < 12 && (a > .7 || a >= .5 && (does || also)) ? arms({a, b, does: TENDS[does]?.wrist, also: TENDS[also]?.wrist, carries: arm !== "swing"}) : null
-    const bent = ([S, E, W], o, left, flip, more) => { sleeves(s, size, U, [S, E, W], left); more?.(W); const d = flip ? -1 : 1, w = {...o, elbow: [d * E[0], E[1]], wrist: [d * W[0], W[1]]}; return () => { place(arm_({elbow: w.elbow, wrist: w.wrist, what: o.what, loose: o.loose, way: [w.wrist[0] - w.elbow[0], W[1] - E[1]]}), 0, U, flip); if (wears) marks(flip ? "ahead" : "near", ringAt(w), 0, flip) } }
+    const bent = ([S, E, W], o, left, flip, more) => { sleeves(s, size, U, [S, E, W], left, {across: !left && W[0] < E[0] - 8}); more?.(W); const d = flip ? -1 : 1, w = {...o, elbow: [d * E[0], E[1]], wrist: [d * W[0], W[1]]}; return () => { place(arm_({elbow: w.elbow, wrist: w.wrist, what: o.what, loose: o.loose, way: [w.wrist[0] - w.elbow[0], W[1] - E[1]]}), 0, U, flip); if (wears) marks(flip ? "ahead" : "near", ringAt(w), 0, flip) } }
     // the arm ahead goes out from behind his chest
     const L = TENDS[does] || HANGS, over = turnedArms && does && a < .8, far_ = () => bent(turnedArms[0], L, true, true); let out = reads || over ? null : turnedArms ? far_() : swings(L, goes || P ? -9 * ahead : 0, closer, U, true); if (out && !does) out()
     place(trunk(), 0, 0, false, true); if (over) out = far_()
