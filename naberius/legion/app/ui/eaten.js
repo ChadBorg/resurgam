@@ -3,7 +3,7 @@
 // Drawn as he is: three tones a thing, flat, with hard edges. The fire has the colours of his candles.
 // What real things do that are split, bleed and are eaten away: reference/sword/LEARNED.md, 13 to 16, "Something that bleeds and is eaten away" and "How paper burns away"
 import {cloud, grain} from "./paint.js"
-export const W = 248, H = 216, SEAM = 124, EATS = 13, GONE = 50, BREAKS = 2, CAUGHT = 7, TORN = 15          // BREAKS: for two moments it's only a line and everything stands still, then it opens. CAUGHT: the half that slips is stopped with a jerk, TORN: what held it breaks
+export const W = 248, H = 216, SEAM = 124, EATS = 13, GONE = 46, BREAKS = 2, CAUGHT = 7, TORN = 15          // BREAKS: for two moments it's only a line and everything stands still, then it opens. CAUGHT: the half that slips is stopped with a jerk, TORN: what held it breaks
 const {abs, floor, hypot, max, min, round, sin, exp, sign} = Math, C = h => (0xff000000 | parseInt(h.slice(4, 6), 16) << 16 | parseInt(h.slice(2, 4), 16) << 8 | parseInt(h.slice(0, 2), 16)) >>> 0, tones = t => t.split(" ").map(C)
 const BLOOD = tones("1c0206 570710 9a0f1e e86a62"), COAL = tones("040306 0f0a0c 1a0e10"), FIRE = tones("7a1d08 e0581a ffa033 ffd772 fff8dc"), SKIN = tones("453b50 8d7f9c b8adba"), MEAT = tones("9a0f1e 570710 26030a"), VOID = C("020103"), SHADE = (C("0a0206") & 0xffffff | 0x96000000) >>> 0
 const light = c => ((c & 255) * 3 + (c >> 8 & 255) * 6 + (c >> 16 & 255)) / 10, ease = k => k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k), at = (list, n) => { if (n <= list[0][0]) return list[0][1]; for (let i = 1; i < list.length; i++) if (n < list[i][0]) { const [a, u] = list[i - 1], [b, v] = list[i]; return u + (v - u) * (n - a) / (b - a) } return list.at(-1)[1] }
@@ -20,7 +20,7 @@ const HOLDS = [[66, 52, 17, TORN], [150, 128, 13, TORN - 4]]
 // What drops out of the cut: from how far down, on which side, when, how large. It falls straight down, nothing is flung about
 const DRIPS = Array.from({length: 16}, (_, i) => ({side: i % 2 ? 1 : -1, y: 4 + i * 11 + 8 * grain(i, 81), late: BREAKS + round(9 * grain(i, 82)), out: 2 + 5 * grain(i, 83), big: 1.4 + 2.2 * grain(i, 84) ** 2}))
 // What is heard of the splitting. n: in which moment (24 a second, 0 = his blade is through), snd: its name in heard.js, v: how loud, side: -1 left to 1 right. The app asks for all of it at once, before his cave falls silent. The blow comes out of silence and is the loudest of all
-export const SPLITS = [{n: 0, snd: "cleft", v: 1, side: 0}, {n: BREAKS, snd: "holds", v: 1, side: -.25}, {n: EATS - 2, snd: "eats", v: 1, side: .1}, {n: TORN, snd: "loose", v: 1, side: -.4}]
+export const SPLITS = [{n: 0, snd: "cleft", v: 1, side: 0}, {n: BREAKS, snd: "holds", v: .75, side: -.25}, {n: EATS - 2, snd: "eats", v: 1, side: .1}, {n: TORN, snd: "loose", v: 1, side: -.4}]
 export class Eaten {
   // him: where his heads are in the picture, [x, y, half as wide, half as high]. The fire gets there last: what goes at the very end is his eyes
   constructor() { this.him = [194, 112, 36, 38]; this.fists = [140, 121]; this.line = Int16Array.from({length: H + 60}, (_, y) => SEAM + round(5 * (cloud(floor(y / 3) * .13 + 3, 7, 2) - .5) + 2.4 * (cloud(floor(y / 2) * .5, 31, 2) - .5))) }
@@ -51,11 +51,11 @@ export class Eaten {
   edge(i, X, Y, d, n) { const T = this.when; return i < 0 || T[i + (X < SEAM ? d : -d)] <= n || Y >= d && T[i - d * W] <= n || Y < H - d && T[i + d * W] <= n }
   // from: the cave as it is now, to: what is laid over what's behind it, over: his sword, which lies before the skin and isn't cut, but goes with the half he stands on
   paint(n, from, to, over = null) {
-    const {when: T, line} = this, L = new Int16Array(W), R = new Int16Array(W), ox = n < 0 ? 0 : Math.ceil(this.apart(n, 170) / 2), oy = this.drops(n, 1, 160); for (let X = 0; X < W; X++) { L[X] = this.drops(n, -1, X); R[X] = this.drops(n, 1, X) }
+    const {when: T, line} = this, L = new Int16Array(W), R = new Int16Array(W), glow = this.glow ||= new Int32Array(9000), ox = n < 0 ? 0 : Math.ceil(this.apart(n, 170) / 2), oy = this.drops(n, 1, 160); let lit = 0; for (let X = 0; X < W; X++) { L[X] = this.drops(n, -1, X); R[X] = this.drops(n, 1, X) }
     for (let y = 0, o = 0; y < H; y++) {
       const gap = this.apart(n, y), a = floor(gap / 2), b = Math.ceil(gap / 2), wide = min(1, gap / 14)
       for (let x = 0; x < W; x++, o++) {
-        if (over) { const X = x - ox, Y = y - oy; if (X >= 0 && Y >= 0) { const i = Y * W + X, c = over[i], t = this.steel[i] - n; if (c >>> 24 && t > 0) { to[o] = t > 1.2 ? c : this.eats(c, t * 3, X, Y, n, -1); continue } } }
+        if (over) { const X = x - ox, Y = y - oy; if (X >= 0 && Y >= 0) { const i = Y * W + X, c = over[i], t = this.steel[i] - n; if (c >>> 24 && t > 0) { to[o] = t * 3 > 6.5 ? c : this.eats(c, t * 3, X, Y, n, -1); continue } } }
         let side = -1, X = x + a, Y = y - (X < W ? L[X] : 0), lip = line[Y > 0 ? Y : 0] - 1 - X; if (lip < 0) { const X2 = x - b, Y2 = y - (X2 >= 0 ? R[X2] : R[0]), l2 = X2 - line[Y2 > 0 ? min(H - 1, Y2) : 0]; if (l2 >= 0 || lip < l2) { side = 1; X = X2; Y = Y2; lip = l2 } }
         // over the upper edge of a half that has come down there's only what is behind
         if (Y < 0) { to[o] = Y > -4 && lip >= 0 && lip < 15 + 4 * Y + 4 * this.rough[1][X % H] && T[X] - n > 1 ? Y > -2 && lip < 10 ? MEAT[1] : MEAT[2] : 0; continue } if (X < 0 || X >= W || Y >= H) { to[o] = VOID; continue }
@@ -63,10 +63,11 @@ export class Eaten {
           if (T[Y * W + line[Y] - (side < 0 ? 1 : 0)] <= n) { to[o] = 0; continue } const d = -lip, thick = gap < 3 ? 1 : round((side < 0 ? 7 : 5) * wide * (.7 + .6 * this.rough[side < 0 ? 0 : 1][Y]))
           to[o] = d > thick + 5 ? 0 : d > thick ? SHADE : d === thick ? BLOOD[0] : d === 1 && side < 0 && this.rough[2][Y] > .3 ? MEAT[0] : MEAT[d < thick * .5 ? 1 : 2]; continue }
         const i = Y * W + X, t = T[i] - n; if (t <= 0) { to[o] = 0; continue }
-        to[o] = lip === 0 && gap >= 1 && t > 3.4 && n < this.soak[i] + 3 ? SKIN[side > 0 ? (this.rough[3][Y] > .35 ? 2 : 1) : this.rough[2][Y] > .55 ? 1 : 0] : n < this.soak[i] && t > 3.4 ? from[i] : this.eats(from[i], t, X, Y, n, i)
+        to[o] = lip === 0 && gap >= 1 && t > 3.4 && n < this.soak[i] + 3 ? SKIN[side > 0 ? (this.rough[3][Y] > .35 ? 2 : 1) : this.rough[2][Y] > .55 ? 1 : 0] : n < this.soak[i] && t > 3.4 ? from[i] : this.eats(from[i], t, X, Y, n, i); if (t < 1.1 && to[o] !== COAL[0] && to[o] !== COAL[1] && lit < 9000) glow[lit++] = o
       }
     }
-    this.holds(n, to); this.bleeds(n, to); this.burns(n, to); this.flies(n, to)
+    this.holds(n, to); const line_ = glow.subarray(0, lit).map(o => to[o]); this.bleeds(n, to); for (let i = 0; i < lit; i++) to[glow[i]] = line_[i]          // the burning line lies over the blood that runs down
+    this.burns(n, to); this.flies(n, to)
   }
   // How far it's open in every row of the screen just now, counted from the middle to both sides, for the light of the fire on the wall behind it (walled.js, glows). Flames, flesh and the sword in front of the hole don't count
   opens() {
@@ -96,10 +97,11 @@ export class Eaten {
     for (const {side, y, late, out, big} of DRIPS) { const m = n - late; if (m < 0 || m > 16 || this.burnt(late, y)) continue; const [x0, y0] = this.lip(late, side, y), X = round(x0 - side * out), Y = y0 + .55 * m * m, long = big * 1.4 + .5 * m; if (Y - long > H) continue
       for (let j = -Math.ceil(long); j <= big; j++) { const w = j > 0 ? big * max(0, 1 - (j / big) ** 2) ** .5 : big * (1 + j / (long + .5)); for (let i = -4; i <= 4; i++) if (abs(i) <= w) this.dot(to, X + i, round(Y) + j, big > 2 && i === -1 && j < big - 1 && j > -long * .5 ? BLOOD[2] : BLOOD[1], false) } }
   }
+  front(y, s, n) { const T = this.when; let X = SEAM + (s < 0 ? -1 : 0); while (X >= 0 && X < W && T[y * W + X] <= n) X += s; return X }
   // Tongues that stand up from the border between whole and gone, whichever way it runs: the colours of his candles, pale at the foot, red at the point
   burns(n, to) {
     const {when: T} = this, F = []
-    for (const s of [-1, 1]) for (let b = 0; b < 20; b++) { const y = round(4 + b * 11 + 6 * grain(b, 90 + s)); if (y >= H) continue; let X = SEAM + (s < 0 ? -1 : 0); while (X >= 0 && X < W && T[y * W + X] <= n) X += s; if (X < 2 || X > W - 3 || T[y * W + X] - n > 1.6) continue
+    for (const s of [-1, 1]) for (let b = 0; b < 20; b++) { const y = round(4 + b * 11 + 6 * grain(b, 90 + s)); if (y >= H) continue; let X = SEAM + (s < 0 ? -1 : 0); while (X >= 0 && X < W && T[y * W + X] <= n) X += s; if (X < 2 || X > W - 3 || T[y * W + X] - n > 1.6) continue; const flat = b % 2 && y > 11 && abs(this.front(y - 11, s, n) - X) > 9; if (flat) continue          // where the edge lies flat they'd stand beside each other like the points of a crown
       const k = cloud(b * .83 + s * 20 + 60, n * .17, 2) - .38, h = 62 * k + 260 * max(0, k - .16) ** 1.3; if (h < 5) continue; F.push({x0: X + s * this.apart(n, y) / 2 + s, y0: y + this.drops(n, s, X) + 2, h: min(46, h), turn: -s * 2 + 4 * sin(n * .7 + b * 2.1)}) }
     for (const [c, tall, wide] of [[0, 1, 1], [1, .86, .74], [2, .6, .5], [3, .34, .28]]) for (const {x0, y0, h, turn} of F) { if (c > 2 && h < 15) continue; const H1 = h * tall, w = min(6, 1.8 + h * .2) * wide; for (let j = -4; j < H1; j++) { const q = max(0, j) / h, k = max(0, j) / H1, half = w * (j < 0 ? 1 + j * .2 : (1 - k) ** .8), mid = x0 + turn * q * q; for (let x = Math.ceil(mid - half); x <= mid + half; x++) this.dot(to, x, round(y0 - j), FIRE[c], false) } }
   }
