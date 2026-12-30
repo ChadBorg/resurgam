@@ -18,6 +18,8 @@ const eaten = (from, [gx, gy], far, seed = 0, line = DARK) => {
   const full = new Uint8Array(w * h); for (let i = 0; i < b.length; i++) full[i] = b[i] ? 1 : 0; for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x; if (!full[i] && (full[i - 1] || full[i + 1] || full[i - w] || full[i + w])) t.data.set(line, i * 4) }
   return t
 }
+//   made when it's needed for the first time, and then kept
+const later = f => { let v; return () => v ||= f() }
 const DARK = [M.picture, 9, 8, 12], PALE = [M.batRim, 128, 128, 124]
 //   the same thing without its pale lines, and all: without its small lights as well: squeezed together they'd be nothing but white dots. What was under them is what lies beside them
 const plain = (s, all) => {
@@ -69,17 +71,17 @@ const sounds = (me, t) => {
 // ---- all of it. g: the stage of the scene with the bat (fury.js, Stage), as pulls() leaves it. called: asked before every picture; as soon as it says yes, what is left goes in at once and he throws straight away (QUICK pictures)
 const QUICK = 6
 export function* crosses(me, g, {called = () => false} = {}) {
-  const {s} = me, {left: l, mid: m, armR: A, armL: L} = s, was = s.act || {behind: [], before: []}, seat = g.at(GUN.gem), dress = together(was.before.filter(o => !/^ironfinger/.test(o.key))), lies = was.behind.filter(o => /^(wretch|drape)/.test(o.key)), skin = together(lies), body = together(lies), head = beheads(lies.length ? g.bat_ : null, body), black = plain(together([{make: () => body, x: 0, y: 0}]), true), dull = plain(body), roll = A.roll; g.drops = []
+  const {s} = me, {left: l, mid: m, armR: A, armL: L} = s, was = s.act || {behind: [], before: []}, seat = g.at(GUN.gem), dress = together(was.before.filter(o => !/^ironfinger/.test(o.key))), lies = was.behind.filter(o => /^(wretch|drape)/.test(o.key)), skin = together(lies), body = together(lies), head = beheads(lies.length ? g.bat_ : null, body), same = () => together([{make: () => body, x: 0, y: 0}]), black = later(() => plain(same(), true)), dull = later(() => plain(same())), roll = A.roll; g.drops = []
   let one = 0, two = 0, t = 0
   for (; t < END && !called(); t++) {
-    me.t = 3000 + t; const bit = TUGS.filter(v => t >= v).at(-1) ?? -99, gulp = GULPS.some(v => t >= v && t < v + 3) ? 1 : 0, down = Math.exp(-(t - bit) / 2.4), full = clamp((t - FULL) / 6, 0, 1), once = (key, make, x = 0, y = 0) => ({key: key + t, make, x, y, once: true})
+    if (t === 1) dull(); if (t === 2) black(); me.t = 3000 + t; const bit = TUGS.filter(v => t >= v).at(-1) ?? -99, gulp = GULPS.some(v => t >= v && t < v + 3) ? 1 : 0, down = Math.exp(-(t - bit) / 2.4), full = clamp((t - FULL) / 6, 0, 1), once = (key, make, x = 0, y = 0) => ({key: key + t, make, x, y, once: true})
     // the stone answers: while something is dragged in it's dull, with each gulp it's at its brightest, and after the last one it stays so. Its talons are open for as long as it pulls, and its jaws scream with every gulp
     const gem = t < TUGS[0] ? .5 : t >= GULPS[2] || gulp ? 1 : .3, chew = t < TUGS[0] || t >= GULPS[2] || gulp ? 0 : .4, cock = near(t >= FULL ? lerp(.6, 1, full) : gulp ? .9 : .25 + .4 * down, 5)
     if (t < CATCH) {
       const air = t >= THROW, winds = ease.both(clamp((t - THROW + 7) / 4, 0, 1)), flings = clamp((t - THROW + 2) / 2, 0, 1), shakes = air ? 0 : .8 * full * (1 - winds) * Math.sin(t * 2.4), at = air ? flight((t - THROW + 1) / (CATCH - THROW + 1)) : {grip: mix(mix([GUN.grip[0] - 1.4 * down, GUN.grip[1] + 1.2 * down], [32, -28], winds), LOOSE.grip, flings), aim: lerp(lerp(GUN.aim - 1.4 * down + shakes, -5, winds), LOOSE.aim, flings)}
       g.grip = at.grip; g.aim = near(at.aim, 2); g.open = 0; const [x, y] = g.grip, [X, Y] = g.at(GUN.gem), gun = {aim: g.aim, from: FIST, cock, gem, load: 6, chew, gulp}, back = [], over = []; one = keys(DRESS, t); two = keys(SKIN, t)
       if (two <= 0) back.push(once("skin", () => skin)); if (air) over.push(once("crosses", () => smith("three", {...gun, from: [8, 0], air: 1}), ...at.at)); else back.push(once("crosses", () => smith("three", gun), x, y)); if (!air) over.push(once("ironfinger", () => smith("three", {part: "finger", aim: gun.aim, from: FIST}), x, y))
-      if (one < 62) over.push(once("dress", () => eaten(dress, seat, one, 3), X - seat[0], Y - seat[1])); if (two > 0 && two < 120) over.push(once("skin", () => eaten(two < 17.5 ? dull : black, [X, Y], two, 5, PALE)))
+      if (one < 62) over.push(once("dress", () => eaten(dress, seat, one, 3), X - seat[0], Y - seat[1])); if (two > 0 && two < 120) over.push(once("skin", () => eaten(two < 17.5 ? dull() : black(), [X, Y], two, 5, PALE)))
       if (head && two > 0) { const h = keys(HEAD, t), way = [head.at[0] - X, head.at[1] - Y], far = h > 0 ? lerp(STICKS, Math.hypot(...way), h) : STICKS + 34 * h; if (h > -1) over.push(once("head", () => stuck(head.sheet, head.at, way, far, h ? 0 : .8 * Math.sin(t * 1.9)), X, Y)) }
       if (one > 0 && t < FULL) over.push(once("stone", () => mouth(gun), x, y))
       s.event = null; s.act = {right: !air, behind: back, before: over, lamps: [{x: Math.round(X), y: Math.round(Y), z: 12, r: 28, k: (air ? .3 : .5) * gem, own: 1}, {x: -70, y: -40, z: 40, r: 70, k: 1.1 * (1 - full)}]}
@@ -97,7 +99,7 @@ export function* crosses(me, g, {called = () => false} = {}) {
     const k = i / QUICK, z = ease.both(k), done = i === QUICK, v = lerp(0, 130, clamp(k * 1.6, 0, 1)), over = []; me.t = 4000 + i; g.grip = mix(from.grip, CAUGHT.grip, z); g.aim = near(lerp(from.aim, to, z), 2); const [X, Y] = g.at(GUN.gem), p = sum(g.grip, turned(MIDDLE, g.aim)), aim = g.aim
     if (done) { s.act = null; s.event = {key: "caught" + me.t, make: () => stands({cock: 1, gem: 1, crack: .75, load: 6}, 0), once: true} }
     else {
-      over.push({key: "quick" + i, make: () => smith("three", {aim, from: [8, 0], air: 1, cock: 1, gem: 1, load: 6}), x: p[0], y: p[1], once: true}); if (from.two + v < 118) over.push({key: "qskin" + i, make: () => eaten(black, [X, Y], from.two + v, 5, PALE), x: 0, y: 0, once: true}); if (from.one + v < 62) over.push({key: "qdress" + i, make: () => eaten(dress, seat, from.one + v, 3), x: X - seat[0], y: Y - seat[1], once: true})
+      over.push({key: "quick" + i, make: () => smith("three", {aim, from: [8, 0], air: 1, cock: 1, gem: 1, load: 6}), x: p[0], y: p[1], once: true}); if (from.two + v < 118) over.push({key: "qskin" + i, make: () => eaten(black(), [X, Y], from.two + v, 5, PALE), x: 0, y: 0, once: true}); if (from.one + v < 62) over.push({key: "qdress" + i, make: () => eaten(dress, seat, from.one + v, 3), x: X - seat[0], y: Y - seat[1], once: true})
       s.event = null; s.act = {right: false, behind: [], before: over, lamps: [{x: Math.round(X), y: Math.round(Y), z: 12, r: 28, k: .5, own: 1}]}
     }
     const home = clamp(k * 1.2, 0, 1); Object.assign(A, {what: home < .7 ? "swing" : "lie", free: home < 1, how: 0, out: 0, roll: 0, loose: 0, wrist: mix(from.R, LIE.wrist, home), elbow: mix(from.r, LIE.elbow, home)}); if (done) Object.assign(L, CATCHES, {wrist: [75, -63]}); else Object.assign(L, {what: "cramp", free: true, whole: 0, how: -.6, out: 0, roll: 80, turns: 1, wrist: mix(from.L, [75, -63], z), elbow: mix(from.l, [58, -57], z)})
