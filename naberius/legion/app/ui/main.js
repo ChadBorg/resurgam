@@ -4,9 +4,10 @@ import {Wall, unit, ROW} from "./wall.js"
 import {key, pressed, let_go, burns} from "./key.js"
 import {List} from "./list.js"
 import {Layers, label, nameOf} from "./layers.js"
-import {sign, shine, relief, seal, ink, candle, burn, smoke, drop, line, resize, fuse, DOWN, UP, RIGHT, LEFT, carried, lands, stands, sways} from "./small.js"
+import {sign, shine, relief, seal, ink, candle, burn, smoke, drop, line, resize, fuse, DOWN, UP, RIGHT, LEFT, dyes, carried, lands, stands, sways} from "./small.js"
 import {colours, fall, nail} from "./fall.js"
 import {Sleeper} from "./hung.js"
+import {Still} from "./still.js"
 import {row} from "./row.js"
 import {size, day, clock, brief, long, month, count, KIND, MANY} from "./kinds.js"
 export const HEADS = ["box", "go", "thor"], PLACE = {box: "Documents, in the folder Legion", go: "Downloads, in the folder Legion", thor: "Download, in the folder Legion"}, NAME = {box: "Mother Box", go: "Legion Go", thor: "Thor", phone: "Phone"}, YOUR = {box: "your PC", go: "your Go", thor: "your Thor", phone: "your phone"}, SHORT = {box: "PC", go: "Go", thor: "Thor"}
@@ -27,14 +28,14 @@ const ROOM = {Mark: "Unmark", Look: "Open"}
 const iconOf = f => { const n = f.run ? f.sign : f.disk ? "disk" : f.kind === "folder" ? (f.quick || f.name) : f.kind; return SIGNS.has(n) ? n : f.kind }
 export class Main {
   constructor(root) {
-    this.root = root; this.devs = {}; this.marked = new Map(); this.jobs = new Map(); this.pages = []; this.news = {errands: [], vessel: [], ledger: 0}; this.zone = "list"; this.pickRail = 0; this.pick = null; this.pos = null; this.landed = new Map(); this.settling = null; this.broke = []; this.ends = []
+    this.root = root; this.devs = {}; this.marked = new Map(); this.jobs = new Map(); this.pages = []; this.news = {errands: [], vessel: [], ledger: 0}; this.zone = "list"; this.pickRail = 0; this.pick = null; this.pos = null; this.landed = new Map(); this.settling = null; this.togo = 0; this.broke = []; this.ends = []
     this.wallC = el("canvas", {id: "wall"}); this.wall = new Wall(this.wallC)
     const item = (cls, pic, words, run, name) => el("button", {class: "go " + cls, onclick: run, "aria-label": name}, el("span", {class: "sig"}, pic), words)
     this.dev = HEADS.map(h => { const s = seal(h), name = el("b"), less = el("small"), b = item("dev", s, el("span", {class: "who"}, name, less), () => { if (b.held) b.held = false; else this.device(h) }, NAME[h]); this.holds(b, h); return {h, s, name, less, b} })
     this.tools = [["search", "Search", () => this.search()], ["archive", "Copies", () => this.open(this.copiesPage())], ["ledger", "Passed through", () => this.open(this.ledgerPage())], ["box", "Errands", () => this.open(this.errandsPage())], ["gear", "Settings", () => this.open(this.settingsPage())], ["other", "Naberius", () => this.visit()]].map(([s, name, run]) => ({s, name, run, badge: el("i", {hidden: true}), pic: sign(s)})); for (const t of this.tools) t.b = item("tool", t.pic, [el("span", {class: "who"}, t.name), t.badge], t.run, t.name)
     this.rail = el("nav", {id: "rail"}, this.dev.map(d => d.b), this.tools.map(t => t.b)); this.cursor = el("div", {id: "cursor"}, this.fire = candle())
     this.head = el("header", {id: "head"}); this.nothing = el("div", {class: "nothing", hidden: true}); this.list = new List((r, i, on) => this.page?.draw(r, i, on), {move: () => this.moved(), glide: t => this.glide(t), tap: i => this.tap(i), hold: i => { this.list.go(i); Shell.feel?.("tap"); this.press("y") }, part: (i, p) => p === "mark" && this.page.mark ? (this.list.go(i), this.page.mark(i), true) : false, scroll: () => { this.rolls(); this.place() }})
-    this.mid = el("main", {id: "mid"}, this.list.box); this.side = el("aside", {id: "side"}); this.hints = el("div", {class: "hints"}); this.burning = el("div", {id: "burn"}); this.facts = el("div", {id: "facts"}); this.foot = el("footer", {id: "foot"}, this.hints, this.facts, this.burning); this.fuse = fuse(); this.off = el("div", {id: "off", hidden: true}); this.says = el("div", {id: "says", role: "status"}); this.sweep = el("div", {id: "sweep", hidden: true}); this.bat = new Sleeper()
+    this.mid = el("main", {id: "mid"}, this.list.box); this.side = el("aside", {id: "side"}); this.still = new Still(this.side); this.hints = el("div", {class: "hints"}); this.burning = el("div", {id: "burn"}); this.facts = el("div", {id: "facts"}); this.foot = el("footer", {id: "foot"}, this.hints, this.facts, this.burning); this.fuse = fuse(); this.off = el("div", {id: "off", hidden: true}); this.says = el("div", {id: "says", role: "status"}); this.sweep = el("div", {id: "sweep", hidden: true}); this.bat = new Sleeper()
     this.top = el("div", {id: "top"}, this.wallC, this.rail, this.head, this.side, this.bat.at, this.mid, this.nothing, this.foot, this.fuse, this.cursor, this.bat.sky, this.off, this.sweep, this.says); fill(root, this.top); this.layers = new Layers(this.top); this.layers.shut = () => this.unheld()
     this.sizes = new ResizeObserver(() => this.sized()); this.sizes.observe(root)
   }
@@ -44,13 +45,14 @@ export class Main {
   }
   // The cave takes its place: nothing of it goes on
   // ends: whoever hangs something in here says how it's taken away again
-  stop() { for (const f of this.ends.splice(0)) tries(f); this.over = true; this.sizes.disconnect(); clearInterval(this.beat); for (const t of [this.offT, this.seeing, this.glowT, this.landT]) clearTimeout(t); this.mended() }
+  stop() { for (const f of this.ends.splice(0)) tries(f); this.over = true; this.sizes.disconnect(); clearInterval(this.beat); for (const t of [this.offT, this.seeing, this.glowT, this.landT, this.counts]) clearTimeout(t); this.mended() }
   // Held for a moment, a device shows its screen
   holds(b, h) { let t = 0; const off = () => clearTimeout(t); b.addEventListener("pointerdown", () => { b.held = false; off(); t = setTimeout(() => { b.held = true; Shell.feel?.("tap"); this.see(h) }, 550) }); for (const e of ["pointerup", "pointercancel", "pointerleave"]) b.addEventListener(e, off); b.addEventListener("contextmenu", e => e.preventDefault()) }
   screens(s) { const t = this.tools[5]; t.b.hidden = !!s?.both || !this.onVisit; this.railed() }
   // --- how things stand
   state(s) {
     const was = this.st; this.st = s; if (!s.linked && !this.unlink) { let done; const p = this.layers.link({must: true, shut: f => { done = f }}); this.unlink = () => done?.(); p.then(() => { this.unlink = null; this.devices(); this.reload() }) } else if (s.linked && this.unlink) this.unlink()
+    if (!s.linked) this.pour()                              // nothing waits any more
     if (s.online && was && !was.online) { this.dawning = !!this.page?.broken?.(); this.waking = 0 }
     this.offline(); if (was?.online && !s.online && s.why === "silent" && this.page?.files && this.headNow !== "thor" && this.pages.length < 2) this.reload(); if (s.online && (!was || !was.online)) { this.pour(); this.devices(); if (was) this.reload() }
     this.newer?.()
@@ -119,19 +121,19 @@ export class Main {
   rolls() { const now = performance.now(); if (now - (this.rolled ?? -1e4) > 300) { this.rolled = now; Shell.tell?.({moves: true}) } }
   // The candle goes there and the names move up or down, both in whole points, about a tenth of a second
   glide(now) {
-    if (this.going) return; this.going = true; this.settling = null; let was = 0, way = 0, at = this.list.scroll; if (!this.pos) this.pos = this.spot(); const go = t => {
+    if (this.going) return; this.going = true; this.settling = null; this.togo = 99; let was = 0, way = 0, at = this.list.scroll; if (!this.pos) this.pos = this.spot(); const go = t => {
       if (was) this.pace = .7 * (this.pace || 8) + .3 * (t - was); const dt = Math.min(150, was ? t - was : 8), k = 1 - Math.exp(-dt / 34), L = this.list, s = this.spot(); was = t; let still = true; const near = (a, b) => { if (Math.abs(a - b) < .7) return b; still = false; return a + (b - a) * k }
-      this.rolls(); at = near(at, L.goal); L.put(Math.round(at)); const old = this.pos; this.pos = s && old ? [near(old[0], s[0]), near(old[1], s[1])] : s; this.pull = s && old ? [s[0] - old[0], s[1] - old[1]] : [0, 0]; if (Math.abs(this.pull[1]) > 5) way = Math.sign(this.pull[1]); if (still) { this.pull = [0, 0]; L.fill(); if (way) this.settling = lands(way, l => { if (this.settling === l && !this.going && this.pos) this.lights() }) } this.shown(); if (still) this.going = false; else requestAnimationFrame(go) }; if (now) go(now); else requestAnimationFrame(go)
+      this.rolls(); at = near(at, L.goal); L.put(Math.round(at)); const old = this.pos; this.pos = s && old ? [near(old[0], s[0]), near(old[1], s[1])] : s; this.pull = s && old ? [s[0] - old[0], s[1] - old[1]] : [0, 0]; this.togo = still || !s || !old ? 0 : Math.hypot(s[0] - this.pos[0], s[1] - this.pos[1]); if (Math.abs(this.pull[1]) > 5) way = Math.sign(this.pull[1]); if (still) { this.pull = [0, 0]; L.fill(); if (way) this.settling = lands(way, l => { if (this.settling === l && !this.going && this.pos) this.lights() }) } this.shown(); if (still) this.going = false; else requestAnimationFrame(go) }; if (now) go(now); else requestAnimationFrame(go)
   }
   shown() {
     const s = this.pos, G = this.geo; if (!G) return; const on = !!s, cold = this.cold(), x = on && Math.round(s[0]), y = on && Math.round(s[1]); if (this.cursor.on !== on) { this.cursor.on = on; this.cursor.style.visibility = on ? "" : "hidden" } if (on) this.cursor.style.transform = `translate(${x * this.u}px, ${y * this.u}px)`
-    this.lights(); const head = this.colour(); if (!on || cold && !this.waking) this.wall.light(null, null, {scroll: this.list.scroll, head}); else this.wall.light(x + 4, y + 10, {scroll: this.list.scroll, head, low: cold ? 2.6 : 0})
+    this.lights(); const head = this.fire.dye?.[2] ?? this.colour(); if (!on || cold && !this.waking) this.wall.light(null, null, {scroll: this.list.scroll, head}); else this.wall.light(x + 4, y + 10, {scroll: this.list.scroll, head, low: cold ? 2.6 : 0})
   }
   colour() { return this.zone === "rail" ? this.places[this.pickRail].h || "" : this.page?.tool ? "" : this.headNow }
   // The flame itself: it bends when it's carried, else it stands and now and then moves a little
   lights() {
     const n = this.beats || 0, [dx, dy] = this.pull || [0, 0], up = this.risen ? performance.now() - this.risen : 999; if (this.cold()) return smoke(this.fire, n, this.waking ? 1 + [1, 2, 1, 0, 1, 2, 2, 1][n % 8] : 0)
-    burn(this.fire, up < 90 ? UP : up < 180 ? 3 : up < 330 ? DOWN : Math.abs(dy) > 5 ? carried(dy) : dx > 6 ? RIGHT : dx < -6 ? LEFT : stands(n, this.settling), this.colour())
+    const [foot, tip] = dyes(this.fire, this.colour(), this.going ? this.togo : 0); burn(this.fire, up < 90 ? UP : up < 180 ? 3 : up < 330 ? DOWN : Math.abs(dy) > 5 ? carried(dy) : dx > 6 ? RIGHT : dx < -6 ? LEFT : stands(n, this.settling), foot, tip)
   }
   flicker() {                                                // it burns while somebody's there, then it stands still: no work for a picture nobody looks at
     this.lit = performance.now(); if (this.beat || this.over) return; const go = () => { if (document.hidden || performance.now() - this.lit > 25000 && !this.waking) { clearInterval(this.beat); this.beat = 0; return } this.beats = (this.beats || 0) + 1; const n = this.beats; if (!this.going && this.pos) { this.lights(); const k = sways(n); if (k !== null && !this.cold()) this.wall.flick(k) } this.bat.breathe(n) }; this.beat = setInterval(go, 130)
@@ -147,7 +149,7 @@ export class Main {
   }
   sided() {
     clearTimeout(this.sideT); const p = this.page, i = this.list.i; if (!p) return; const go = () => { if (p !== this.page) return; const at = p.wall && this.geo?.slim ? this.named : this.facts; if (at !== this.facts) fill(this.facts); for (const [e, k] of [[this.named, "facts"], [this.head, "named"]]) e.classList.toggle(k, at === this.named)
-      if (p.wall) { fill(this.side); fill(at, p.info?.(i)) } else fill(this.facts), fill(this.side, p.count() ? p.side?.(i) : null); this.nested(); this.fits() }
+      if (p.wall) { this.still.lay(); fill(at, p.info?.(i)) } else fill(this.facts), this.still.lay(p.count() ? p.side?.(i) : null); this.nested(); this.fits() }
     if (this.quick) this.sideT = setTimeout(go, 140); else go(); this.keys()
   }
   // The lowest row: what the buttons do, and beside it the picture's name or what's being copied. The buttons say less, one thing after the other, until there's room for that.
@@ -209,7 +211,10 @@ export class Main {
   // Copies that arrive while one still reads of the last one are counted together: "20 pictures are on your Go."
   arrived(j) {
     if (!this.saying?.good && !this.untold?.good) this.landed.clear(); const to = headOf(j.to) in YOUR ? headOf(j.to) : "thor", l = this.landed.get(to) || {n: 0, kinds: new Set()}; l.n += j.kind === "folder" ? 1 : j.files || 1; l.kinds.add(j.files > 1 && j.kind !== "folder" ? "other" : j.kind); l.name = j.name; l.as = renamed(j.name, j.at); this.landed.set(to, l)
-    const all = [...this.landed], n = all.reduce((a, [, l]) => a + l.n, 0); this.say(all.map(([h, l], i) => `${l.n === 1 ? l.name : `${l.n.toLocaleString("en-US")} ${l.kinds.size === 1 && MANY[[...l.kinds][0]] || "things"}`}${i ? "" : l.n === 1 ? " is" : " are"} on ${YOUR[h]}${l.n === 1 && l.as ? `, as ${l.as}` : ""}`).join(", ") + ".", false, headOf(j.from), n > 1 ? `${n.toLocaleString("en-US")} things have arrived.` : "It has arrived.")
+    clearTimeout(this.counts); const still = (this.calm || 0) - performance.now(); if (still > 0) this.counts = setTimeout(() => this.come(j), still); else this.come(j)          // what was just said can be read first
+  }
+  come(j) {
+    const all = [...this.landed], n = all.reduce((a, [, l]) => a + l.n, 0); if (n) this.say(all.map(([h, l], i) => `${l.n === 1 ? l.name : `${l.n.toLocaleString("en-US")} ${l.kinds.size === 1 && MANY[[...l.kinds][0]] || "things"}`}${i ? "" : l.n === 1 ? " is" : " are"} on ${YOUR[h]}${l.n === 1 && l.as ? `, as ${l.as}` : ""}`).join(", ") + ".", false, headOf(j.from), n > 1 ? `${n.toLocaleString("en-US")} things have arrived.` : "It has arrived.")
   }
   visit() { this.onVisit ? this.onVisit() : this.say("He sits on the other screen.") }
   // --- files
@@ -252,13 +257,13 @@ export class Main {
       side(i) {
         const f = items[i]; if (!f) return null; if (f.run) return [el("div", {class: "view"}, relief("Desktop", h)), el("h2", {}, f.name), el("p", {}, f.words)]; const n = M.marked.size, view = el("div", {class: "view"}), G = M.geo, facts = el("p"), more = el("p", {class: "more"}), says = w => fill(facts, w.filter(Boolean).map((x, i) => [i > 0 && el("br"), x])), show = () => says([f.disk ? `${size(f.free)} free of ${size(f.size)}` : [KIND[f.kind], f.kind !== "folder" && size(f.size)].filter(Boolean).join(", "), f.time && !f.quick && long(f.time), f.cloud && "Only in the cloud, it's fetched first."]); show()
         if (f.kind === "picture" && !f.cloud) M.hung(f, view); else if (f.kind === "folder") P.peek(f, view, says); else fill(view, relief(iconOf(f), h))
-        if (f.kind === "text" && f.size < 2e6) fetch(Shell.text(f.at, f)).then(r => r.ok ? r.text() : "").then(t => { if (t && view.isConnected) fill(view, el("pre", {}, t.slice(0, 700))) }).catch(() => {}); if (f.kind !== "folder") M.went(f, more)
+        if (f.kind === "text" && f.size < 2e6) { view.soon = true; fetch(Shell.text(f.at, f)).then(r => r.ok ? r.text() : "").catch(() => "").then(t => M.still.into(view, ...t ? [el("pre", {}, t.slice(0, 700))] : [])) } if (f.kind !== "folder") M.went(f, more)
         return [view, el("h2", {}, el("bdi", {}, nameOf(f))), facts, more, n > 0 && el("p", {class: "wax"}, drop(line(headOf([...M.marked.keys()][0]))), `${count(n, "thing")} marked`)]
       },
       async peek(f, view, says) {                             // what's in a folder, before one goes there
         const kept = (M.peeks ||= new Map()).get(f.at), t = f; if (!kept) await new Promise(r => setTimeout(r, 180)); if (items[M.list.i] !== t || M.page !== P) return
-        const r = kept || await Shell.call("GET", `/look/list?at=${q(f.at)}&first=0&most=500&sort=name&down=0`, null, {patience: 8}); if (r.status !== 200) return fill(view, r.status ? el("p", {}, r.words || "") : null); M.peeks.set(f.at, r); if (M.peeks.size > 60) M.peeks.delete(M.peeks.keys().next().value); const pics = r.items.filter(x => x.kind === "picture" && !x.cloud), six = [...pics.slice(0, 6), ...r.items.filter(x => !pics.includes(x))].slice(0, 6), sum = r.items.length === r.total ? r.items.reduce((a, x) => a + (x.size || 0), 0) : 0
-        fill(view, six.map((x, i) => { const p = x.kind === "picture" && !x.cloud; return el("span", {class: "one", style: {"--x": 33 * (i % 3), "--y": 23 * Math.floor(i / 3)}}, p && nail(30, i < 3 ? 6 : 4), p ? el("img", {src: Shell.small(join(f.at, x.name), x), alt: "", onerror: e => { e.target.previousSibling?.remove(); e.target.replaceWith(sign("picture", h)) }}) : sign(iconOf(x), h)) })); M.nested(); says([r.total ? count(r.total, "thing") + (sum ? ", " + size(sum) : "") : "Empty", f.disk && `${size(f.free)} free of ${size(f.size)}`, f.time && !f.quick && long(f.time)])
+        const r = kept || await Shell.call("GET", `/look/list?at=${q(f.at)}&first=0&most=500&sort=name&down=0`, null, {patience: 8}); if (r.status !== 200) return M.still.into(view, r.status ? el("p", {}, r.words || "") : null); M.peeks.set(f.at, r); if (M.peeks.size > 60) M.peeks.delete(M.peeks.keys().next().value); const pics = r.items.filter(x => x.kind === "picture" && !x.cloud), six = [...pics.slice(0, 6), ...r.items.filter(x => !pics.includes(x))].slice(0, 6), sum = r.items.length === r.total ? r.items.reduce((a, x) => a + (x.size || 0), 0) : 0
+        M.still.into(view, six.map((x, i) => { const p = x.kind === "picture" && !x.cloud; return el("span", {class: "one", style: {"--x": 33 * (i % 3), "--y": 23 * Math.floor(i / 3)}}, p && nail(30, i < 3 ? 6 : 4), p ? el("img", {src: Shell.small(join(f.at, x.name), x), alt: "", onerror: e => { e.target.previousSibling?.remove(); e.target.replaceWith(sign("picture", h)) }}) : sign(iconOf(x), h)) })); M.nested(); says([r.total ? count(r.total, "thing") + (sum ? ", " + size(sum) : "") : "Empty", f.disk && `${size(f.free)} free of ${size(f.size)}`, f.time && !f.quick && long(f.time)])
       },
       keys: i => { const f = items[i]; return M.pick ? [f && ["a", "Open"], ["x", "Put it here"], ["y", "New folder"], ["b", "Back"]].filter(Boolean) : bad ? [M.said?.picks?.[M.nth]?.key && ["a", M.said.picks[M.nth].key], M.pages.length > 1 && ["b", "Back"]].filter(Boolean) : total ? [["a", f?.run ? f.key : f?.kind === "folder" ? "Open" : "Look"], !f?.disk && ["x", M.marked.size > 1 || M.marked.size && !M.marked.has(f?.at) ? `Send ${M.marked.size}` : "Send"], !f?.disk && ["y", M.marked.has(f?.at) ? "Unmark" : "Mark"], ["start", "More"], !f?.run && M.sees(h), M.pages.length > 1 && ["b", "Back"]].filter(Boolean) : [["start", "More"], ["b", "Back"]] },
       press(b, i) {
@@ -276,8 +281,8 @@ export class Main {
   // A picture at the right: it hangs in the joint, as large as its shape allows, and its colours run down the wall
   hung(f, view) {
     const G = this.geo, wide = G.up ? 96 : 96, high = G.up ? 66 : 58, img = el("img", {class: "big", crossorigin: "anonymous", alt: "", draggable: "false"}), k = f.at + f.time; let large = false
-    const lay = () => { if (!view.isConnected && view.parentNode === null && !img.naturalWidth) return; const nw = img.naturalWidth, nh = img.naturalHeight; if (!nw || tiny(img)) return; const z = Math.min(wide / nw, high / nh), w = Math.max(8, Math.round(nw * z)), h = Math.max(8, Math.round(nh * z)), e = colours(k, img), x = G.up ? G.rail + 10 : G.W - 103, y = G.up ? G.n * ROW : 0, g = e && fall(e, w, h, {down: 25, x, y: y + 6}); if (g) g.style.transform = `translate(${-g.off[0] * this.u}px, ${(6 - g.off[1]) * this.u}px)`; img.style.width = w * this.u + "px"; img.style.height = h * this.u + "px"; fill(view, g, nail(w, 6, true), img); if (!large) { large = true; const b = new Image(); b.crossOrigin = "anonymous"; b.onload = () => { if (img.isConnected) img.src = b.src }; b.src = Shell.picture(f.at, f) } }
-    img.onload = lay; img.onerror = () => { if (large) return img.isConnected || fill(view, relief("picture", headOf(f.at))); large = true; img.src = Shell.picture(f.at, f) }; img.src = Shell.small(f.at, f); if (img.complete) lay()
+    const lay = () => { if (!view.isConnected && (view.hung || !img.naturalWidth)) return; const nw = img.naturalWidth, nh = img.naturalHeight; if (!nw || tiny(img)) return; const z = Math.min(wide / nw, high / nh), w = Math.max(8, Math.round(nw * z)), h = Math.max(8, Math.round(nh * z)), e = colours(k, img), x = G.up ? G.rail + 10 : G.W - 103, y = G.up ? G.n * ROW : 0, g = e && fall(e, w, h, {down: 25, x, y: y + 6}); if (g) g.style.transform = `translate(${-g.off[0] * this.u}px, ${(6 - g.off[1]) * this.u}px)`; img.style.width = w * this.u + "px"; img.style.height = h * this.u + "px"; this.still.into(view, g, nail(w, 6, true), img); if (!large) { large = true; const b = new Image(); b.crossOrigin = "anonymous"; b.onload = () => { if (img.isConnected) img.src = b.src }; b.src = Shell.picture(f.at, f) } }
+    img.onload = lay; img.onerror = () => { if (large) return img.isConnected || this.still.into(view, relief("picture", headOf(f.at))); large = true; img.src = Shell.picture(f.at, f) }; img.src = Shell.small(f.at, f); if (img.complete) lay()
   }
   look(f, P) { if (!["picture", "video", "sound", "text"].includes(f.kind)) return this.openWith(f); this.layers.view(f, {next: async (g, d) => { let i = P.items.findIndex(x => x?.at === g.at); do { i += d; if (!P.items[i] && i > 0 && i < P.count()) await P.more?.(i) } while (P.items[i] && P.items[i].kind !== g.kind); if (P.items[i]) this.list.go(i); return P.items[i] }, send: g => this.send([g]), mark: g => P.mark?.(P.items.indexOf(g)), marked: g => this.marked.has(g.at)}) }
   async openWith(f) { const here = headOf(f.at) === "thor"; if (!here) { const c = await this.layers.choose(nameOf(f), [{name: "Fetch it and open it", less: "It's copied to the Thor's Download folder first", sign: f.kind}, {name: "Send it somewhere else", sign: "Downloads"}], {text: size(f.size)}); if (!c) return; if (c.name.startsWith("Send")) return this.send([f]) } const r = await Shell.open(f.at); this.say(r.ok ? here ? "" : "On its way. It opens when it's here." : r.words, !r.ok) }
@@ -290,7 +295,7 @@ export class Main {
   async put(at) { const p = this.pick; this.pick = null; this.copy(p.files, at); this.device(this.trailWas) }
   unpick() { this.pick = null; this.device(this.trailWas) }
   async copy(files, to) {
-    const mine = files.map(f => ({at: f.at, to, size: f.size || 0})), first = !this.row.length; this.row.push(...mine); if (first) { const r = await this.pour(true); if (r && r.status !== 200 && !r.later) { this.row = this.row.filter(x => !mine.includes(x)); this.burnt(); return this.say(r.words || "That didn't work.", true) } if (r?.words && r.status === 200) this.say(r.words) }
+    const mine = files.map(f => ({at: f.at, to, size: f.size || 0})), first = !this.row.length; this.row = this.row.concat(mine); row.keep(); if (first) { const r = await this.pour(true); if (r && r.status !== 200 && !r.later) { this.row = this.row.filter(x => !mine.includes(x)); row.keep(); this.burnt(); return this.say(r.words || "That didn't work.", true) } if (r?.words && r.status === 200) this.say(r.words) }
     this.falls(files.length); this.marked.clear(); this.list.fill(true); this.sided(); Shell.feel?.("tap"); this.burnt()
   }
   open_() { return [...this.jobs.values()].filter(j => j.state === "going" || j.state === "waiting") }

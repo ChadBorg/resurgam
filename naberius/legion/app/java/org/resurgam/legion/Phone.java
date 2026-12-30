@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 /** What only the device can do. The app does it with Android, the tests do it their own way. */
@@ -48,6 +49,9 @@ interface Phone {
     void untell();
 
     void log(String words);
+
+    /** What ended this app before it was started: [{why (broke, crash, frozen, memory), error, place, at}], each only once. */
+    JSONArray broke();
 
     void speak(Later then);
 
@@ -122,8 +126,8 @@ interface Phone {
     // the folder Download/Legion, and a hidden one for what is only opened
     long free(boolean hidden);
 
-    /** A new file, not to be seen by others yet. Gives a name for the program. */
-    String begin(String name, boolean hidden) throws IOException;
+    /** A new file, not to be seen by others yet. work: in the folder Workshop, which the gallery leaves out. Gives a name for the program. */
+    String begin(String name, boolean hidden, boolean work) throws IOException;
 
     /** How much of it is there, -1 if it is gone. */
     long have(String ref);

@@ -228,9 +228,11 @@ class World:
             open(TOP + "/pc/alone", "w").close()
 
     def old(self, o):
-        """The PC as it was before it could renew anything, or as it is now."""
+        """The PC as it was before it could renew anything, and before it had a list of what didn't work, or as it is now."""
         self.box.off(); os.makedirs(TOP + "/old/tools", exist_ok=True)
-        self.box.code = shutil.copy(CODE, TOP + "/old/tools/legion.py") if o["yes"] else TOP + "/pc/tools/legion.py"
+        self.box.code = TOP + "/old/tools/legion.py" if o["yes"] else TOP + "/pc/tools/legion.py"
+        with open(CODE, encoding="utf-8") as f, open(TOP + "/old/tools/legion.py", "w", encoding="utf-8") as g:
+            g.write(f.read().replace('part == ["failed"', 'part == ["unknown"'))
         self.box.on()
         return bool(until(self.hello))
 
@@ -326,7 +328,7 @@ class World:
 
     def send(self, o):
         """From the Go to the Thor, as the owner sends something. Not one of the copies: the PC keeps it until somebody fetches it."""
-        return self.go.do("send", self.path(o["at"]), "to", "my", "thor")
+        return self.go.do("send", self.path(o["at"]), "to", "my", "thor", *["--workshop"] * bool(o.get("work")))
 
     def kept(self, o):
         at = self.box.state + "/files"

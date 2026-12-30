@@ -260,6 +260,16 @@ def just_waking():
     w.close()
 
 
+def back():
+    """The app has a list of who is there. It hears at once when one of them comes back, or lets nobody look any more."""
+    w = World("back", "go"); app = w.app(); a = L.Look(app, own=True); state = lambda: next(d["state"] for d in a.devices() if d["head"] == "go"); got = []
+    def waits():
+        n = app.ask("GET", "/wait?after=0&of=&v=1&live=1&quick=1"); got.clear(); t = threading.Thread(target=lambda: got.append(app.ask("GET", f"/wait?after={n['now']}&of={n['of']}&v=1&live=1", hold=60)), daemon=True); t.start(); until(lambda: w.box.polls["app"]); return time.monotonic()
+    until(lambda: state() == "on"); w.sleep("go"); want("it's off", until(lambda: state() == "off", 25), True); waits(); time.sleep(1); quiet = not got; w.wake("go"); t = time.monotonic()
+    want("the Go is there again: the app hears it at once, and it's on", (quiet, bool(until(lambda: got, 5)), until(lambda: state() == "on", 1)), (True, True, True)); waits(); time.sleep(2); want("and nothing more as long as nothing changes", got, [])
+    at = f"{w.at}/go/state/settings.json"; L.keep(at, {**L.read(at), "look": False}); w.heads["go"].poke(); want("it's closed on the Go: that, too", (bool(until(lambda: got, 5)), until(lambda: state() == "closed", 1)), (True, True)); w.close()
+
+
 def killed():
     """A device's service ends in the middle of a question."""
     w = World("ended", "go"); w.sleep("go"); key = L.read(f"{w.at}/go/state/settings.json")["key"]; n = json.loads(raw(w, "GET", "/wait?quick=1", headers=signed(w, "go", key, "GET", "/wait?quick=1"))[1])
@@ -722,4 +732,4 @@ def no_file(what, *args, **more):
     except OSError as n: return type(n).__name__
 
 
-go((guard, lists, reading, lines, just_waking, killed, copies, brake, ledger, app, claude, hiding, idle, hard), "every device looked into the others")
+go((guard, lists, reading, lines, just_waking, back, killed, copies, brake, ledger, app, claude, hiding, idle, hard), "every device looked into the others")

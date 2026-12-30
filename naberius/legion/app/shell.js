@@ -150,6 +150,8 @@
         stop: (id, all) => ask("stop", {id: String(id), all: !!all}),
         again: id => ask("again", {id: String(id)}),
         forget: id => ask("forget", {id: id === undefined ? "" : String(id)}),
+        row: words => tell("row", {row: String(words)}),
+        rows: () => ask("rows"),
         open: what => ask("open", {what: String(what)}),
         share: what => ask("open", {what: String(what), share: true}),
         pick: to => ask("pick", {to: String(to)}),

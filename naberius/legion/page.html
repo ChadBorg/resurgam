@@ -48,16 +48,21 @@ footer{border-top:1px solid var(--edge);background:var(--card);padding:10px 16px
 #say{display:flex;gap:9px;align-items:flex-end}#words{max-height:34vh;overflow-y:auto}
 #none{color:var(--quiet)}#none p{margin:0 0 10px}#none button{display:flex;width:100%;justify-content:flex-start;text-align:left;background:var(--card);border:1px solid var(--edge);font-weight:400;margin:0 0 9px}
 #out{position:fixed;inset:0;background:var(--night);padding:calc(90px + env(safe-area-inset-top)) 28px;z-index:2}#out img{width:96px;image-rendering:pixelated}#out h2{margin:16px 0 8px}
+header>div{flex:1;min-width:0}#ill{background:none;color:var(--quiet);font-weight:400;font-size:13px;line-height:1.25;width:78px;padding:0;white-space:normal;text-align:right;justify-content:flex-end}
+#ills{position:fixed;inset:0;max-width:680px;margin:auto;background:var(--night);z-index:1;display:flex;flex-direction:column}#ills main>:first-child{margin-top:0}
+.one{border-top:1px solid var(--edge);padding:10px 0}.one .name{font-weight:600;font-size:16px}.one p{font-size:15px;margin:4px 0 0}.one .do{color:var(--quiet)}.where{color:var(--quiet);font-size:14px}
+.answer{border-left:3px solid var(--good);padding-left:11px;margin:10px 0}.letter{margin-top:11px}
 @media(prefers-reduced-motion:reduce){.now i{animation:none}}
 </style>
 <body>
 <div id="all">
-<header><img alt="" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAQAAAAEACAYAAABccqhmAAAE2klEQVR4nO3dMW6cRRiA4TVKRYEQFYVbChA3oKMibRpLrnwBH8An8AF8AVeWaNKGio4boFDQWiKiQIgirWlRhGSvZ7L//+/7PP3uzm7GryYbz5fdDgAAAAAAAAAAAAAAAAAAAFibk6UX8BSXF1cPS6/hMTe315v4LI+FPTHHJ0svAFiOAECYAEDYi6UX8Byv39wtvYTdq5fnSy+B/7AnnscJAMIEAMIEAMIEAMIEAMIEAMIEAMIEAMIEAMIEAMIEAMIEAMI2eRlojUYHVGxheMRMWxjoUeAEAGECAGHJvwL8+Onp8HOcTbh/vsX74x/DjLv8U/5M398PP8fWOAFAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAWPIy0BrNuB9/qJkC7vIfDycACBMACBMACPMdwDOtYajIWgaKjA70mPFZ8jxOABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABDmPwc9IpcXVw9Lr4FtcQKAMAGAMAGAsE1+B/Dq5fnQ48/e3E1by5JeH8n7OHt/v/QSdrsJ+2qLnAAgTAAgTAAgbBPfAdzcXp+MPod/I2cfM/bcFjgBQJgAQJgAQJgAQJgAQJgAQJgAQJgAQNgmfhHIL/FwaDP23BZ+mcgJAMIEAMIEAMI28R3Ah45lEAbrMrqvtjhQxAkAwgQAwgQAwgQAwgQAwgQAwgQAwgQAwgQAwgQAwgQAwgQAwgQAwgQAwgQAwjY5D2AN7r/8Zvg5Tt+9nbKWrfNZLscJAMIEAMIEAMIEAMIEAMIEAMIEAMIEAMIEAMIEAMIEAMIEAMIOchno8uLq4RCvA2syuu9vbq9P5q3m/zkBQJgAQJgAQNjBB4L89vuvh35JOIgZe/vrr76dspancgKAMAGAMAGAMAGAMAGAMAGAMAGAMAGAMAGAMAGAMAGAMAGAsEcvAxnmAcuY8bP32FARJwAIEwAI23sewOid5z/+vB96/Fqcvnu79BKOxrF8lmvY2/vOE3ACgDABgDABgDABgDABgDABgDABgDABgDABgDABgDABgDABgDABgDABgDABgDABgLC9B4KsYegBHKvRny8DQYAnEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIe7HvA77/7oehF/z5l5+GHr/b7Xaff/bF0OP//uev4TW8enk+/Byv39wtvoYZ1vA+Rtewm7CvZhj9+dqXEwCECQCECQCEPfodwM3t9cnoi1xeXD2MPsfaPeVz+tifw4w/q6dYw/uwp+ZwAoAwAYAwAYAwAYAwAYAwAYAwAYAwAYAwAYAwAYAwAYAwAYCwvQeCjJox8GB0qMhaBmmsZR2j1vA+ZqxhdF8depjHDE4AECYAEHaQ++OjPrz7Pfuodqh79KyLfeUEAGkCAGECAGECAGECAGECAGECAGECAGECAGECAGECAGECAGEHnwcwwxbvXbN+xX3lBABhAgBhAgAAAAAAAAAAAAAAAAAAAAAAAGvwL5mRq47AgTX+AAAAAElFTkSuQmCC"><div><h1>The mother box</h1><div id="heads">One moment</div></div></header>
+<header><img alt="" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAQAAAAEACAYAAABccqhmAAAE2klEQVR4nO3dMW6cRRiA4TVKRYEQFYVbChA3oKMibRpLrnwBH8An8AF8AVeWaNKGio4boFDQWiKiQIgirWlRhGSvZ7L//+/7PP3uzm7GryYbz5fdDgAAAAAAAAAAAAAAAAAAAFibk6UX8BSXF1cPS6/hMTe315v4LI+FPTHHJ0svAFiOAECYAEDYi6UX8Byv39wtvYTdq5fnSy+B/7AnnscJAMIEAMIEAMIEAMIEAMIEAMIEAMIEAMIEAMIEAMIEAMIEAMI2eRlojUYHVGxheMRMWxjoUeAEAGECAGHJvwL8+Onp8HOcTbh/vsX74x/DjLv8U/5M398PP8fWOAFAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAWPIy0BrNuB9/qJkC7vIfDycACBMACBMACPMdwDOtYajIWgaKjA70mPFZ8jxOABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABDmPwc9IpcXVw9Lr4FtcQKAMAGAMAGAsE1+B/Dq5fnQ48/e3E1by5JeH8n7OHt/v/QSdrsJ+2qLnAAgTAAgTAAgbBPfAdzcXp+MPod/I2cfM/bcFjgBQJgAQJgAQJgAQJgAQJgAQJgAQJgAQNgmfhHIL/FwaDP23BZ+mcgJAMIEAMIEAMI28R3Ah45lEAbrMrqvtjhQxAkAwgQAwgQAwgQAwgQAwgQAwgQAwgQAwgQAwgQAwgQAwgQAwgQAwgQAwgQAwjY5D2AN7r/8Zvg5Tt+9nbKWrfNZLscJAMIEAMIEAMIEAMIEAMIEAMIEAMIEAMIEAMIEAMIEAMIEAMIOchno8uLq4RCvA2syuu9vbq9P5q3m/zkBQJgAQJgAQNjBB4L89vuvh35JOIgZe/vrr76dspancgKAMAGAMAGAMAGAMAGAMAGAMAGAMAGAMAGAMAGAMAGAMAGAsEcvAxnmAcuY8bP32FARJwAIEwAI23sewOid5z/+vB96/Fqcvnu79BKOxrF8lmvY2/vOE3ACgDABgDABgDABgDABgDABgDABgDABgDABgDABgDABgDABgDABgDABgDABgDABgLC9B4KsYegBHKvRny8DQYAnEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIe7HvA77/7oehF/z5l5+GHr/b7Xaff/bF0OP//uev4TW8enk+/Byv39wtvoYZ1vA+Rtewm7CvZhj9+dqXEwCECQCECQCEPfodwM3t9cnoi1xeXD2MPsfaPeVz+tifw4w/q6dYw/uwp+ZwAoAwAYAwAYAwAYAwAYAwAYAwAYAwAYAwAYAwAYAwAYAwAYCwvQeCjJox8GB0qMhaBmmsZR2j1vA+ZqxhdF8depjHDE4AECYAEHaQ++OjPrz7Pfuodqh79KyLfeUEAGkCAGECAGECAGECAGECAGECAGECAGECAGECAGECAGECAGEHnwcwwxbvXbN+xX3lBABhAgBhAgAAAAAAAAAAAAAAAAAAAAAAAGvwL5mRq47AgTX+AAAAAElFTkSuQmCC"><div><h1>The mother box</h1><div id="heads">One moment</div></div><button id="ill" type="button">What didn't work</button></header>
 <div id="line" role="status" hidden></div>
 <main id="list" aria-live="polite"></main>
 <footer><div id="to" role="group" aria-label="Where it goes"><span>Goes to</span></div>
 <form id="say"><textarea id="words" rows="1" maxlength="4000" placeholder="What should it do?" aria-label="What should the mother box do?" enterkeyhint="send" autocapitalize="sentences"></textarea><button id="go">Do it</button></form></footer>
 </div>
+<section id="ills" role="dialog" aria-modal="true" aria-label="What didn't work" hidden><header><div><h1>What didn't work</h1><div class="where">Today and the 7 days before</div></div><button id="back" type="button" class="calm">Close</button></header><main id="illlist"></main></section>
 <div id="out" hidden><img alt="" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAQAAAAEACAYAAABccqhmAAAE2klEQVR4nO3dMW6cRRiA4TVKRYEQFYVbChA3oKMibRpLrnwBH8An8AF8AVeWaNKGio4boFDQWiKiQIgirWlRhGSvZ7L//+/7PP3uzm7GryYbz5fdDgAAAAAAAAAAAAAAAAAAAFibk6UX8BSXF1cPS6/hMTe315v4LI+FPTHHJ0svAFiOAECYAEDYi6UX8Byv39wtvYTdq5fnSy+B/7AnnscJAMIEAMIEAMIEAMIEAMIEAMIEAMIEAMIEAMIEAMIEAMIEAMI2eRlojUYHVGxheMRMWxjoUeAEAGECAGHJvwL8+Onp8HOcTbh/vsX74x/DjLv8U/5M398PP8fWOAFAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAWPIy0BrNuB9/qJkC7vIfDycACBMACBMACPMdwDOtYajIWgaKjA70mPFZ8jxOABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABAmABDmPwc9IpcXVw9Lr4FtcQKAMAGAMAGAsE1+B/Dq5fnQ48/e3E1by5JeH8n7OHt/v/QSdrsJ+2qLnAAgTAAgTAAgbBPfAdzcXp+MPod/I2cfM/bcFjgBQJgAQJgAQJgAQJgAQJgAQJgAQJgAQNgmfhHIL/FwaDP23BZ+mcgJAMIEAMIEAMI28R3Ah45lEAbrMrqvtjhQxAkAwgQAwgQAwgQAwgQAwgQAwgQAwgQAwgQAwgQAwgQAwgQAwgQAwgQAwgQAwjY5D2AN7r/8Zvg5Tt+9nbKWrfNZLscJAMIEAMIEAMIEAMIEAMIEAMIEAMIEAMIEAMIEAMIEAMIEAMIOchno8uLq4RCvA2syuu9vbq9P5q3m/zkBQJgAQJgAQNjBB4L89vuvh35JOIgZe/vrr76dspancgKAMAGAMAGAMAGAMAGAMAGAMAGAMAGAMAGAMAGAMAGAMAGAsEcvAxnmAcuY8bP32FARJwAIEwAI23sewOid5z/+vB96/Fqcvnu79BKOxrF8lmvY2/vOE3ACgDABgDABgDABgDABgDABgDABgDABgDABgDABgDABgDABgDABgDABgDABgDABgLC9B4KsYegBHKvRny8DQYAnEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIEwAIe7HvA77/7oehF/z5l5+GHr/b7Xaff/bF0OP//uev4TW8enk+/Byv39wtvoYZ1vA+Rtewm7CvZhj9+dqXEwCECQCECQCEPfodwM3t9cnoi1xeXD2MPsfaPeVz+tifw4w/q6dYw/uwp+ZwAoAwAYAwAYAwAYAwAYAwAYAwAYAwAYAwAYAwAYAwAYAwAYCwvQeCjJox8GB0qMhaBmmsZR2j1vA+ZqxhdF8depjHDE4AECYAEHaQ++OjPrz7Pfuodqh79KyLfeUEAGkCAGECAGECAGECAGECAGECAGECAGECAGECAGECAGECAGEHnwcwwxbvXbN+xX3lBABhAgBhAgAAAAAAAAAAAAAAAAAAAAAAAGvwL5mRq47AgTX+AAAAAElFTkSuQmCC"><h2>This page is closed</h2><p>Ask Naberius on the Go for the phone page, then point this phone's camera at the code he shows.</p></div>
 <script>
 "use strict";
@@ -69,7 +74,8 @@ const YOUR = {phone: "this phone", go: "your Go", thor: "your Thor", box: "the P
 const kept = {get(k) { try { return JSON.parse(localStorage.getItem("legion-" + k)) } catch { return null } }, set(k, v) { try { v == null ? localStorage.removeItem("legion-" + k) : localStorage.setItem("legion-" + k, JSON.stringify(v)) } catch {} }}
 const and = list => list.length < 2 ? list.join("") : list.slice(0, -1).join(", ") + " and " + list.at(-1)
 const size = n => n < 1e3 ? n + " bytes" : n < 1e6 ? Math.round(n / 1e3) + " KB" : n < 1e9 ? (n / 1e6).toFixed(n < 1e7 ? 1 : 0) + " MB" : (n / 1e9).toFixed(1) + " GB"
-const when = t => { const s = Date.now() / 1000 - t, d = new Date(t * 1000); return s < 60 ? "just now" : s < 3600 ? Math.floor(s / 60) + " min ago" : s < 43200 ? d.toLocaleTimeString([], {hour: "numeric", minute: "2-digit"}) : d.toLocaleDateString([], {weekday: "long"}) + (s > 6 * 86400 ? ", " + d.toLocaleDateString([], {month: "short", day: "numeric"}) : "") }
+const oclock = (d, timeZone) => d.toLocaleTimeString("en-US", {hour: "numeric", minute: "2-digit", hour12: true, timeZone}).replace(/\s/, "\u00a0")        // 9:14 AM, however this phone is set, and AM never alone on the next line
+const when = t => { const s = Date.now() / 1000 - t, d = new Date(t * 1000); return s < 60 ? "just now" : s < 3600 ? Math.floor(s / 60) + " min ago" : s < 43200 ? oclock(d) : d.toLocaleDateString([], {weekday: "long"}) + (s > 6 * 86400 ? ", " + d.toLocaleDateString([], {month: "short", day: "numeric"}) : "") }
 const PICTURE = {jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", gif: "image/gif", webp: "image/webp", heic: "image/heic"}
 const ending = name => name.includes(".") ? name.split(".").pop().toLowerCase() : ""
 
@@ -99,7 +105,7 @@ async function listen() {
       turn = m.now; lost = 0; tell("")
       for (const e of m.errands || []) errands.set(e.id, e)
       for (const f of m.files || []) if (!f.errand) loose.set(f.id, f)
-      heads = m.heads || heads; chips(); draw(); send()
+      heads = m.heads || heads; chips(); draw(); paint(); send()
       await new Promise(r => setTimeout(r, 400))
     } catch (e) {
       if (cut !== me || shut) return
@@ -109,7 +115,7 @@ async function listen() {
     }
   }
 }
-const wake = () => { if (!document.hidden && !shut) { lost = 0; cut?.abort(); listen() } }
+const wake = () => { if (!document.hidden && !shut) { lost = 0; cut?.abort(); listen(); if (ill.open) ills() } }
 document.addEventListener("visibilitychange", wake); addEventListener("pageshow", e => e.persisted && wake()); addEventListener("online", wake)
 
 // What was said is kept on the phone until the PC has it. The number is made first, so sending twice never does it twice.
@@ -204,7 +210,7 @@ function errand(e) {
     }
     c.append(el("div", "now", el("span", "when", busy[e.id] == "answer" ? "Sending your answer" : "It waits for you"), stop()))
   } else if (going) {
-    const words = e.state == "working" ? e.doing || "Working" : e.until && e.until > Date.now() / 1000 ? "Goes on at " + new Date(e.until * 1000).toLocaleTimeString([], {hour: "numeric", minute: "2-digit"}) : e.before ? `Waits its turn, ${e.before} before it` : "About to start"
+    const words = e.state == "working" ? e.doing || "Working" : e.until && e.until > Date.now() / 1000 ? "Goes on at " + oclock(new Date(e.until * 1000)) : e.before ? `Waits its turn, ${e.before} before it` : "About to start"
     c.append(el("div", "now", el("i"), el("span", "", words), stop()))
   } else {
     if (e.answer) c.append(el("p", "", e.answer))
@@ -254,6 +260,73 @@ async function fetchIt(f, kind) {
   } catch { delete busy[f.id]; tell("The file didn't come through. Tap it again."); draw() }
 }
 function save(url, name) { const a = el("a"); a.href = url; a.download = name || "file"; document.body.append(a); a.click(); a.remove() }
+
+// What didn't work: the PC's list, by day, and the letter for the one who mends Legion. It goes only when somebody presses here, and the first one is read whole before.
+const ill = {all: null, words: "", mark: "", every: 0, open: false}, letters = {}, notes = {}, sends = {}
+const dayOf = t => { const d = new Date(t * 1000), two = n => String(n).padStart(2, "0"); return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}` }
+const dayName = (day, now) => day == dayOf(now) ? "Today" : day == dayOf(now - 86400) ? "Yesterday" : new Date(day + "T12:00Z").toLocaleDateString([], {weekday: "long", day: "numeric", month: "long", timeZone: "UTC"})
+const clockOf = wall => oclock(new Date(wall + "Z"), "UTC")        // the time of the place where it happened, wherever this phone is now
+const some = (n, what) => `${n} ${what}${n == 1 ? "" : "s"}`
+const capital = s => s[0].toUpperCase() + s.slice(1)
+async function ills() {
+  try { ill.all = await call("/failed"); ill.words = "" }
+  catch (e) { ill.words = e.status == 404 ? "Your PC is too old for this list. It comes with its next update." : e.status ? e.words || "The mother box stumbled. I'll ask again." : "I can't reach the mother box. Is Tailscale on, and the PC? I'll ask again." }
+  paint()
+}
+function openIlls() { ill.open = true; ill.mark = ""; $("ills").hidden = false; $("all").inert = true; clearInterval(ill.every); ill.every = setInterval(() => document.hidden || shut || ills(), 30000); paint(); ills(); $("back").focus() }
+function shutIlls() { ill.open = false; clearInterval(ill.every); $("ills").hidden = true; if (!shut) $("all").inert = false; $("ill").focus() }
+async function again(day) {
+  sends[day] = "read"; delete notes[day]; paint()
+  try { const l = await call("/failed/letter", {day}); if (l.sent || !ill.all || ill.all.first !== false) letters[day] = l; else await post(day, l) }
+  catch (e) { notes[day] = e.words || "That didn't get through. Try again." }
+  delete sends[day]; paint()
+}
+async function post(day, l) {
+  sends[day] = "send"; delete notes[day]; paint()
+  try { await call("/failed/send", {day, seal: l.seal}); delete letters[day]; await ills(); setTimeout(() => ill.open && !shut && ills(), 2500) }
+  catch (e) { if (e.status) delete letters[day]; notes[day] = e.words || "That didn't get through. Try again." }        // without an answer it's kept: the same letter goes only once, also when it's sent twice
+  delete sends[day]; paint()
+}
+function paint() {
+  if (!ill.open || shut) return
+  const a = ill.all, there = heads.some(h => h.head == "go" && h.on), mark = JSON.stringify([a && {...a, clock: dayOf(a.clock)}, ill.words, letters, notes, sends, there, a && Object.values(a.heard || {}).map(t => t && when(t))])
+  if (mark == ill.mark) return
+  ill.mark = mark
+  const list = $("illlist"), at = list.scrollTop, out = []
+  if (ill.words) out.push(el("p", "wrong", ill.words))
+  if (!a) { if (!ill.words) out.push(el("p", "when", "One moment")) }
+  else {
+    if (!a.days.length) out.push(el("p", "", "Nothing. Neither today nor in the 7 days before."))
+    for (const d of a.days) out.push(dayCard(d, a, there))
+    for (const h of ["go", "thor"]) if (h in (a.heard || {}) && !(a.heard[h] && a.clock - a.heard[h] < 900)) out.push(el("p", "when", a.heard[h] ? `${capital(YOUR[h])} was last heard ${when(a.heard[h])}. What didn't work there since then comes when it's back.` : `${capital(YOUR[h])} hasn't been heard yet.`))
+    if (a.left) out.push(el("p", "when", `${some(a.left.files, "file")} (${size(a.left.size)}) ${a.left.files == 1 ? "lies" : "lie"} on the PC that Legion can't pass on, because its note about ${a.left.files == 1 ? "it" : "them"} is damaged. The folder: ${a.left.at}`))
+  }
+  list.replaceChildren(...out); list.scrollTop = at
+}
+function dayCard(d, a, there) {
+  const c = el("article", "", el("p", "what", dayName(d.day, a.clock))), l = d.letter, mine = letters[d.day], busy = sends[d.day]
+  for (const x of d.lines) c.append(el("div", "one", el("div", "name", x.what), el("div", "where", `${capital(YOUR[x.head] || "Legion")}, ${clockOf(x.last)}${x.times > 1 ? `, ${x.times} times since ${clockOf(x.first)}` : ""}`), x.did ? el("p", "", x.did) : "", x.do ? el("p", "do", x.do) : ""))
+  if (d.beyond) c.append(el("p", "when", `And ${d.beyond} more that aren't in the list.`))
+  if (l.state) {
+    const n = `The letter${l.lines ? ` with ${some(l.lines, "line")}` : ""}`
+    c.append(el("p", "when sent", l.state == "waits" ? there ? `${n} is on its way to your Go.` : "Your Go is off. The letter lies on your PC and goes by itself as soon as the Go is on." : l.state == "there" ? `${n} went to your Go ${when(l.when)}. The answer comes here.` : `${n} is answered.`))
+  }
+  if (l.answer) c.append(el("div", "answer", el("div", "where", `Claude's answer, ${when(l.answer.when)}`), el("p", "", l.answer.words)))
+  if (mine) {
+    c.append(el("pre", "all letter", mine.words))
+    const not = button(mine.sent ? "Close the letter" : "Not now", "calm", () => { delete letters[d.day]; paint() }), go = mine.sent ? "" : button(busy ? "Sending" : "Send it", "", () => post(d.day, mine))
+    not.disabled = !!busy; if (go) go.disabled = !!busy
+    c.append(el("div", "pair", not, go))
+  }
+  if (notes[d.day]) c.append(el("p", "wrong", notes[d.day]))
+  if (!mine && (l.new || l.state)) {
+    const b = button(busy ? "One moment" : l.new ? "Try again" : "Read the letter", l.new ? "" : "calm", () => again(d.day)); b.disabled = !!busy
+    c.append(el("div", "now", el("span", "when", !l.new ? "" : l.state ? `Sends the ${some(l.new, "new line")} to Claude, to be mended.` : `Sends ${l.new == 1 ? "this" : `these ${l.new}`} to Claude, to be mended. It starts no copy.`), b))
+  }
+  return c
+}
+$("ill").onclick = openIlls; $("back").onclick = shutIlls
+$("ills").onkeydown = e => { if (e.key == "Escape") shutIlls() }
 
 // The keyboard lies over the page on an iPhone, so the page makes itself as small as what is left.
 const view = window.visualViewport, fit = () => { const low = $("list").scrollHeight - $("list").scrollTop - $("list").clientHeight < 90; $("all").style.height = view.height + "px"; $("all").style.top = view.offsetTop + "px"; document.body.classList.toggle("typing", view.height < innerHeight - 120); if (low) $("list").scrollTop = $("list").scrollHeight }

@@ -31,7 +31,7 @@ install(TARGETS naberius-pad DESTINATION ${helpers})
 install(TARGETS nabeye LIBRARY DESTINATION ${helpers})
 install(TARGETS legion-door LIBRARY DESTINATION lib64/qt6/plugins/kf6/kio)
 install(PROGRAMS ${tools} DESTINATION ${helpers})
-install(FILES tools/frames.py tools/steamtalk.py tools/spirit.py tools/naberius.md tools/naberius-game.md tools/naberius-legion.md tools/legion.py tools/legion_door.py tools/legion_sight.py DESTINATION ${helpers})
+install(FILES tools/frames.py tools/steamtalk.py tools/spirit.py tools/naberius.md tools/naberius-game.md tools/naberius-legion.md tools/legion.py tools/legion_door.py tools/legion_sight.py tools/version.json DESTINATION ${helpers})
 install(FILES tools/legion_brain.py tools/legion_sight.py legion/sight.html legion/box.md legion/page.html legion/setup.ps1 legion/keep.py legion/renew.py legion/look.py legion/cave.bin legion/app/ui/marks.js DESTINATION share/naberius/legion)         # for the PC: legion/setup.ps1 puts them there, beside legion.py
 install(FILES data/naberius.png DESTINATION share/icons/hicolor/256x256/apps)
 install(DIRECTORY data/icons/ DESTINATION share/icons/hicolor/scalable/places)          # the devices' signs in the file manager
