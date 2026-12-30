@@ -336,7 +336,7 @@ The cave says `Shell.sense(true)` when it begins and `Shell.sense(false)` when i
 
 **Started on the lower screen** (its own launcher) the app takes only that one, `role: "only"`: on the upper one may be a game. `Shell.set({second: "auto"})` then takes both, a good thing for a button "Use both screens" whenever `role` is `only` and `state().set.second` isn't `off`. It also brings the cave back after something else had that screen.
 
-`both` turning true is the moment to tell the other one what it needs to know; whoever comes later knows nothing. Messages arrive in the order they were sent, in a few milliseconds. `when` is `Shell.clock()` of the sender.
+`both` turning true is the moment to tell the other one what it needs to know; whoever comes later knows nothing. Messages arrive in the order they were sent, in a few milliseconds. `when` is `Shell.clock()` of the sender. What was told between the page's hello and the moment it sets `onTell` is handed over all at once, in the middle of that line: set it only after everything it needs is there, and throw away by its `when` whatever counts only now. A knock of the spine (`{bone}`) isn't kept at all.
 **A bat over the hinge:** decide on one page, say when it begins, a little ahead, and let both draw by the clock:
 
     const begin = Shell.clock() + 60; Shell.tell({fly: id, begin, over: 700}); fly(id, begin, 700)
