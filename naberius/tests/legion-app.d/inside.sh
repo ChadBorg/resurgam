@@ -7,6 +7,7 @@
 #   go gamescope|kwin   the Go's screen, with the real legion-eye in another container
 #   android       the whole app: only calls that Android promises, and its activities on Robolectric's pretend Android 13 with two screens
 set -euo pipefail
+[ "$1" != check ] || node /tests/borders.mjs /app/ui
 cd /work
 # The page tests. Every one of them runs, whatever became of the one before, and each that's wrong is named at the end. (In a row of "A && B" bash goes on after a wrong one in spite of set -e, skips what's left and says it was right.)
 wrong=(); node() { command node "$@" || wrong+=("${*//\/tests\//}"); }
