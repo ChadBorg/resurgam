@@ -203,6 +203,12 @@ def number(v):
     return isinstance(v, (int, float)) and not isinstance(v, bool) and abs(v) < 1e18
 
 
+def filled(blank, e):
+    """An entry with everything in it, and numbers where numbers belong: a damaged one doesn't stop the others."""
+    e = {k: v for k, v in e.items() if number(v) or v is None and blank.get(k, 0) is None or not (number(blank.get(k)) or k in ("begun", "ended", "until"))}
+    return {**blank, "made": time.time(), **e, "turn": 1, "loud": 1}
+
+
 def gone(path):
     with contextlib.suppress(OSError):
         os.unlink(path)
@@ -1338,11 +1344,13 @@ class Book:
         with contextlib.suppress(OSError), open(path, encoding="utf-8", errors="replace") as f:
             for line in f:
                 self.lines += 1
-                with contextlib.suppress(ValueError, TypeError, AttributeError, RecursionError):
+                with contextlib.suppress(ValueError, TypeError, AttributeError, RecursionError, OverflowError):
                     e = json.loads(line)
                     if "of" in e:
                         self.of, self.fresh, self.next, self.turn = str(e["of"]), False, int(e.get("next", 1)), int(e.get("turn", 0))
                     elif "first" in e:
+                        if int(e["first"]) > self.next:         # there never was such a one
+                            continue
                         self.cut(int(e["first"])); self.turn = max(self.turn, int(e.get("turn", 0)))
                     elif e := self.fit(e if "names" in e or e.get("id") not in self.all else {**e, "names": self.all[e["id"]]["names"]}):
                         self.all[e["id"]] = e
@@ -2336,7 +2344,7 @@ class Desk:
         for n in listed(os.path.join(box.at, "copies")):
             j = read(os.path.join(box.at, "copies", n))
             if isinstance(j, dict) and j.get("id") == n[:-5] and {"from", "to", "name", "state", "made"} <= set(j):
-                self.jobs[j["id"]] = {**self.JOB, **j, "turn": 1, "loud": 1}
+                self.jobs[j["id"]] = filled(self.JOB, j)
         self.jobs = {j["id"]: j for j in sorted(self.jobs.values(), key=lambda j: j["made"])}
         self.porter = Porter(self.eyes, Within(self), os.path.join(box.at, "fetch"), lambda id_, what: self.progress("box", id_, what), self.closed)
         for f in box.files.values() if self.book.fresh else ():        # what went through before there was a book
@@ -3201,7 +3209,7 @@ class Box:
         self.poured = {n["id"]: 1 for n in self.vessel.notes()}
         def old(kind, blank):                   # one that isn't right doesn't stop the others
             all_ = [e for n in listed(os.path.join(at, kind)) if isinstance(e := read(os.path.join(at, kind, n)), dict) and e.get("id") == n[:-5] and e.get("from") in HEADS]
-            return {e["id"]: {**blank, **e, "turn": 1, "loud": 1} for e in sorted(all_, key=lambda e: e.get("got") or 0)}
+            return {e["id"]: e for e in sorted((filled(blank, e) for e in all_), key=lambda e: e.get("got") or 0)}
         self.files, self.errands = old("files", self.FILE), old("errands", self.ERRAND)
         self.one, self.desk = One(self), Desk(self)
         for n in listed(os.path.join(at, "files"), ".land"):        # it went off in the middle of that

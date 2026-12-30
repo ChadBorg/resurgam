@@ -355,8 +355,38 @@ def odd_entries():
     p.off()
 
 
+def damaged():
+    """One damaged line or file of Legion's own costs only itself: the PC starts all the same."""
+    p = PC("damaged", "go", "thor"); book = lambda: [e["name"] for e in p.box.desk.book.all.values()]
+    for c in "abc": p.up("go", c * 16, f"{c}.bin", b"abc")
+    want("three in the book", book(), ["a.bin", "b.bin", "c.bin"])
+    def start(at, change):
+        """Starts it again with something else in that file."""
+        p.off(); at = os.path.join(p.at, at)
+        with open(at, encoding="utf-8") as f: text = f.read()
+        with open(at, "w", encoding="utf-8") as f: f.write(change(text))
+        try:
+            p.on(); return True
+        except Exception as problem:
+            with open(at, "w", encoding="utf-8") as f: f.write(text)
+            p.on(); return repr(problem)
+    ledger = os.path.relpath(p.box.desk.book.path, p.at)
+    for line in ('{"of": "x", "next": 1e999}', '{"first": 1e999}', '{"first": 999999999}', '{"first": NaN}', '{"n": 1e999, "id": "eeeeeeee"}'):
+        want(f"the book with {line}", (start(ledger, lambda t: t + line + "\n"), book()), (True, ["a.bin", "b.bin", "c.bin"]))
+    want("what really was taken out stays out", (start(ledger, lambda t: t + '{"first": 2}\n'), book()), (True, ["b.bin", "c.bin"]))
+    for folder, k, v in (("files", "made", "x"), ("files", "mtime", None), ("files", "size", [1]), ("errands", "got", "x"), ("errands", "ended", "x"), ("errands", "made", {}), ("errands", "until", "x"), ("copies", "made", "x"), ("copies", "ended", []), ("copies", "size", "x")):
+        names = [n for n in os.listdir(os.path.join(p.at, folder)) if n.endswith(".json")]
+        if not names:
+            what = {"errands": p.box.errands, "copies": p.box.desk.jobs}[folder]; id_ = "d" * 16
+            what[id_] = {**(L.Box.ERRAND if folder == "errands" else L.Desk.JOB), "id": id_, "from": "go" if folder == "errands" else "go:/x", "to": ["go"] if folder == "errands" else "thor:", "state": "done" if folder == "errands" else "waiting", "made": time.time(), "ended": None, "words": "x", "asked": "go"}
+            L.keep(p.box.path(folder, id_), what[id_]); names = [id_ + ".json"]
+        want(f"{folder} with {k} = {v!r}", start(os.path.join(folder, names[0]), lambda t: json.dumps({**json.loads(t), k: v})), True)
+        want("and the others go on", (p.ask("go", "GET", "/wait?v=1&after=0&quick=1&look=1")[0], p.ask("go", "GET", "/look/copies")[0]), (200, 200))
+    p.off()
+
+
 begun = time.monotonic()
-for test in (one_name, held_open, once, odd_pieces, other_size, delivered, wrong_clock, room_for_all, says_why, odd_entries):
+for test in (one_name, held_open, once, odd_pieces, other_size, delivered, wrong_clock, room_for_all, says_why, odd_entries, damaged):
     if not [o for o in only if o[0] != "-"] or test.__name__ in only:
         try:
             test()
