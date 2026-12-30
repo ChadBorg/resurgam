@@ -24,7 +24,7 @@ const P = M.settingsPage(), L = new List((r, i) => P.draw(r, i), {}); L.box = ne
 
 // --- every line, on, off, and with the candle on it
 const seen = new Map(), at = i => { L.go(i); next(); return L.rows.get(i) }, pic = r => r.sign.dataset.sign, says = r => r.all("end")[0]?.text || ""
-want("all the lines are there", P.count() === 17, String(P.count()))          // and one more while words are spells: how fast they are (spell.mjs)
+want("all the lines are there", P.count() === 18, String(P.count()))          // and one more while words are spells: how fast they are (spell.mjs)
 for (let i = 0; i < P.count(); i++) { const r = at(i), n = r.all("name")[0].text.trim(), k = pic(r).replace(/-$/, ""); want(`"${n}" has a picture`, k !== "other", k); want(`"${n}" has one of its own`, !seen.has(k), `, "${seen.get(k)}" has it, too: ${k}`); want(`"${n}": the candle's light is on it`, r.sign.lit === 2); seen.set(k, n) }
 for (const [k, rows] of Object.entries(HIS)) want(`${k}: 19 rows of at most 22 points, and only colours there are`, rows.length === 19 && rows.every(r => r.length <= 22 && /^[.k1-7a-eEmnorRQqgGHwxy]*$/.test(r)), rows.map(r => r.length).join())
 // What a press turns on or off, by itself

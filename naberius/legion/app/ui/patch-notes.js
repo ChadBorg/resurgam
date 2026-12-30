@@ -43,14 +43,14 @@ Fixed
 
 1.2.0  2026-12-30
 New
-- While you see your PC or Go, your controller is a mouse or an Xbox controller.
+- While you see your PC or Go, the Thor is a mouse or an Xbox controller.
 - Two big buttons on the lower screen switch it, or hold Start.
 - “Version” in Settings: check for a new update and apply it right there.
 Better
-- “Balanced” shows 120 pictures a second at home, and 60 away from home.
+- “Balanced” shows 120 pictures a second at home, and 60 elsewhere.
 - He walks round his chair and behind the candles, never through them.
 - He notices you at once, also while he nods off.
-- The Thor's buttons are called L1, R1, L2 and R2, as it's printed on them.
+- The Thor's buttons are L1, R1, L2 and R2, as it's printed on them.
 Fixed
 - Errands work on the Thor, and their questions wait for your Yes or No.
 - A file you share from the Thor is never deleted.
@@ -59,12 +59,12 @@ Fixed
 
 1.1.5  2026-12-29
 Fixed
-- A touch or a button no longer closes Legion while you see your Go's screen.
+- A touch or a button no longer closes Legion while you see your Go.
 - Nothing else is new. This one came the same day, just for that.
 
 1.0.5  2026-12-29
 New
-- He lives in his room now: he gets up, walks about and puts his book away.
+- He lives in his room now: he gets up, walks and puts his book away.
 - His staff turns into a bat, and then into a ring on his finger.
 - He has habits. He scratches his ear, and now and then he eats a page.
 - “Other monitor” takes you to the PC's next screen.
@@ -84,7 +84,7 @@ New
 - Your PC wakes up when you want to see it, also from far away.
 - Hold Home, and he sends what you see to your PC or your Go.
 - His cave can be heard. The switch for it is in Settings.
-- There's only one Naberius. Called to another device, he leaves an empty chair.
+- There's only one Naberius. Called elsewhere, he leaves an empty chair.
 Better
 - His flames and his bats move like living things.
 Fixed
@@ -95,7 +95,7 @@ New
 - Your PC, your Go and your Thor see each other's files.
 - Send files from any of them to any other, as many at once as you like.
 - Search all three, and open what you find.
-- On the Thor the files are above, and below he sits in his cave and reads.
+- On the Thor the files are above. Below he sits in his cave and reads.
 - Whatever you send is a letter, and it burns in his hand.
 - The word “legion” opens all of it on your PC, in the terminal.
 - A copy that breaks off goes on where it was.
