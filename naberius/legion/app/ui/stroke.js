@@ -23,12 +23,12 @@ export const KEYS = [
   {n: 24, to: "loaded>struck", go: [16, 8, 0], at: [81, 39], elbow: [66, 87], aim: 24, away: .56, view: "long", sleeve: "reach", behind: true, lamp: 1.6},
   {n: 25, to: "loaded>struck", go: [24, 17, 1], at: [82, 51], elbow: [59, 95], aim: 31, away: .65, view: "long", sleeve: "reach", lamp: 1.6},
   {n: 26, to: "loaded>struck", go: [24, 22, 9], at: [84, 84], elbow: [50, 111], aim: 52, away: .85, view: "long", sleeve: "reach", lamp: .8},
-  {n: 27, to: "loaded>struck", go: [24, 24, 16], elbow: [44, 121], view: "long", sleeve: "folds", ...bowed(.62)},
-  {n: 28, to: "loaded>struck", go: [24, 24, 21], elbow: [43, 131], view: "long", sleeve: "folds", ...bowed(.27)},
-  {n: 29, to: "loaded>struck", go: [24, 24, 24], elbow: [48, 134], view: "long", sleeve: "folds", ...bowed(0)},
-  {n: 30, sweep: LEFT(.5), to: "struck>spent", go: [24, 7, 8], at: [79, 151], elbow: [47, 127], aim: 202, away: 1, view: "long", sleeve: "folds"},
-  {n: 31, sweep: LEFT(.8), to: "struck>spent", go: [24, 16, 18], at: [66, 145], elbow: [45, 119], aim: 210, away: 1, view: "over", sleeve: "folds"},
-  {n: 32, to: "struck>spent", go: [24, 24, 24], at: [61, 143], elbow: [42, 114], aim: 211.5, away: 1, view: "over", sleeve: "folds", stands: 1}]
+  {n: 27, to: "loaded>struck", go: [24, 24, 16], elbow: [44, 121], view: "long", sleeve: "folds", lamp: 1.1, ...bowed(.62)},
+  {n: 28, to: "loaded>struck", go: [24, 24, 21], elbow: [43, 131], view: "long", sleeve: "folds", lamp: 1.1, ...bowed(.27)},
+  {n: 29, to: "loaded>struck", go: [24, 24, 24], elbow: [48, 134], view: "long", sleeve: "folds", lamp: 1.1, ...bowed(0)},
+  {n: 30, sweep: LEFT(.5), to: "struck>spent", go: [24, 7, 8], at: [79, 151], elbow: [47, 127], aim: 202, away: 1, view: "long", sleeve: "folds", lamp: 1.1},
+  {n: 31, sweep: LEFT(.8), to: "struck>spent", go: [24, 16, 18], at: [66, 145], elbow: [45, 119], aim: 210, away: 1, view: "over", sleeve: "folds", lamp: 1.1},
+  {n: 32, to: "struck>spent", go: [24, 24, 24], at: [61, 143], elbow: [42, 114], aim: 211.5, away: 1, view: "over", sleeve: "folds", lamp: 1.1, stands: 1}]
 export const STILL = 29          // the picture in which the blade is through
 // The same for any picture between them, as the scene wants to have it
 export function stroke(n) {
