@@ -319,6 +319,9 @@ def pc_looks():
         return words[-2:] == ["calling", "on"] and len(words) > 2
     want("the line breaks: asked for again, the page stays", (until(on_page, 12), words), (True, ["calling", "on", "calling", "on"]))
     want("the command still knows it under its first name", me.ask("GET", f"/sight/{id_}")["state"], "on")
+    def seen_again():                       # the Go says "on" a moment before the PC has its line in hand. Whoever leaves within that moment has seen nothing, and there's nothing to write down
+        kind, data = p.hear(); return kind != 1 and data[0] == S.PICTURE
+    want("and its pictures come again", until(seen_again), True)
     p.say(S.record(S.PICTURE, b"x"))        # a page that does what no page of ours does
     want("a wrong word ends it", until(lambda: me.ask("GET", f"/sight/{id_}")["state"] == "over"), True)
     want("no eye is left", until(lambda: not eyes()), True)
@@ -828,7 +831,9 @@ echo "$@" >> {did}
 [ -e {top}/refuses ] && exit 1
 [ -e {top}/nothing ] && exit 0
 case $1 in switch-to-game-mode) w=game;; switch-to-desktop-mode) w=desktop;; *) exit 9;; esac
+[ -e {top}/slow ] && echo '{{"where": "gone"}}' > {place}
 pkill -9 -f '{here}/sight_rig.py eye'
+[ -e {top}/slow ] && sleep 1.7
 echo '{{"where": "'$w'"}}' > {place}
 """); os.chmod(changer, 0o700)
     put(f"{bus}/gdbus", f"#!/bin/sh\ncat {bus}/locked\n"); put(f"{bus}/locked", "(false,)")
@@ -889,13 +894,16 @@ case "$*" in *" Match "*) cat {bus}/all;; *getWindowInfo*) cat "{bus}/of-$(for a
                 shape.append(json.loads(data[S.HEAD.size:]).get("where"))
             elif data[0] == S.PICTURE:
                 p.say(S.record(S.SEEN, data[8:16]))
+        put(f"{top}/slow")                      # for a while there's nothing to be seen on the Go
         until(lambda: hears() or shape == ["game"]); begun = time.monotonic(); many = len(done())
         while time.monotonic() - begun < .5:
             hears()
         for n, to in enumerate(("desktop", "game", "desktop", "game", "desktop")):          # more often than a broken line is mended
             shows(to != "game"); p.say(S.record(S.WISH, json.dumps({"to": to}).encode())); until(lambda: len(done()) > many + n, 5); until(lambda: hears() or len(shape) > n + 1 and said[-1][0] == "on", 12)
         want("from the PC's window, there and back: it comes back by itself", (shape, done()[many:]), (["game", "desktop", "game", "desktop", "game", "desktop"], ["switch-to-desktop-mode", "switch-to-game-mode"] * 2 + ["switch-to-desktop-mode"]))
-        want("and the window says what goes on", [x for x in said if x[0] == "calling"][1:3], [("calling", "Your Go is changing to the desktop ..."), ("calling", "Your Go is changing to Game Mode ...")]); p.s.close()
+        want("and the window says what goes on", list(dict.fromkeys(said[2:])), [("calling", "Your Go is changing to the desktop ..."), ("on", ""), ("calling", "Your Go is changing to Game Mode ...")])          # and never of a line that broke
+        put(place, '{"where": "gone"}'); L.sight.CHANGING, was_ = 4, L.sight.CHANGING; put(changer, f"#!/bin/sh\necho '{{\"where\": \"gone\"}}' > {place}\npkill -9 -f '{here}/sight_rig.py eye'\n"); shows(False); p.say(S.record(S.WISH, b'{"to": "game"}')); until(lambda: hears() or said[-1][0] == "over", 20)
+        want("it never comes back: that is said", said[-1], ("over", "Your Go didn't come back after the change. Look at it there, then try again.")); L.sight.CHANGING = was_; p.s.close()
         want("nothing else was ever asked of SteamOS Manager", set(done()), {"switch-to-game-mode", "switch-to-desktop-mode"})
     finally:
         L.running_game = was; os.environ["PATH"] = path; [os.environ.pop(n, None) for n in ("NABERIUS_CHANGER", "NABERIUS_RIG_PLACE", "NABERIUS_RIG_WORLD", "XDG_DATA_DIRS")]

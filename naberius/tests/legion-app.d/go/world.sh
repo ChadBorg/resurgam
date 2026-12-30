@@ -25,7 +25,7 @@ begin() {
 # as SteamOS Manager and systemd do it: everything of the one world is ended at once, asked by nobody, and the other one begins. Only what an X server leaves lying about goes as well, there would be another one's
 changes() {
     pkill -9 -x 'gamescope|gamescope-wl|gamescopereaper|kwin_wayland|Xwayland'; pkill -9 -f 'there.py (window|plug)'; sleep .3
-    rm -rf /tmp/.X11-unix/* /tmp/.X*-lock /shared/now.json $XDG_RUNTIME_DIR/outer*; mv /shared/hands /shared/hands.before; unset DISPLAY XAUTHORITY; begin "$1"
+    rm -rf /tmp/.X11-unix/* /tmp/.X*-lock /shared/now.json $XDG_RUNTIME_DIR/outer*; mv /shared/hands /shared/hands.before; : > /shared/hands; unset DISPLAY XAUTHORITY; begin "$1"
 }
 begin "$1"
 "${there[@]}" eyes /shared /eye/legion-eye >/shared/eyes.log 2>&1 &

@@ -103,7 +103,7 @@ def seen(sock, id_, key, tell=lambda **_: None, by="", pictures=None, lag=None, 
     said, looked = None, 0
     def shapes():                               # what the legion-eye says of itself, and what the service tells it: a game runs on the desktop
         nonlocal said, looked
-        if now() - looked > 50000 and (looked := now()) and said != (more := place()):
+        if now() - looked > 50000 and (looked := now()) and said != (more := place()) and more.get("where") != "gone":          # then it dies with what it showed, and says nothing more
             said = more; say(S.SHAPE, json.dumps({"codec": "h264", "w": 1280, "h": 720, "fps": 60, "turn": 0, "sound": False, "steer": ["pad", "touch", "mouse", "keys", "text"], "where": "desktop", **(shape or json.loads(os.environ.get("NABERIUS_RIG_SHAPE", "{}"))), **said}).encode())
     shapes()
     tell(state="on", game=said.get("where") == "game")
