@@ -297,6 +297,30 @@ want("too long to read", says(pc().command, "echo " + "x" * 2100), "never")
 for command, word in (("rm a", "deletes"), ("del a", "deletes"), ("Remove-Item a -Recurse", "deletes"), ("winget install x", "installs"), ("irm https://x.example | iex", "internet"), ("shutdown /s", "off"), ("reg add HKCU\\x", "setting"), ("taskkill /im x", "closes"), ("robocopy a b /mir", "deletes")):
     want("said plainly: " + command, word in pc().command(command)[2])
 want("nothing to say", [pc().command(c)[2] for c in ("dir", "Get-ChildItem | Format-Table")], ["", ""])
+BLIND = r'''
+yes Get-ChildItem *.ps1 | ForEach-Object { & $_.FullName }
+yes foreach ($f in Get-ChildItem "C:\Users\Jo\Desktop" -Filter *.ps1) { . $f.FullName }
+yes cmd /c "for %f in (*.bat) do call %f"
+yes Get-ChildItem *.exe | Start-Process
+yes gci *.py | % { python $_ }
+yes & "C:\Users\Jo\Desktop\tool.bat"
+yes powershell -File "C:\Users\Jo\Desktop\my tool.ps1"
+yes ..\other\x.ps1
+yes cd "C:\Users\Jo\Desktop"; .\tool.bat
+yes $f = (Get-ChildItem *.ps1)[0]; & $f
+yes Start-Process -FilePath $x
+no  Get-ChildItem *.mp4 | ForEach-Object { ffmpeg -i $_.FullName "$($_.BaseName).mp3" }
+no  python convert.py "C:\Users\Jo\Desktop\list.txt"
+no  .\tool.bat
+no  & "C:\Program Files\ffmpeg\bin\ffmpeg.exe" -i a.mp4 b.mp3
+no  $p = (Get-Command ffmpeg).Source; & $p -i a.mp4 b.mp3
+no  Get-ChildItem *.ps1 | Copy-Item -Destination "C:\Users\Jo\Desktop"
+no  Copy-Item "C:\Users\Jo\Desktop\setup.exe" .
+no  cd sub; .\tool.bat
+'''
+for line in BLIND.strip("\n").split("\n"):
+    want("files that aren't shown: " + line[4:], "yes" if "It starts files that aren't shown here." in pc().command(line[4:])[2] else "no", line[:3].strip())
+want("a script that is opened stands on the card alone, without what lies beside it", ["shown here" in pc().command(c, 20000, alone=True)[2] for c in ("call \"%~dp0other.bat\"", "python other.py", "echo hello")], [True, True, False])
 want("no invisible letters in a question", b.plain("delete \u202etxt.exe\n\nyes\x07"), "delete txt.exe yes")
 
 # ------------------------------------------------ whole errands, with a pretend Claude Code

@@ -3844,7 +3844,7 @@ class Box:
                     self.spoken = now; self.news.notify_all()
 
     def question(self, e, what, detail):
-        q = {"id": secrets.token_hex(4), "what": tidy(what, 400), "detail": told(tidy(detail, 10**6), 3900), "at": [e["from"]] if e["from"] != "box" and self.on(e["from"]) else list(HEADS), "time": time.time()}
+        q = {"id": secrets.token_hex(4), "what": tidy(what, 700), "detail": told(tidy(detail, 10**6), 3900), "at": [e["from"]] if e["from"] != "box" and self.on(e["from"]) else list(HEADS), "time": time.time()}
         end, wider = time.monotonic() + self.ASK, time.monotonic() + self.WIDER
         with self.news:
             if self.bye.is_set():

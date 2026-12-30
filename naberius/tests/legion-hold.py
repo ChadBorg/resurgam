@@ -515,6 +515,14 @@ def always_heard():
     [s.close() for s in lines]; p.off()
 
 
+def whole_questions():
+    """The warnings stand at the end of a question. However long it is, they arrive."""
+    p = PC("whole questions", "go"); e = {**L.Box.ERRAND, "id": "e" * 16, "from": "go", "to": ["go"], "words": "x", "state": "working", "made": time.time()}; p.box.errands[e["id"]] = e
+    says = [w for _, w in L.brain().WARNINGS]; what = f"Run a command on the PC? It is meant to: {'x' * 160}. {' '.join(says)}"; t = threading.Thread(target=p.box.question, args=(e, what, "dir"), daemon=True); t.start()
+    until(lambda: e["question"]); got = next(x for x in p.ask("go", "GET", "/wait?v=1&after=0&quick=1")[1]["errands"] if x["id"] == "e" * 16)["question"]; want("all warnings arrive at the device", [w for w in says if w not in got["what"]], [])
+    p.box.answer("e" * 16, {"question": got["id"], "words": "no"}); t.join(10); want("and the answer at the errand", t.is_alive(), False); p.off()
+
+
 def plain_facts():
     """What a device says about a piece is passed on if it is what it should be: three numbers and a version."""
     p = PC("facts", "go", "thor"); says = [""]; p.serve("go", Film(b"abc", lambda first, asked, b: (b, says[0])))
@@ -781,7 +789,7 @@ def shorter():
 
 
 begun = time.monotonic()
-for test in (one_name, held_open, once, odd_pieces, other_size, delivered, wrong_clock, room_for_all, says_why, odd_entries, damaged, there_again, odd_lists, still_the_same, odd_numbers, always_heard, plain_facts, settings, updated, missing, big_ones, own_dates, shorter):
+for test in (one_name, held_open, once, odd_pieces, other_size, delivered, wrong_clock, room_for_all, says_why, odd_entries, damaged, there_again, odd_lists, still_the_same, odd_numbers, always_heard, whole_questions, plain_facts, settings, updated, missing, big_ones, own_dates, shorter):
     if not [o for o in only if o[0] != "-"] or test.__name__ in only:
         try:
             test()

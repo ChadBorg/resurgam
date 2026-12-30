@@ -106,6 +106,7 @@ WARNINGS = (
     (r"\b(winget|choco|scoop|msiexec|pip3?|npm|npx|add-appx\w*|install-\w+|dism)\b", "It installs or removes a program."),
     (r"\b(curl|wget|iwr|irm|invoke-webrequest|invoke-restmethod|start-bitstransfer|webclient|send-mailmessage|httpclient|tcpclient|gh|git +push|rclone|requests|urllib|socket)\b|https?:", "It uses the internet and could send something out."),
     (r"\b(iex|invoke-expression)\b", "It runs text as a program."),
+    (None, "It starts files that aren't shown here."),            # Guard.blind() finds that
     (r"\b(reg|new-itemproperty|set-itemproperty|remove-itemproperty|hkcu|hklm|schtasks|register-scheduledtask|setx)\b", "It changes a setting of Windows."),
 )
 
@@ -342,7 +343,7 @@ class Guard:
                 return True
         return False
 
-    def command(self, text, most=2000):
+    def command(self, text, most=2000, alone=False):
         """A command always asks. This only finds what isn't even asked about, and says what the person should know."""
         t = str(text or "")
         if not t.strip() or len(t) > most or UNSEEN.search(re.sub(r"[\r\n\t]", " ", t)):
@@ -353,7 +354,62 @@ class Guard:
                 raise Refused(why)
         if self.eyes and self.eyes.mentions(bare.replace(self.folder.casefold().replace("/", "\\"), "")):          # its own folder may be named
             raise Refused("that names something they have hidden on this PC")
-        return "ask", t, " ".join(say for look, say in WARNINGS if re.search(look, bare, re.M))
+        return "ask", t, " ".join(say for look, say in WARNINGS if (re.search(look, bare, re.M) if look else self.blind(bare, alone)))
+
+    STARTERS = re.compile(r"(start-process|saps|start|invoke-item|ii|call|import-module|ipmo|forfiles|xargs|mshta|msiexec|regsvr32|rundll32|node|bash|sh|java|perl|ruby|[cw]script|pythonw?[\d.]*|pyw?|cmd|powershell|pwsh)(\.exe)?")
+    INNER = re.compile(r"(cmd|powershell|pwsh|forfiles|xargs)(\.exe)?")          # these take a whole command
+
+    def blind(self, bare, alone=False):
+        """Whether it looks as if that starts files by a pattern, by a name nobody can read in it, or out of another folder. Those the card doesn't show. alone: it shows nothing but this, so also not what lies beside it."""
+        own = self.folder.casefold().replace("/", "\\"); bare = bare.replace(own + "\\", ".\\").replace(own, "."); bare = re.sub(r"%~dp0\\?|(\$psscriptroot|\$pwd|%cd%)\\", lambda _: ".\\", bare)
+        known = {}                              # $tool = c:\\program files\\x\\x.exe
+        for name, what in re.findall(r"(?m)(?:^|[;{(])[ \t]*\$(\w+)[ \t]*=[ \t]*([^;\n|]+)", bare):
+            known[name] = "" if name in known else what.strip()
+        plainly = lambda t: re.sub(r"\$(\w+)", lambda m: "tool" if re.match(r"\(?(get-command|gcm|where\.exe)\b", w := known.get(m[1], "")) else w if w and not re.search(r"[$(*?%@]", w) else m[0], t)
+        away = any(not re.fullmatch(r"(\.\\?)?[\w -]*", to.strip()) for to in re.findall(r"\b(?:cd|chdir|set-location|sl|pushd|push-location)[ \t]+(?:\\d[ \t]+|-\w+[ \t]+)?([^;\n|&)}]*)", bare)) or "-workingdirectory" in bare
+
+        def hidden(target):
+            """Whether what is started there can't be seen on the card."""
+            target = plainly(target.strip().rstrip(","))
+            if re.match(r"\$env:(programfiles|windir|systemroot|programw6432)\b|%(programfiles|windir|systemroot)%|\$pshome\b", target):
+                return False
+            if re.search(r"[$%@(]", target):
+                return True
+            last = ending(target)
+            if re.search(r"[*?]", target):
+                return not last or last in RUNS or bool(re.search(r"[*?]", last))
+            if last not in RUNS:
+                return False
+            if re.search(r"^[a-z]:\\|^[~\\]|(^|\\)\.\.(\\|$)", target):
+                return not re.match(r"[a-z]:\\(program files|windows)", target)
+            return (away or alone) and last in SEEN
+
+        def starts(said, piped=False):
+            words = re.findall(r"\S+", re.sub(r"^\s*(?:(?:do|else|then|if errorlevel \d+|@(?!f|path|ext))\s*)*", "", said))
+            called = bool(words) and words[0] in ("&", ".") or bool(words) and re.match(r"&\S", words[0])
+            words = [words[0][1:], *words[1:]] if words and re.match(r"&\S", words[0]) else words[1:] if called else words
+            if not words:
+                return False
+            if called or not self.STARTERS.fullmatch(words[0]):
+                whole = " ".join(words); path = re.match(r"(?:[a-z]:|~|\.{1,2})?\\.*?\.\w+(?=\s|$)", whole)      # a path may have spaces in it: the marks around it are gone
+                return hidden(path[0] if path else words[0]) if called or "\\" in words[0] or ending(words[0]) in RUNS or words[0] in ("@file", "@path") or re.match(r"[$%]", words[0]) and len(words) == 1 and piped else False
+            inner, rest = bool(self.INNER.fullmatch(words[0])), words[1:]
+            if inner and (at := next((n for n, w in enumerate(rest) if re.fullmatch(r"[\\-](c|k|command|r)", w)), None)) is not None:
+                return starts(" ".join(rest[at + 1:]), piped)
+            if any(re.match(r"-(m|c|e|encodedcommand|version|v)$", w) for w in rest[:1]):
+                return False
+            named = [n for n, w in enumerate(rest) if re.fullmatch(r"-(file|filepath|f|path|literalpath|name)", w)]
+            args = rest[named[0] + 1:] if named else [w for w in rest if not re.match(r"[\\-]\w+$", w)]
+            if not args:
+                return piped and words[0] in ("start-process", "saps", "start", "invoke-item", "ii", "xargs")
+            whole = " ".join(args); path = re.match(r"(?:[a-z]:|~|\.{1,2})?\\.*?\.\w+(?=\s|$)", whole)
+            return hidden(path[0] if path else args[0])
+
+        for line in re.split(r"\n|;|&&|\|\||[{}]", re.sub(r"\$\(|[()]", ";", re.sub(r"(?m)(^|[\s;|{])([&.])[ \t]*\(", r"\1\2 $?;", bare))):
+            parts = line.split("|")
+            if any(starts(p, n > 0) for n, p in enumerate(parts)):
+                return True
+        return bool(re.search(r"\b(glob|listdir|scandir|walk|rglob|iterdir)\b", bare) and re.search(r"\b(exec|runpy|startfile|os\.system|subprocess|popen|execfile)\b", bare) and re.search(r"\.(bat|cmd|ps1|py|vbs|js|exe|com|scr|msi)\b", bare))
 
 
 def host_of(address):
@@ -1432,7 +1488,7 @@ class Errand:
             if kind in SEEN and os.path.isfile(full):         # a script is a command, whoever wrote it: it is read, and held to the same rules
                 with open(full, encoding="utf-8-sig", errors="replace") as f:
                     text = f.read(20001)
-                hint = self.guard.command(text or "#", 20000)[2]
+                hint = self.guard.command(text or "#", 20000, alone=True)[2]
             elif kind in RUNS and self.guard.ours(full):
                 raise Refused("that can run, and nobody could read what it does. It lies in the errand's folder, they can start it themselves")
             self._yes(f"{'Start the program' if kind in RUNS else 'Open'} {plain(os.path.basename(full), 80)} on the PC's screen?", plain(full, 600) + ("" if text is None else f"\n{text.strip() and text or 'There is nothing in it.'}"), hint)
