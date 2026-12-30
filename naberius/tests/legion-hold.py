@@ -701,6 +701,41 @@ def the_letter():
     want("and still goes", [l["id"] for l in wait()], [day + "-2"]); p.box.unpair("go", True); broken_copy(p, "x"); want("no Go, no letter", post("send", day=day, seal=post("letter", day=day)[1]["seal"])[1]["problem"], "nobody"); p.off()
 
 
+def handed_in():
+    """The Go's side: what didn't work there reaches the PC, the letter lies in its box, and the answer comes back."""
+    p = PC("handed in", "go"); at = os.path.join(top, "handed in go"); box = os.path.join(at, "letterbox"); os.makedirs(at); L.keep(os.path.join(at, "settings.json"), {"head": "go", "key": p.keys["go"], "box": f"127.0.0.1:{p.box.port}"}); L.KNOWN.clear(); me = L.Head(at); day = time.strftime("%Y-%m-%d"); lines = lambda: [(l["what"], l["times"], l["head"]) for d in p.box.failed.all()["days"] for l in d["lines"]]
+    def slip():
+        try: {}["Maria"]
+        except KeyError as problem: me.slips.broke(problem)
+    slip(); slip(); me = L.Head(at); slip(); want("it is written down there, without the words of the error", (os.path.exists(os.path.join(at, "failed.json")), "Maria" in open(os.path.join(at, "failed.json")).read(), [l["times"] for l in me.slips.owed()]), (True, False, [3])); port = p.box.port; asked = []; real = me.ask; me.ask = lambda *a, **k: asked.append(a[1]) or real(*a, **k); me.known["of"] = p.box.of
+    me.hand(); want("and handed in", lines(), [("Something in Legion broke on your Go", 3, "go")]); me.hand(); want("not twice", asked, ["/failed"]); slip(); me.hand(); want("happened again", lines(), [("Something in Legion broke on your Go", 4, "go")])
+    def older(*a, **k): asked.append(a[1]); raise L.No(404, "nothing")
+    slip(); asked.clear(); me.ask = older; me.hand(); me.hand(); want("an older PC is asked once, and it waits here", (asked, len(me.slips.owed())), (["/failed"], 1)); me.known["of"] = "a new one"; me.ask = real; me.hand(); want("until the PC knows it", (lines()[0][1], me.slips.owed()), (5, []))
+    def busy(*a, **k): raise L.No(503, "held")
+    slip(); me.ask = busy; me.hand(); me.ask = real; me.hand(); want("a PC that was only busy is asked again", (lines()[0][1], me.slips.owed()), (6, []))
+    with later(3 * 86400): me.slips.told([]); want("old ones that were handed in go", me.slips.lines, [])
+    for text in ('[{"id": 5}, 7]', "{", '{"a": 1}'):
+        with open(os.path.join(at, "failed.json"), "w") as f: f.write(text)
+        want(f"its list holds {text}: a new one begins", L.Head(at).slips.lines, [])
+    seal = p.box.failed.letter(day)["seal"]; p.box.failed.send(day, seal); news = lambda: me.ask("GET", "/wait?v=1&after=0&quick=1&post=1"); r = news(); me.letters(r); name = os.path.join(box, day + "-1.json"); words = p.box.failed.letters[day + "-1"]["words"]
+    want("the letter lies in the box, whole, and nothing else", (os.listdir(box), L.read(name)["words"] == words, sorted(L.read(name)), p.box.failed.letters[day + "-1"]["state"]), ([day + "-1.json"], True, ["day", "id", "n", "when", "words"], "there"))
+    with open(name, "w") as f: f.write("{}")
+    me.letters(r); want("given twice, it isn't written over", open(name).read(), "{}"); me.letters({"post": [{"id": "../../x", "words": "x"}, {"id": day + "-2"}, 5]}); want("an odd one isn't written", os.listdir(box), [day + "-1.json"]); a = name[:-5] + ".answer.json"
+    for text in ('{"when": 5, "wor', "[]", "7"):
+        with open(a, "w") as f: f.write(text)
+        me.letters({}); want(f"an answer that isn't one, {text}", (p.box.failed.letters[day + "-1"]["state"], os.listdir(box)), ("there", [day + "-1.answer.json", day + "-1.json"]))
+    L.keep(a, {"when": 5, "words": "Mended in 1.3.1."}); me.letters({}); want("the answer comes back", p.box.failed.letters[day + "-1"]["answer"], {"when": 5, "words": "Mended in 1.3.1."}); asked.clear(); me.ask = lambda *b, **k: asked.append(b[1]) or real(*b, **k); me.letters({}); L.Head(at); want("once", asked, []); time.sleep(.02)
+    L.keep(a, {"when": 6, "words": "And tested."}); me.letters({}); want("a new one takes its place", p.box.failed.letters[day + "-1"]["answer"]["words"], "And tested.")
+    L.keep(a, {"when": 7, "words": "Out now."}); me.ask, posted = real, p.box.failed.posted; new = {"post": [{"id": day + "-3", "words": "x"}]}
+    def full(body): raise OSError(errno.ENOSPC, "no room")
+    def tries(do):
+        try: do(); return "right"
+        except L.No as n: return str(n.status)
+    p.box.failed.posted = full; want("the PC's disk is full: that's no broken line", tries(lambda: me.letters(new)), "right"); p.box.failed.posted = posted; me.letters({}); want("and the answer goes in when there's room", p.box.failed.letters[day + "-1"]["answer"]["words"], "Out now.")
+    def out(*a, **k): raise L.No(401, "who")
+    me.ask = out; want("one that isn't linked any more hears of it", tries(lambda: me.letters(new)), "401"); p.off()
+
+
 def plain_facts():
     """What a device says about a piece is passed on if it is what it should be: three numbers and a version."""
     p = PC("facts", "go", "thor"); says = [""]; p.serve("go", Film(b"abc", lambda first, asked, b: (b, says[0])))
@@ -967,7 +1002,7 @@ def shorter():
 
 
 begun = time.monotonic()
-for test in (one_name, held_open, once, odd_pieces, other_size, delivered, wrong_clock, room_for_all, says_why, odd_entries, damaged, there_again, odd_lists, still_the_same, odd_numbers, always_heard, whole_questions, still_written, marked_scripts, own_names, what_failed, the_letter, plain_facts, settings, updated, missing, big_ones, own_dates, shorter):
+for test in (one_name, held_open, once, odd_pieces, other_size, delivered, wrong_clock, room_for_all, says_why, odd_entries, damaged, there_again, odd_lists, still_the_same, odd_numbers, always_heard, whole_questions, still_written, marked_scripts, own_names, what_failed, the_letter, handed_in, plain_facts, settings, updated, missing, big_ones, own_dates, shorter):
     if not [o for o in only if o[0] != "-"] or test.__name__ in only:
         try:
             test()

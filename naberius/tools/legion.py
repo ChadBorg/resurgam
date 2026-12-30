@@ -3691,6 +3691,51 @@ class Failed:
         keep(os.path.join(self.at, id_ + ".json"), self.letters[id_])
 
 
+class Slips:
+    """What didn't work on a device that isn't the PC: written down there first, and handed to the PC when it can be reached. Only a kind, a why and numbers, never the words of an error."""
+    EACH = 200
+
+    def __init__(self, at):
+        self.at, self.lock = os.path.join(at, "failed.json"), threading.Lock()
+        what = read(self.at, []); right = lambda l: isinstance(l, dict) and all(type(l.get(k)) is type(v) or k == "at" and number(l.get(k)) for k, v in self.new("", "").items())
+        self.lines = [l for l in what if right(l)][-self.EACH:] if isinstance(what, list) else []
+
+    @staticmethod
+    def new(kind, why, at=0, **about):
+        return {"id": secrets.token_hex(8), "kind": kind, "why": why, "at": at, "off": 0, "day": "", "times": 1, "told": 0, "error": "", "place": "", "see": "", "name": "", **about}
+
+    def add(self, kind, why, **about):
+        """The same on the same day is one line with a number."""
+        with contextlib.suppress(Exception), self.lock:
+            now = time.time(); off = offset(now); l = self.new(kind, why, now, off=off, day=wall(now, off)[:10], **about); same_ = lambda o: all(o[k] == l[k] for k in ("kind", "why", "day", "error", "place", "see", "name"))
+            if old := next((o for o in self.lines if same_(o)), None):
+                old.update(at=now, times=old["times"] + 1)
+            else:
+                self.lines = self.lines[-self.EACH + 1:] + [l]
+            self.keep()
+
+    def broke(self, problem, kind="other"):
+        error, place = broke_at(problem)
+        self.add(kind, "broke", error=error, place=place)
+
+    def keep(self):
+        with contextlib.suppress(OSError):
+            keep(self.at, self.lines, safe=False)
+
+    def owed(self):
+        with self.lock:
+            return [{k: v for k, v in l.items() if k not in ("day", "told")} for l in self.lines if l["times"] > l["told"]]
+
+    def told(self, lines):
+        """The PC has these. Those of today stay here, for they may happen again."""
+        with self.lock:
+            now, times = time.time(), {l["id"]: l["times"] for l in lines}
+            for l in self.lines:
+                l["told"] = max(l["told"], times.get(l["id"], 0))
+            self.lines = [l for l in self.lines if l["times"] > l["told"] or l["day"] == wall(now, offset(now))[:10]]
+            self.keep()
+
+
 class One:
     """There is only one Naberius. Who has him now, and the tear in the air when something goes from one device to another: both ends open it at the same moment, by the PC's clock.
     Only those that know what to do with it (one=1) hear of it. Nothing of it is stored or logged: after a restart nobody has him, and then everybody shows him."""
@@ -5234,6 +5279,7 @@ class Head:
         self.known = {"of": "", "now": 0, "online": False, "why": "", "heads": [], "errands": {}, "files": [], "wake": {}, "last": "", "said": [], **read(self.path("known"), {})}
         self.first, self.full, self.broken, self.held_back, self.pokes, self.open, self.brought = {}, {}, {}, 0, None, 0, 0
         self.landed, self.sums, self.shown = {}, {}, True       # shown: what the PC knows about being open to looking
+        self.slips, self.deaf = Slips(at), None                 # deaf: the PC, as it runs now, that knows no list of what didn't work
         self.looker, self.porter, self.door, self.idle, self.syncing = Looker(self), None, None, collections.deque(), False
         self.sight, self.saw = sight and sight.Shown(self, me_()), ""       # saw: what the PC knows about its screen being open to be seen
         self.speed = float(self.settings.get("speed") or 40)    # MB a second at most, so a game running here doesn't feel it
@@ -5555,6 +5601,50 @@ class Head:
                 with contextlib.suppress(OSError):          # the disk is full: everything goes on, or nobody could look what to throw out
                     keep(self.path("known"), self.known, safe=False)
 
+    # what didn't work
+    def handed(self, path, body):
+        """Whether the PC took it. If it's busy, or its disk is full, the line is still a good one: next time."""
+        try:
+            self.ask("POST", path, body)
+            return True
+        except No as n:
+            if n.status == 401:
+                raise
+            if n.status == 404:
+                self.deaf = self.known["of"]
+            return False
+
+    def hand(self):
+        """What didn't work here goes into the PC's list. An older PC has none: then it waits here."""
+        if self.deaf != self.known["of"] and (lines := self.slips.owed()) and self.handed("/failed", {"now": time.time(), "lines": lines}):
+            self.slips.told(lines)
+
+    def letters(self, r):
+        """What the owner has sent from that list is laid down for the one who mends Legion, and the answer goes back to the PC. Both are words: nothing in them is ever run or opened."""
+        if self.head != "go":
+            return
+        box, there, post = os.path.join(os.path.dirname(self.at) if self.at == usual_home() else self.at, "letterbox"), [], r.get("post")
+        for l in post if isinstance(post, list) else []:
+            if isinstance(l, dict) and LETTER.fullmatch(str(l.get("id"))) and isinstance(l.get("words"), str):
+                with contextlib.suppress(OSError):          # no room: the PC gives it again in a minute
+                    os.makedirs(box, mode=0o700, exist_ok=True)
+                    if not os.path.exists(at := os.path.join(box, l["id"] + ".json")):
+                        keep(at, {k: l.get(k) for k in ("id", "day", "n", "when", "words")})
+                    there.append(l["id"])
+        if there:
+            self.handed("/failed/post", {"there": there})
+        told = self.known["answered"] if isinstance(self.known.get("answered"), dict) else {}
+        for n in listed(box, ".answer.json"):
+            id_, a = n[:-12], None
+            with contextlib.suppress(OSError, ValueError, RecursionError):          # half written: it's looked at again
+                s = os.stat(os.path.join(box, n)); mark = f"{s.st_mtime_ns}-{s.st_size}"
+                if told.get(id_) != mark and s.st_size < 1 << 20 and LETTER.fullmatch(id_):
+                    with open(os.path.join(box, n), encoding="utf-8") as f:
+                        a = json.load(f)
+            if isinstance(a, dict) and isinstance(a.get("words"), str) and self.handed("/failed/post", {"answer": {"id": id_, "when": a.get("when") if number(a.get("when")) else None, "words": a["words"][:4000]}}):
+                with self.lock:
+                    told = self.known["answered"] = dict([*{**told, id_: mark}.items()][-200:]); self.remember()
+
     # what the PC says
     def take(self, r):
         with self.lock:
@@ -5757,8 +5847,8 @@ class Head:
                 before = self.brought
                 again = self.carried()
                 slow = 2 if again and self.brought > before else min(120, slow * 2 or 5) if again else 60 if self.full else 0
-            except Exception:
-                complain(traceback.format_exc()); slow = 300
+            except Exception as problem:
+                complain(traceback.format_exc()); self.slips.broke(problem); slow = 300
 
     def carried(self):
         """Everything there is to carry. True: something is left, and it is worth trying again soon."""
@@ -5772,10 +5862,10 @@ class Head:
                 except No as n:
                     if n.status in (401, 429) or n.status >= 500 and n.status != 507:
                         return True
-                    self.drop(name)
+                    self.drop(name); self.slips.add("copy", "full" if n.status == 507 else "broken", name=str(item["name"])[:200])
                     self.news(f"{item['id']}-no", "problem", n.words or f"{item['name']} couldn't be sent.")
                 except OSError:
-                    self.drop(name)
+                    self.drop(name); self.slips.add("copy", "gone", name=str(item["name"])[:200])
                     self.news(f"{item['id']}-no", "problem", f"{item['name']} isn't there any more, so I couldn't send it.")
         with self.lock:
             files = [dict(f) for f in self.known["files"]]
@@ -6006,7 +6096,7 @@ class Head:
                     self.flush()
                     # After a break the answer comes at once, so everybody knows that the PC is back
                     self.shown, self.saw = self.open_to_look(), self.sight.says() if self.sight else ""
-                    r = self.ask("GET", f"/wait?after={self.known['now']}&of={self.known['of']}&v={V}{'' if self.known['online'] else '&quick=1'}{'&back=1' if tries else ''}{self.battery()}&free={room(self.downloads) // 10**9}&look={int(self.shown)}{self.saw}{'&one=1' if here else ''}", hold=HOLD + 15)
+                    r = self.ask("GET", f"/wait?after={self.known['now']}&of={self.known['of']}&v={V}{'' if self.known['online'] else '&quick=1'}{'&back=1' if tries else ''}{'&post=1' if self.head == 'go' else ''}&clock={int(time.time())}{self.battery()}&free={room(self.downloads) // 10**9}&look={int(self.shown)}{self.saw}{'&one=1' if here else ''}", hold=HOLD + 15)
                     if here:
                         here.take(r)
                     if r.get("look") is True:   # first of all: somebody sits there and waits
@@ -6019,7 +6109,7 @@ class Head:
                     if isinstance(r.get("fetch"), list):
                         self.porter.take(r["fetch"])
                     self.sync(r.get("ledger"))
-                    self.state(True); self.sort()
+                    self.state(True); self.sort(); self.hand(); self.letters(r)
                     if self.door:
                         self.door.beside()
                     tries = waking = 0
@@ -6052,8 +6142,8 @@ class Head:
                         if time.monotonic() - waking < 150 and self.alarm():
                             pause = min(pause, 4)
                     self.nap(pause)
-                except Exception:
-                    complain(traceback.format_exc()); self.nap(120)
+                except Exception as problem:
+                    complain(traceback.format_exc()); self.slips.broke(problem); self.nap(120)
                 if time.monotonic() - spoke > 240:
                     spoke = time.monotonic(); self.retell()
         finally:
@@ -6735,7 +6825,12 @@ def main(args):
                     f.write(time.strftime("%Y-%m-%d %H:%M:%S ") + traceback.format_exc())
                 raise
         slim()
-        return Head(at).run() if head else 0
+        me = Head(at) if head else None
+        try:
+            return me.run() if me else 0
+        except Exception as problem:
+            me.slips.broke(problem, "closed")
+            raise
     if not head:
         print(why or "The mother box isn't part of Legion yet. Open Legion on your PC and pick \"Link a device\". It shows a code, and you type \"join\" and the code to me on the desktop."); return 2
     if what in ("pair", "unpair"):
