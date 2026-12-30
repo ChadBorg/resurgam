@@ -36,7 +36,7 @@ function goes(c) {
   if (w.struck >= 0) { const d = m.struck[w.struck]; if (d) { paint(c, "struck" + w.struck, d, 1, 2); w.struck++; return next(d[0]) } w.struck = -1; if (!open(w.goal)) { still(c, 2); return next(30) } }
   if (!up && w.at) { if (--w.at) { const d = m.comes[w.at - 1]; paint(c, "comes" + w.at, d, w.at / (n + 1), 2); return next(Math.round(d[0] * .7)) } }
   if (!w.at && open(w.goal)) { still(c, 1); return next(soon(w, now)) }          // wanted again too soon: it waits at rest
-  still(c, w.goal); busy = now
+  still(c, w.goal); busy = now; if (w.goal === 2) live = now + between(LIVES)          // whoever has just got there sees it stand first
 }
 // --- by themselves
 let small = null, busy = 0, live = 0, stir = 0, last = null, lastOne = new Map()
