@@ -250,13 +250,13 @@ const burst = n => { const s = new Sheet(16, 16, 8, 8), rows = SPLIT[n]; rows.fo
 //   before that: the stone beats twice, and the second time his fist stands in its light. t: from -WAKES to -1, the pictures before forges() begins
 export const WAKES = 24
 export const wakes = (me, g, t) => { const lit = Math.max(.35 * soft(seg(t, -WAKES, -20)) * (1 - .5 * soft(seg(t, -18, -11))), soft(seg(t, -10, -4))); if (t === -21 || t === -8) { me.onSound?.("beat", t < -9 ? .5 : .9); me.onFeel?.("tap", t < -9 ? .4 : .8) } g.lamps.push({x: RING[0], y: RING[1] - 4, z: 14, r: 16 + 12 * lit, k: 1.1 * lit, own: 1}) }
-//   one moment of it: his arm and what is in his hand. from: where it comes from if it hasn't begun there, {grip, aim, k}, k: 1 still there, 0 not at all any more
-const happens = (me, g, t, from) => {
+//   one moment of it: his arm and what is in his hand.
+const happens = (me, g, t) => {
   // on the chair his forearm points at us and only gets its length as it turns. His hand is there before the thing is all the way out
-  const {s} = me, reach = soft(seg(t, -OUT, 0)), drags = 1 - (1 - seg(t, 1, 5)) ** 3, jolts = [SPINE_, PULL, BURST, RIP, PRESS].includes(t) ? 1 : 0; let grip = t < 0 ? lerp([38, -47], CAUGHT, reach) : lerp(lerp(CAUGHT, HELD, drags), GUN.grip, soft(seg(t, PRESS + 3, DONE))); grip[1] -= 4 * Math.sin(Math.PI * (t < 0 ? reach : drags)); if (t === PULL) grip[0] += 4; if (t === PULL + 1) grip[0] += 2; grip[1] += jolts; if (from) grip = lerp(grip, from.grip, from.k)
-  const w = [grip[0] + 16, grip[1] + 1], turns = soft(seg(t, -OUT - 1, -OUT + 3)); Object.assign(s.armR, {what: "cramp", free: true, how: t < 0 ? lerp(-.2, .6, reach) : 2, out: 0, loose: 0, tap: -1, roll: Math.round(lerp(-160, -86, turns)), elbow: lerp([60, -55], joint(w), turns), wrist: w}); s.lowR = 0; s.band = null; g.forged = t; if (t < -1) { const n = [0, 0, 1, 1, 1, 2, 2][t + OUT]; g.put(g.back, () => burst(n), RING[0], RING[1] + 1, "forge-ring" + n); g.lamps.push({x: RING[0], y: RING[1] - 3, z: 10, r: 18, k: [.9, 1, 1, .9, .7, .5, .3][t + OUT], own: 1}) }          // the ring stays on his finger, burst open, until the thing has let go of it
+  const {s} = me, reach = soft(seg(t, -OUT, 0)), drags = 1 - (1 - seg(t, 1, 5)) ** 3, jolts = [SPINE_, PULL, BURST, RIP, PRESS].includes(t) ? 1 : 0; let grip = t < 0 ? lerp([38, -47], CAUGHT, reach) : lerp(lerp(CAUGHT, HELD, drags), GUN.grip, soft(seg(t, PRESS + 3, DONE))); grip[1] -= 4 * Math.sin(Math.PI * (t < 0 ? reach : drags)); if (t === PULL) grip[0] += 4; if (t === PULL + 1) grip[0] += 2; grip[1] += jolts
+  const w = [grip[0] + 16, grip[1] + 1], turns = soft(seg(t, -OUT - 1, -OUT + 3)); Object.assign(s.armR, {what: "cramp", free: true, how: t < 0 ? lerp(-.2, .6, reach) : 2, out: 0, loose: 0, tap: -1, roll: Math.round(lerp(-160, -86, turns)), elbow: lerp([60, -55], joint(w), turns), wrist: w}); s.lowR = 0; s.band = null; if (t < -1) { const n = [0, 0, 1, 1, 1, 2, 2][t + OUT]; g.put(g.back, () => burst(n), RING[0], RING[1] + 1, "forge-ring" + n); g.lamps.push({x: RING[0], y: RING[1] - 3, z: 10, r: 18, k: [.9, 1, 1, .9, .7, .5, .3][t + OUT], own: 1}) }          // the ring stays on his finger, burst open, until the thing has let go of it
   // from the moment his fist shuts it's the hand that holds a gun, although there's none yet: his first finger lies along the body, and slips into the ring as soon as there is one. His wrist comes out of the cuff as with the finished gun (fury.js, show)
-  const shut = t >= 0 && !(from && from.k < .5), o = t < 0 ? {...moment(0), far: seg(t, -3, 0), leg: seg(t, -3, 0), crush: lerp(1.5, 1, seg(t, -OUT + 1, 0)), jaw: 1, eye: 1, size: lerp(.3, 1, seg(t, -OUT + 1, 0)), aim: lerp(50, -10, seg(t, -OUT + 1, 0)), deg: 24} : moment(t), name = t + (from ? "," + from.k : ""); if (from) o.aim = lerp(o.aim, from.aim, from.k); let bend = 0
+  const shut = t >= 0, o = t < 0 ? {...moment(0), far: seg(t, -3, 0), leg: seg(t, -3, 0), crush: lerp(1.5, 1, seg(t, -OUT + 1, 0)), jaw: 1, eye: 1, size: lerp(.3, 1, seg(t, -OUT + 1, 0)), aim: lerp(50, -10, seg(t, -OUT + 1, 0)), deg: 24} : moment(t), name = t; let bend = 0
   // his forearm lies short before his lap: the sleeve has slid up it, and one sees where the arm is narrow. When he stretches it, it slides down to where it is with the finished gun
   const back = Math.round(lerp(12, BACK, soft(seg(t, PRESS + 3, DONE))))
   if (shut) { const v = wristAt(grip, o.aim), e = joint(v); bend = Math.round(bent(v, e, o.aim) / 3) * 3; Object.assign(s.armR, {what: "grasps", elbow: e, wrist: cuffAt(v, e, back)}) }
@@ -284,9 +284,4 @@ export function* forges(me, g) {
     looks(s, t); s.chest = jolts
     yield 1
   }
-}
-// He's called away before the shot: everything he has done to it runs backwards, and it's a ring again. k: how far it is, 0 to 1. Only for those few pictures, from wherever it has got to (g.forged) or from the finished gun, however he holds that (g.made)
-export const undoes = (me, g, k) => {
-  const u = g.undo ||= {t: g.made ? DONE : g.forged ?? -OUT, grip: [...g.grip], aim: g.aim}, t = Math.round(lerp(u.t, -OUT, soft(k))), was = g.forged; if (k < .2) me.onSound?.("coils", .6); if (t < 0 && was >= 0) me.onSound?.("ring", 1)
-  me.s.left.lip = 0; me.s.mid.sneer = k > .4 ? 0 : (me.s.mid.sneer || 0) * .8; happens(me, g, t, g.made && k < .5 ? {grip: u.grip, aim: u.aim, k: 1 - 2 * k} : null); me.s.act = {right: true, behind: [...g.back, ...g.mid], before: g.over, lamps: g.lamps}; g.back = []; g.mid = []; g.over = []; g.lamps = []
 }
