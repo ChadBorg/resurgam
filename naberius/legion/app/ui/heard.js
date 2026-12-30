@@ -1,12 +1,15 @@
 // How the cave sounds. What he does has a name (life.onSound); here it says which recording that is, how loud and from which side. Everything is soft, but a small loudspeaker gives next to nothing below 350 Hz, so what counts lies above it; the deep is for headphones. A test measures that.
 // Only what he does so far; a test sees to it that nothing is called that isn't there, and that nothing lies here that nobody plays
 // name: [recordings (one of them, never the same twice), volume, side (-1 left, 1 right), how much its pitch may wander, and how high it is played if not as it was recorded]
+import {PLAYS as FUSED} from "./fused.js"
 export const HOW = {
   slam: [["slam"], 1, -.05, 0], strike: [["strike"], 1, -.4, 0], cloth: [["cloth"], .65, 0, .08], laid: [["laid"], 1, 0, .04], page: [["page1", "page2", "page3"], .68, -.05, .06],
   claws: [["claws"], .82, .3, .1], tap: [["tap"], .95, .35, .12], stone: [["stone"], 1, -.45, .06], step: [["step1", "step2", "step3"], .87, 0, .06],
   whisper: [["whisper"], .56, .3, .05], tear: [["tear"], .66, .5, .05], paper: [["paper"], 1, .35, .05], lit: [["lit"], .72, .35, 0], done: [["done"], 1, .3, 0], wings: [["wings"], .95, .4, .08],
   dark: [["dark"], .75, -.1, 0], gone: [["gone"], 1, -.1, 0], thud: [["thud"], 1, -.45, 0], crack: [["crack1", "crack2", "crack3"], 1, -.45, .08], set: [["set"], 1, -.45, 0],
   splinter: [["splinter"], .89, -.4, .06], rips: [["rips"], .85, -.4, .04], coils: [["coils"], .8, -.38, .05], ring: [["ring"], .95, -.38, .06], split: [["split1", "split2", "split3"], 1, -.38, .08],
+  // the grand staff: its two hearts, and the one of the two that tries to get away and is ripped back (great.js, SOUNDS)
+  heart: [["beat"], .5, -.5, .02], heart2: [["beat"], .34, -.5, .02, 1.35], tugs: [["joint2", "joint4", "joint6"], .6, -.5, .05], snaps: [["whips"], .5, -.5, .06], howls: [["shriek"], .42, -.5, .04], hooks: [["bite"], .8, -.5, .04], gags: [["choke"], .5, -.5, .04], squelch: [["wet"], .8, -.5, .06], sets: [["joint1", "joint3", "joint5"], .5, -.5, .05],
   boom: [["boom"], 1, -.3, 0], click: [["click"], .98, -.38, .06], locks: [["latch"], .98, -.38, .05], whirl: [["whirl"], .72, -.38, .05], wet: [["wet"], .8, -.4, .1], beat: [["beat"], 1, -.45, 0], seal: [["seal"], .85, -.38, .04], choke: [["choke"], .95, -.38, 0], whine: [["whine"], .56, -.38, .02], whine2: [["whine"], .64, -.38, .02, 1.14], whine3: [["whine"], .78, -.38, .02, 1.32], screech: [["screech"], .8, -.42, .05], huff: [["huff"], .95, 0, .05],
   // the sword: its joints have a sound each, the eighth is the last (sword-tools/sword-sounds.js made them)
   joint1: [["joint1"], .8, -.45, .03], joint2: [["joint2"], .84, -.45, .03], joint3: [["joint3"], .87, -.45, .03], joint4: [["joint4"], .9, -.45, .03], joint5: [["joint5"], .94, -.45, .03], joint6: [["joint6"], .97, -.45, .03], joint7: [["joint7"], 1, -.45, .03], joint8: [["joint8"], 1, -.35, 0],
@@ -15,7 +18,9 @@ export const HOW = {
   breath: [["breath1", "breath2"], .27, 0, .12], drop: [["drop1", "drop2"], .42, -.6, .1]}
 // What is always there: two fires that never run in step, one on each side, and the air of the room. In a send the letter burns, on the side of his hand
 export const ALWAYS = [["fire", .46, -.55, .97], ["fire", .4, .55, 1.04], ["room", .26, 0, 1]], BURNS = ["burns", .44, .35, 1]
-export const FILES = [...new Set([...Object.values(HOW).flatMap(h => h[0]), ...ALWAYS.map(a => a[0]), BURNS[0]])]
+// The grand staff's own names. While it isn't there (fused.js, PLAYS) nothing is loaded for them
+const GRAND = ["heart", "heart2", "tugs", "snaps", "howls", "hooks", "gags", "squelch", "sets"]
+export const FILES = [...new Set([...Object.entries(HOW).filter(([n]) => FUSED || !GRAND.includes(n)).flatMap(([, h]) => h[0]), ...ALWAYS.map(a => a[0]), BURNS[0]])]
 // The cave's ear: hears what he does and has the shell play it. The shell sees to the rest: the switch and the volume in the settings, silence when nobody looks, a whisper while music plays
 export class Ear {
   constructor(life, rand = Math.random) { this.life = life; this.rand = rand; this.last = {}; this.loops = []; this.burning = null; this.ready = false; this.until = {} }
