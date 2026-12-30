@@ -1,6 +1,6 @@
 // The grand staff: two bats grown into one thing. Left is the old one, bone and silver, right the new one, still alive. The stone has been driven into the head from above and split it,
 // and the same scar runs down through stone, face and wood. The old one holds the new one with its ribs. 0,0 is where its foot stands, as in staff.js
-import {MAT as M, Sheet, grain, smooth} from "./paint.js"
+import {MAT as M, Sheet, grain, smooth, cloud} from "./paint.js"
 const mix = (a, b, k) => a + (b - a) * k, two = (a, b, k) => a.map((v, i) => mix(v, b[i], k)), LEAN = -2.6
 const inside = (p, x, y) => { let q = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (p[i][1] > y !== p[j][1] > y && x < (p[j][0] - p[i][0]) * (y - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) q = !q; return q }
 const near = (p, x, y) => { let m = 1e9; for (let i = 1; i < p.length; i++) { const [a, b] = p[i - 1], dx = p[i][0] - a, dy = p[i][1] - b, t = Math.max(0, Math.min(1, ((x - a) * dx + (y - b) * dy) / (dx * dx + dy * dy || 1))); m = Math.min(m, Math.hypot(x - a - t * dx, y - b - t * dy)) } return m }
@@ -155,6 +155,11 @@ const JOLT = [[5.12, 0], [5.17, -1.2], [5.26, .5], [5.36, -.5], [5.48, .2], [5.6
 export const SOUNDS = [[4, "heart"], [18, "heart2"], [40, "heart"], [43, "heart2"], [46, "coils"], [60, "howls"], [63, "tugs"], [68, "tugs"], [75, "tugs"], [83, "tugs"], [88, "snaps"], [90, "tugs"], [97, "snaps"], [98, "tugs"], [102, "snaps"], [107, "hooks"], [111, "gags"], [124, "slam"], [124, "crack"], [124, "squelch"], [148, "heart"], [150, "tap"], [184, "heart"]]
 // How it comes to itself again, i pictures after it begins: the ear first, its tip before its root, a dot too far and back, and two pictures later the eye, half open for one
 export const wakes = i => ({face: i < 5 ? "beaten" : i < 6 ? "wakes" : "rest", droop: [[9, 7], [7, 4], [3, 1], [0, -1]][Math.max(0, Math.floor(i))] || [0, 0]})
+// It burns away from the ground up, in the colours of his fire. k: 0 all of it is there, 1 nothing. other: what comes to light under it, the same front the other way round; dy: how high its 0,0 lies over the crack
+export function ash(p, k, other = false, dy = 0) {
+  for (let y = 0, i = 0; y < p.h; y++) for (let x = 0; x < p.w; x++, i += 4) { if (!p.data[i + 3]) continue; const X = x - p.ox, Y = y - p.oy - dy, d = .78 * Math.max(0, Math.min(1, -Y / 178)) + .2 * cloud(X * .12 + 40, Y * .12 + 400) + .02 - 1.06 * k; if (other ? d >= 0 : d < 0) p.data[i + 3] = 0; else if (!other && d < .05) { p.data[i] = M.ember; p.data[i + 1] = p.data[i + 2] = 128; p.data[i + 3] = d < .016 ? 176 : 120 } }
+  return p
+}
 // Only its two hearts, in steps, so that few drawings are enough for hours
 export const rests = t => ({a: Math.round((.22 + .5 * beats(t / 1.5)) * 8) / 8, b: Math.round((.22 + .6 * beats((t + .4) / 1.04)) * 8) / 8})
 export function life(t) {

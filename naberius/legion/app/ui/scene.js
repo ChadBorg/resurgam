@@ -27,7 +27,7 @@ import {letter} from "./letter.js"
 import {victim, arms as large, stones, LIT} from "./victim.js"
 import {chop, sleeves as chopping} from "./chop.js"
 import {shade} from "./shade.js"
-import {great} from "./great.js"
+import {great, ash} from "./great.js"
 import {torn, hauls} from "./torn.js"
 import {tear} from "./tear.js"
 import {beyond, edges, within} from "./rent.js"
@@ -100,10 +100,10 @@ export function draw(stage, s) {
   if (s.column) { const {x = 0, y = 0, ...o} = s.column; put("column" + pose(o), () => column(o), X + x, Y + y) }
   const fore = s.goer && before(s.goer.y); if (s.goer && !fore) goer(s.goer); if (s.held) held(s.held)          // fore: he has come round his chair and is before it, and before everything that belongs to it
   him_all(-27, 134); candles("floor")          // the small ones beside the arms of the chair stand nearer to us than he does behind it
-  const staffs = () => { if (s.staff === false || s.gone_staff) return; const X = CX + (s.staffX ?? -85) + 85, F = Y + (s.staffY ?? 4); if (s.grand && s.staffX == null) { const {once, ...g} = {lit: 1, ...s.grand}; him("grand" + JSON.stringify(g), () => great(g), X - 84, F, {}, once); return }          // the one that grew out of his gun (fused.js): where he let go of it, and before the chair and those that hang on it
-    const lit = q(s.staffLit ?? (s.fire > 0 ? 1 : 0), 4), g = s.stone || {}, glow = [0, 1, 2, 3, 4].map(i => g["s" + i] || 0), all = glow.reduce((a, v) => a + v, 0), shine = Math.min(1, all * .32), way = all > .05 ? sides(g.turn || 0).reduce((a, v, i) => a + v * glow[i], 0) / all : 0, o = {lit, ...s.staff, shine: q(shine, 3), sideL: way > .25 && all < 2 ? 0 : 1, sideR: way < -.25 && all < 2 ? 0 : 1}, p = him("staff" + pose(o), () => staff(o), X - 85, F), [a, b] = p.more.heart
-    if (g.k !== 0) { const {up = 0, ...h} = g, c = even({k: 1, turn: 0, lit, ...h}); him("stone" + pose(c), () => crystal(c), X - 85 + a, F + b - up); const k = Math.max(shine, .4 * lit); if (k > 0 && s.poured == null) lamps.push({x: X - 85 + a + (all < 2 ? 9 * way : 0), y: F + b, z: 14, r: 13 + 7 * k, k: .9 * k, own: 1}) } }
-  if (s.staffX == null && !s.grand) staffs()
+  const staffs = under => { if (s.staff === false || s.gone_staff) return; const X = CX + (s.staffX ?? -85) + 85, F = Y + (s.staffY ?? 4); if (s.grand && !under) { const {once, burnt, back, ...g} = {lit: 1, ...s.grand}; him("grand" + JSON.stringify([g, burnt]), () => (burnt == null ? great(g) : ash(great(g), burnt)), X - 84, F, {}, once); if (burnt > .03 && burnt < .97 && s.poured == null) lamps.push({x: X - 84, y: F - 170 * burnt, z: 14, r: 22, k: .5, own: 1}); return }          // the one that grew out of his gun (fused.js): where he let go of it, and before the chair and those that hang on it
+    const lit = q(s.staffLit ?? (s.fire > 0 ? 1 : 0), 4), g = s.stone || {}, glow = [0, 1, 2, 3, 4].map(i => g["s" + i] || 0), all = glow.reduce((a, v) => a + v, 0), shine = Math.min(1, all * .32), way = all > .05 ? sides(g.turn || 0).reduce((a, v, i) => a + v * glow[i], 0) / all : 0, o = {lit, ...s.staff, shine: q(shine, 3), sideL: way > .25 && all < 2 ? 0 : 1, sideR: way < -.25 && all < 2 ? 0 : 1}, veil = under && s.grand ? s.grand.burnt : null, old = (key, make, x, y) => (veil == null ? him(key, make, x, y) : him(key + "~" + veil, () => ash(make(), veil, true, F - y), x, y, {}, true)), p = old("staff" + pose(o), () => staff(o), X - 85, F), [a, b] = p.more.heart
+    if (g.k !== 0) { const {up = 0, ...h} = g, c = even({k: 1, turn: 0, lit, ...h}); old("stone" + pose(c), () => crystal(c), X - 85 + a, F + b - up); const k = Math.max(shine, .4 * lit); if (k > 0 && s.poured == null) lamps.push({x: X - 85 + a + (all < 2 ? 9 * way : 0), y: F + b, z: 14, r: 13 + 7 * k, k: .9 * k, own: 1}) } }
+  if (s.staffX == null && (!s.grand || s.grand.back)) staffs(true)
   for (const [i, r] of (s.runs || []).entries()) if (r.k > .06) { const o = {...r, k: q(r.k ?? 1, 24)}; put("run" + i + JSON.stringify(o), () => runner(o), X, Y) }          // the room's shadows lie on the floor: whatever stands on it stands over them
   const sleep = s.bats.filter(b => b.on && !b.loose), hung = sleep.map(b => b.on).sort().join("") + (s.spring || ""); for (const b of sleep) if (!s.flash) hanging(b); put(dim + "chair" + hung, dusk(() => chair(hung)), X, Y - 4, {lift: s.chairLift || 0}); casts(dim + "chair" + hung, dusk(() => chair(hung)), X, Y - 4); for (const b of sleep) holds(b); put("skull", skull, X - 66, Y + 3 - (s.hop || 0)); candles("arms"); if (s.staffX == null && s.grand) staffs(); if (fore) goer(s.goer)
   if (s.seat && !s.seat.front) seat(s.seat)
