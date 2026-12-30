@@ -19,7 +19,6 @@ export function arms({a, b = 0, does = null, also = null, carries = false}) {
   const k = max(0, min(1, (a - .7) / .2)), c = 39 * (1 - cos(a)), y = AT[1] - b, far = [c - AT[0], y], near = [AT[0] - c - 2.4 * sin(a) - (a > 1.2 ? 9 : 0), y + (a > .5 ? 1.4 : 0)]
   let out, on          // his shoulder goes along with a hand that reaches out
   if (does) { const W = [2.4 + c / 2 - does[0], does[1]], S = [far[0] - 6 * k, y]; out = [S, bends(S, W), W] } else out = hanging(far, a, false, k)
-  if (!does && also && also[1] < -60) out = [far, [far[0] + 8, y + 25.4], [far[0] + 9, y + 41.6]]          // the other hand is out over the flame, and its arm lies before all but the end of this one: so this one hangs straight down, behind him
   if (also) { const W = [41 - also[0], also[1] + 1.4], S = [near[0] - 8 * min(1, (near[0] - W[0]) / 46), near[1]]; on = [S, bends(S, W), W] } else on = hanging(near, a, true, k, carries)
   return [out, on]
 }
