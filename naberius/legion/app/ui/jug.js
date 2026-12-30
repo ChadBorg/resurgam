@@ -46,7 +46,7 @@ const rising = n => !n ? RISE : RISE.map(([a, k, r, pops], i) => { const at = ((
 const lifted = (l, x) => { let h = 0; for (const [X, a, t] of l || []) for (const [Y, k] of [[X, 1], [2 * (IN - HALF) - X, .7], [2 * (IN + HALF) - X, .7]]) { const d = Math.abs(x - Y); if (d < t) h += a * k * Math.cos((t - d) * 1.05) * Math.exp(-(t - d) / 5) * Math.exp(-d / 26) } return h }
 // The blood in the hole: one surface, seen a little from above, its far edge behind it; above it a film where it stood before. Says how high it stands
 function brew(p, see, s) {
-  const sign = scratched(s), t = s.t || 0, Y = FOOT + 1 - (s.away ? .5 : s.level) * (FOOT + 1 - TOP), up = x => Y + s.tilt * (x - IN) / HALF + .5 * Math.sin((x - IN) * .3 + t) - .5 * Math.exp(-Math.max(0, HALF - Math.abs(x - IN)) / 2) - lifted(s.corpse?.rings, x), B = s.low ? CLOT : BLOOD
+  const sign = scratched(s), t = s.t || 0, Y = FOOT + 1 - (s.away ? .5 : s.level) * (FOOT + 1 - TOP), up = x => stands(Y, s.tilt, t, x) - lifted(s.corpse?.rings, x), B = s.low ? CLOT : BLOOD
   for (let y = 30; y < 64; y++) for (let x = 10; x < 48; x++) {
     if (!see(x, y)) continue; const q = y - up(x), u = (x - IN) / HALF, deep = !see(x, y - 1) || !see(x, y - 2) && !see(x - 1, y - 1), oval = 2.2 * Math.sqrt(Math.max(0, 1 - u * u)), mark = sign(x, y); let c
     if (s.away) c = q > 2 * soft(x * .4, 3) ? "120d0d" : mark || pick(["1a1817", "262321", "35312e", "45403c"], 1.6 + 2 * (soft(x * .3, y * .3) - .5) - (deep ? 1.2 : 0))
@@ -61,6 +61,8 @@ function brew(p, see, s) {
   if (s.foam) for (let x = 0; x < W; x++) { const Q = Math.round(up(x)); if (see(x, Q) && see(x, Q - 1) && soft(x * .8, 4) > .4) p.set(x, Q - 1, x % 3 ? "c41a36" : "ff9a8a") }
   return up
 }
+// How high the blood stands over column x, when nothing stirs it
+const stands = (Y, tilt, t, x) => Y + tilt * (x - IN) / HALF + .5 * Math.sin((x - IN) * .3 + t) - .5 * Math.exp(-Math.max(0, HALF - Math.abs(x - IN)) / 2)
 // The dead bat in the blood (corpse.js). What's above the surface one sees as it is, what's below through the blood: red, and darker the deeper it is. The bright edge of the blood runs on in front of it, so the level can always be read
 const EYES = ["ff6a5c", "ffd0b8"], THROUGH = "22040b 3a0710 520a16 6c1020 86192a a22a36 c04046 da5a5c".split(" ")
 const LIGHT = new Map(), lightOf = q => { let v = LIGHT.get(q); if (v === undefined) { const [r, g, l] = [0, 2, 4].map(i => parseInt(q.slice(i, i + 2), 16)); LIGHT.set(q, v = (.3 * r + .5 * g + .2 * l) / 255) } return v }
@@ -109,6 +111,11 @@ function holds(p, see, up, c, {bubbles: boils, low, level}) {
 }
 const LILAC_ = s => s.away ? "8a8580" : LILAC
 const dim = (c, k) => [0, 2, 4].map(i => Math.round(parseInt(c.slice(i, i + 2), 16) * k).toString(16).padStart(2, "0")).join("")
+// While he lies there the blood goes on eating: one small bubble comes up from under him. Its dots, [x, y, tone], at most six and only the blood's own reds, nothing in it lights up. k: 0 it comes, 1 it's just under the surface, 2 it stands on it. Where the blood is too shallow a picture is left out
+export function seeps(level, x, k) {
+  const {see} = body(), e = Math.ceil(stands(FOOT + 1 - level * (FOOT + 1 - TOP), -.2, 0, x) - .5), l = k === 0 ? [[0, 3, "c41a36"], [1, 3, "98102a"]] : k === 1 ? [[0, 1, "ee4450"], [1, 1, "c41a36"], [0, 2, "c41a36"], [1, 2, "4a0717"]] : k === 2 ? [[0, -2, "f0606a"], [1, -2, "c41a36"], [-1, -1, "c41a36"], [0, -1, "4a0717"], [1, -1, "4a0717"], [2, -1, "98102a"]] : []
+  return k < 2 && e + l.at(-1)[1] > FOOT - 1 ? null : l.map(([i, j, c]) => [x + i, e + j, c]).filter(([x, y]) => see(x, y))
+}
 export function jug(s) {
   s = {t: 0, tilt: -.2, ...s}; const {f, gap, claw, open, see, maw, maw_, rim, socket, bare} = body(), p = bare.copy(), up = brew(p, see, s); if (s.corpse) holds(p, see, up, s.corpse, s)
   for (let y = 26; y < 65; y++) for (let x = 4; x < 60; x++) {
