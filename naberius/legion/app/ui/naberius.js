@@ -3,6 +3,7 @@
 // He sits. 0,0 is the ground between his feet, up is minus. The heads have their neck at 0,0.
 import {MAT as M, Sheet, soft} from "./paint.js"
 import {sleeve} from "./body.js"
+import {winds} from "./winds.js"
 
 const K = .8
 const flip = p => p.map(([x, y]) => [-x, y])
@@ -143,7 +144,7 @@ function cuff(s, elbow, wrist, what, way) {          // way: on his feet. The sl
 // His hands. Each one is built the same way: a wrist narrower than the hand, one palm, four knuckles in a row, a thumb that goes its own way and four fingers with two bends,
 // none as long as the next. A finger is five points thick, the little one four, and the claw is what it ends in. Everything is measured from the end of the cuff, right and down.
 // over: this arm is drawn turned over, so the hand has to be as well.
-function hand(s, X, Y, over, roll = 0) {          // roll: how many degrees it's turned at the wrist, upwards
+export function hand(s, X, Y, over, roll = 0) {          // roll: how many degrees it's turned at the wrist, upwards
   const C = Math.cos(roll * Math.PI / 180), S = Math.sin(roll * Math.PI / 180), R = p => roll ? p.map(([x, y]) => [x * C - y * S, x * S + y * C]) : p, z = s.z, X0 = Math.round(X * z), Y0 = Math.round(Y * z), T = p => R(p).map(([x, y]) => [over ? X - x : X + x, Y + y]), put = (x, y, m, l) => s.put((over ? X0 - x - 1 : X0 + x) + s.ox, Y0 + y + s.oy, m, 0, 0, l)
   return {spot: (u, v, m, l) => { const [[a, b]] = R([[u, v]]); put(Math.round(a * z), Math.round(b * z), m, l) }, plane: (p, lift = 0) => s.poly(T(p), M.pelt, {flat: true, lift}), knuckle: (u, v) => { let [[x, y]] = R([[u, v]]); x *= z; y *= z; for (let i = 0; i < 6; i++) put(Math.round(x) - 2 + i % 3, Math.round(y) + (i > 2 ? 1 : 0), M.pelt, 2) }, seam: p => s.line(T(p), 1, M.pelt, {lift: -5}),
     // way: knuckle, bends, the last one is where the claw begins, then its tip. Set row by row (or across: column by column), so that it keeps its thickness
@@ -213,6 +214,15 @@ function rests(s, [x, y], up = 0) {
     const F = [[[6.4, 3], [5.4, 6], [5.4, 9], [5.8, 15]], [[15.6, 3], [15.4, 7], [15.6, 11], [16, 17]], [[25.6, 3], [26, 7], [26, 11], [25.8, 17]], [[34.6, 3], [36, 6], [36, 10], [35.4, 16]]].map((f, i) => (i < 4 - up ? f : f.map(([a, b], k) => [a + [0, .6, 1.4, 2.4][k], b - [0, .6, 2.4, 5][k]])))
     F.forEach((f, i) => h.finger(f, i ? 5 : 4)); for (const [[u, v]] of F) h.knuckle(u, v); for (const p of [[[10.6, 6], [11.4, 1]], [[20.6, 6], [21, 1]], [[31, 6], [30, 1]]]) h.seam(p)
   })
+}
+// His hands crossed on the shut book. over: the one that lies across the other and wears the ring; the other one lies below it, and only its fingers come out from under it. up: how many of its claws are still in the air
+function crosses(s, [x, y], over, up = 0) {
+  const h = hand(s, Math.round(x), Math.round(y), true), F = over ? [[[17, -5.4], [24, -7], [29, -6], [35, -1.4]], [[18.6, -.6], [26.4, -1.6], [32, 0], [38.4, 5]], [[18.4, 4.2], [25.6, 3.6], [30.6, 5.4], [36, 10.4]], [[16, 8.6], [22, 8.8], [26, 10.4], [30, 15]]] : [[[18, -4], [24, -4.6], [29, -3], [34, 1.6]], [[18.6, .8], [26, .6], [31.6, 2.6], [37, 7.6]], [[18, 5.6], [25, 5.8], [30, 7.8], [34.6, 13]], [[15.6, 9.6], [21, 10.4], [25, 12.4], [28.6, 17]]]
+  solid(s, 0, () => {
+    h.finger([[6, -6], [11, -11], [16, -12.6], [22, -10.6]], 5, {across: true})
+    h.plane([[0, -4.6], [5, -7], [12, -9], [18, -8], [21, -3], [21, 5], [18, 10.6], [11, 10.4], [5, 7.4], [0, 4.6]]); h.plane([[3.6, -4.8], [11, -7], [17, -6], [18.4, -1.4], [13, 1], [5, 0]], 2); h.plane([[0, 2], [6, 4.4], [12, 7], [20, 6], [18, 10.6], [11, 10.4], [5, 7.4], [0, 4.6]], -1.4)
+    F.forEach((f, i) => h.finger(i < 4 - up ? f : f.map(([a, b], k) => [a - [0, 0, 1, 2][k], b - [0, 1, 3, 7][k]]), i === 3 ? 4 : 5, {across: true})); for (const [[u, v], [p, q]] of F) { h.knuckle(u, v); h.knuckle(p, q) }
+  }, {up: true, rim: over ? -.6 : -1.8})
 }
 // On the arm of his chair: the back of the hand comes towards us, the fingers hang over its edge. tap: the one that is up just now
 function lies(s, [x, y], tap, wide) {
@@ -301,7 +311,7 @@ const WAYS = [[[[8.8, -16], [11.4, -24], [12.6, -30], [13, -36.6]], [[2.8, -18],
   [[[8.4, -14], [9.6, -23], [9.4, -23.6], [9, -23]], [[2.8, -16], [3.4, -25.6], [3.2, -26.4], [3, -26]], [[-3, -17], [-3, -25], [-3, -25.6], [-3, -25]], [[-8.6, -13], [-9, -21.6], [-9, -22], [-9, -21.6]], [[8.6, -4], [14.4, -9], [14.6, -14.6], [10, -19]]]]
 const cramped = (how, out = 0) => { const h = Math.max(0, Math.min(3, how + 1)), i = Math.min(2, Math.floor(h)), k = h - i, at = (a, b, k) => a.map((p, n) => p.map((v, m) => v + (b[n][m] - v) * k)); return WAYS[i].map((f, j) => { const w = at(f, WAYS[i + 1][j], k); return j === 2 && out ? at(w, WAYS[0][2], out) : w }) }
 // Where on his hand the ring sits, from his wrist, and how the finger leans there. In the picture his arm is turned over, so x goes to the other side
-const WORN = {rests: [-15.6, 5.4, 180], lie: [6.8, 10.6, 174], hang: [6.8, 11.6, 174], press: [6.8, 10.6, 174], swing: [-7.8, 13, 205], lift: [12.3, 9.6, 170], push: [18.6, 4, 90], pinch: [3, -17, 0], edge: [8.6, -15, 0], case: [4.8, 12, 176]}          // in the other ways he holds that hand
+const WORN = {across: [-22, 4, 262], rests: [-15.6, 5.4, 180], lie: [6.8, 10.6, 174], hang: [6.8, 11.6, 174], press: [6.8, 10.6, 174], swing: [-7.8, 13, 205], lift: [12.3, 9.6, 170], push: [18.6, 4, 90], pinch: [3, -17, 0], edge: [8.6, -15, 0], case: [4.8, 12, 176]}          // in the other ways he holds that hand
 export function ringAt({wrist: [x, y], what, how = 0, out = 0, roll = 0}) { const w = WORN[what]; if (w) return {x: -Math.round(x) - w[0], y: Math.round(y) + w[1], deg: w[2]}; const [p, r] = cramped(how, out)[2], k = how > 1.5 ? .5 : .5, a = roll * Math.PI / 180, u = p[0] + (r[0] - p[0]) * k, v = p[1] + (r[1] - p[1]) * k; return {x: -Math.round(x) - (u * Math.cos(a) - v * Math.sin(a)), y: Math.round(y) + u * Math.sin(a) + v * Math.cos(a), deg: -Math.atan2(r[0] - p[0], p[1] - r[1]) * 180 / Math.PI - roll} }
 function cramps(s, [x, y], how, roll, out, glow) {
   const h = hand(s, Math.round(x), Math.round(y), false, roll), F = cramped(how, out), bent = Math.max(0, Math.min(1, how))
@@ -344,7 +354,7 @@ function pushes(s, [x, y], press = 0) {
   }, {up: true})
 }
 // A hand in one piece, with a thin light line around it. Between two fingers there's no such line, only the deepest black, as far down as the knuckles. up: also between fingers that lie one over the other
-function solid(s, right, draw, {rim = -1.8, floor = 1e9, up = false, hard = false, open = false, gap = 8} = {}) {          // gap: how near two fingers have to be for it
+export function solid(s, right, draw, {rim = -1.8, floor = 1e9, up = false, hard = false, open = false, gap = 8} = {}) {          // gap: how near two fingers have to be for it
   const was = s.mask, mine = s.mask = new Uint8Array(s.w * s.h), W = s.w; draw(); s.mask = null
   for (let y = 4; y < s.h - 4; y++) for (let x = 2; x < W - 2; x++) { const k = y * W + x, near = mine[k - 1] || mine[k + 1] || mine[k - W] || mine[k + W]; if (mine[k] || y <= floor && !near) continue
     let l = 0, r = 0; for (let i = 1; i < gap; i++) { l = l || mine[k - i]; r = r || mine[k + i] } const over = up && (mine[k - W] || mine[k - 2 * W]) && (mine[k + W] || mine[k + 2 * W])
@@ -359,7 +369,7 @@ const fingers = (s, list, w = 3.4) => { for (const p of list) s.group(() => { co
 // what: "hold" the edge of the book, "page" a claw over the page, "lid" the cover going over, "rests" flat on the closed book,
 // "perch" held out for the bat, "take" and "give" the open hand, "grip" closed around the letter from below.
 // tap: a finger that is up just now, on the arm of his chair; wide: the hand lies there spread
-export function arm({elbow, wrist, what = "hold", tap = -1, wide = 0, half = 0, loose = 0, way = null, holds = 0, roll = 0, how = 0, out = 0, glow = 0} = {}) {          // holds: a corner of a page between two claws: 1 whole, 2 half torn, 3 torn off, up to 8 as it goes into his mouth. roll: how far the hand is turned at the wrist
+export function arm({elbow, wrist, what = "hold", tap = -1, wide = 0, half = 0, loose = 0, way = null, holds = 0, roll = 0, how = 0, out = 0, glow = 0, tail = 0} = {}) {          // tail: how many turns of the ring's creature lie on his arm (winds.js). holds: a corner of a page between two claws: 1 whole, 2 half torn, 3 torn off, up to 8 as it goes into his mouth. roll: how far the hand is turned at the wrist
   const s = new Sheet(150, 150, 30, 135), front = new Sheet(150, 150, 30, 135), at = cuff(s, elbow, wrist, what, way)
   const F = (...p) => p.map(([u, w]) => at(u, w))
   if (what === "hold") {                                     // the book lies in his hand: the thumb with its claw on the page, the fingers come round the cover from below
@@ -376,8 +386,10 @@ export function arm({elbow, wrist, what = "hold", tap = -1, wide = 0, half = 0, 
   if (what === "swing") swings(s, wrist, roll)
   if (what === "hang") lies(s, [wrist[0], wrist[1] + 1], tap, 0)
   if (what === "rests") rests(s, wrist, loose)
+  if (what === "across" || what === "below") crosses(s, wrist, what === "across", loose)
   if (what === "perch") perches(s, wrist)
   if (what === "staff") grips(s, wrist)
+  if (tail) winds(s, elbow, wrist, tail)
   if (what === "cramp") cramps(s, wrist, how, roll, out, glow)
   if (what === "lift") lifts(s, wrist)
   if (what === "edge") edges(s, wrist)
