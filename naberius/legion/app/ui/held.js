@@ -34,9 +34,9 @@ export function held({elbow, wrist, aim = 0, big = false, cock = 0, ears, spin =
     hand(() => as(2, () => rimmed(() => { steel(smooth([[-11, 8], [-16, 6.6], [-22, 6.6], [-28, 9.6], [-33, 11.4], [-34, 17], [-33, 22.6], [-29.4, 25], [-27, 29.6], [-24.4, 32], [-22, 31], [-14, 22]], 3), -1.2, FUR) }, [M.pelt, -5])))
     const of = {cock, ears: ears ?? .15 * cock, spin, lit, fire, shine, eyes: Math.max(cock, fire ? 1 : 0)}; as(1, () => (grown ? long(s, {...of, gape, grown}) : revolver(s, big ? "grown" : "slim", of)))
     // the trigger finger: from his fist along the frame beyond, through the ring from behind, and its claw hooks round the trigger. One sees its back all the way, or it hangs on nothing
-    if (pull > 0) { const u = 1.6 * (1 - pull); as(3, () => limb(s, k, [[-5.6, 17.2], [1 + u, 16.6], [5.4 + u, 16.2]], [5, 5, 4.6], [[7 + u, 16.8], [8.4 + u, 18.2], [8.8 + u, 20]], {lit: 1.6})); guard(s, k) }
+    if (pull > 0) { const u = 2.4 * (1 - pull); as(3, () => limb(s, k, [[-5.6, 17.2], [1 + u, 16.8], [5.6 + u, 16.6]], [5, 5.2, 5.6], [[6.6 + u, 16.6], [8.4 + u, 17.6], [9 + u, 19.6]], {lit: 3})); guard(s, k) }
     // before it, each as thick as on his other hand: little finger, ring finger, middle finger. One sees their last two joints; the front ones stand out before the grip like steps
-    const o = thumb ? [[-14, 1], [-16, -6], [-17, -9.4]] : [[-12, 8], [-6.8, 11.4], [-3, 15]]
+    const THUMB = [[-12, 8], [-6.8, 11.4], [-3, 15]], PULLS = [[-14, 1], [-15 - 2 * cock, -5 - cock], [-16 - 5 * cock, -9.4 + 2 * cock]], o = THUMB.map((p, i) => mix(p, PULLS[i], thumb))
     hand(() => rimmed(() => {
       as(6, () => limb(s, k, [[-9.2, 33.8], [-13.8, 33.2]], [6, 5.8], [[-14.6, 33], [-16.4, 32.4], [-17.8, 31]]))
       as(5, () => limb(s, k, [[-6.2, 27.8], [-12.6, 26.8]], [6.6, 6.4], [[-13.6, 26.4], [-15.6, 25.6], [-17.2, 24]]))

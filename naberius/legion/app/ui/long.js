@@ -19,21 +19,23 @@ const PIECE = {
 const AWAY = {rib: i => [[0, -4], i ? -70 : -96], knuckle: i => [[2, -9], i % 2 ? 40 : -32], thigh: () => [[-3, 10], 24], skull: () => [[15, -3], -26], dock: () => [[-15, 8], -34], plate: () => [[-9, 7], 64]}, AT = {rib: i => [RIBS[i][0], -6.4], knuckle: i => [BACKBONE[i] + 2, -5], thigh: () => [28, 7], skull: () => [62, -4], dock: () => [-30, 17], plate: () => [-55, 24]}
 const comes = (s, what, k, draw, i = 0) => { if (!(k > 0)) return; const [d, deg] = AWAY[what](i), u = 1 - k; laid(s, AT[what](i), deg * u, [d[0] * u, d[1] * u], draw) }
 // ---- how far it has grown. All of it 0 is the revolver, dot for dot, all of it 1 the long gun
-//   reach: the barrel, neck: the grip bent up, wing: the old wing folded under, knuckles, ribs, thigh, skull: how near each is, dock: the wing at its joint, fan: opened, skin: tight, plate: across
-export const NONE = {reach: 0, neck: 0, wing: 0, knuckles: [0, 0, 0, 0, 0, 0], ribs: [0, 0], thigh: 0, skull: 0, dock: 0, fan: 0, skin: 0, plate: 0}, ALL = {reach: 1, neck: 1, wing: 1, knuckles: [1, 1, 1, 1, 1, 1], ribs: [1, 1], thigh: 1, skull: 1, dock: 1, fan: 1, skin: 1, plate: 1}
+//   open: the old wing still spread, as when it was alive, head: 0 the hammer's head is still above the cylinder. reach: the barrel (from -1.3 on: none yet), neck: the grip bent up, wing: the old wing folded under, knuckles, ribs, thigh, skull: how near each is, dock: the wing at its joint, fan: opened, skin: tight, plate: across
+export const NONE = {open: 0, head: 1, reach: 0, neck: 0, wing: 0, knuckles: [0, 0, 0, 0, 0, 0], ribs: [0, 0], thigh: 0, skull: 0, dock: 0, fan: 0, skin: 0, plate: 0}, ALL = {open: 0, head: 1, reach: 1, neck: 1, wing: 1, knuckles: [1, 1, 1, 1, 1, 1], ribs: [1, 1], thigh: 1, skull: 1, dock: 1, fan: 1, skin: 1, plate: 1}
 // gape: how far the skull gets its jaws apart, eyes: whether the head's eyes burn
 export function long(s, {cock = 0, ears = cock, spin = 0, lit = .5, fire = false, shine = 0, gape = 0, eyes = 1, air = false, grown = ALL} = {}) {
   const g = {...ALL, ...grown}, k = kit(s), {part, steel, line} = k, [hot, glow] = glows(lit), was = s.mask, mine = s.mask = new Uint8Array(s.w * s.h), END = 46 + 24 * g.reach
   s.group(() => {
-    if (g.wing < 1) { const f = 1 - g.wing; wing(k, s, 4, [40, 4.4], [[33.6, 4 + 10.4 * f], [21.6, 4 + 13 * f]], [14, 4 + 5.6 * f]) }
-    barrel(k, 14, END, -2, 4); if (g.reach > .5) part(() => steel([[14, -5], [38, -5], [41, -2], [14, -2]], .6))
+    if (g.wing < 1) { const f = 1 - g.wing + .5 * g.open; laid(s, [14, 6], 74 * g.open, [-2 * g.open, 2 * g.open], () => wing(k, s, 4, [40, 4.4], [[33.6, 4 + 10.4 * f], [21.6, 4 + 13 * f]], [14, 4 + 5.6 * f])) }
+    if (END > 16) barrel(k, 14, END, -2, 4); if (g.reach > .5) part(() => steel([[14, -5], [38, -5], [41, -2], [14, -2]], .6))
     comes(s, "thigh", g.thigh, () => PIECE.thigh(s, k)); g.knuckles.forEach((v, i) => comes(s, "knuckle", v, () => PIECE.knuckle(s, k, i), i)); g.ribs.forEach((v, i) => comes(s, "rib", v, () => PIECE.rib(s, k, i), i))
-    if (g.skull > 0) comes(s, "skull", g.skull, () => skull(s, k, hot, glow, lit, gape, "under")); if (g.skull < 1) part(() => steel([[END - 4, -2], [END - 4, -4.6], [END - 2.4, -4.6], [END - 1, -2]], .4, SILVER)); mouth(k, END - 2, -3, 5); if (g.skull > 0) comes(s, "skull", g.skull, () => skull(s, k, hot, glow, lit, gape, "over"))
+    if (g.skull > 0) comes(s, "skull", g.skull, () => skull(s, k, hot, glow, lit, gape, "under")); if (g.skull < 1 && END > 20) part(() => steel([[END - 4, -2], [END - 4, -4.6], [END - 2.4, -4.6], [END - 1, -2]], .4, SILVER)); if (END > 16) mouth(k, END - 2, -3, 5); if (g.skull > 0) comes(s, "skull", g.skull, () => skull(s, k, hot, glow, lit, gape, "over"))
     if (g.dock > 0) comes(s, "dock", g.dock, () => butt(s, k, g))
-    works(s, k, {spin, hot, glow, lit, fire, air, gem: g.skull > 0}); head(s, k, cock, ears, hot, glow, lit, eyes); laid(s, JOINT, BEND * g.neck, [0, 0], () => grip(s, k))
+    works(s, k, {spin, hot, glow, lit, fire, air, gem: g.skull > 0}); const h = 1 - g.head; if (h > .1) sinew(k, h); laid(s, [-8, 4], 34 * h, [7 * h, -12 * h], () => head(s, k, cock, ears, hot, glow, lit, eyes)); laid(s, JOINT, BEND * g.neck, [0, 0], () => grip(s, k, !g.neck))
   }, M.batRim, 0); s.mask = was; if (was) for (let i = 0; i < mine.length; i++) if (mine[i]) was[i] = 1
   edged(s, mine, shine); sinks(s, k, g.wing > .5); return s
 }
+// What its head hangs on until it bites: its neck, raw, with two bones in it
+function sinew({part, line}, h) { const p = [[-6, 4], [-9, -1], [-8 + 4 * h, -3 - 7 * h], [-2 + 6 * h, -4 - 9 * h]], way = open(p); part(() => { line(way, -1.4, M.tongue, 3); line(way.map(([x, y]) => [x - .6, y - .4]), .6, M.eye); for (const i of [4, 7]) line([way[i], way[i + 1]], -.6, SILVER, 3) }) }
 // The wing that becomes the butt: shut it's one bone behind the other, open they stand like the sticks of a fan
 const TIPS = [[-57, 16], [-56.6, 25.4], [-54, 36]], SHUT = [[-57, 24], [-57, 25.4], [-57, 27]], HUB = [-29, 17], ROOT = [[-29.4, 12.6], HUB, [-27.6, 21]]
 function butt(s, {part, steel, line}, {fan, skin, plate}) {
