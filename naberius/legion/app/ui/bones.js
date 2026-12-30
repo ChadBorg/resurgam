@@ -2,7 +2,7 @@
 // is laid out of bones, as on the wall of an ossuary. A shoulder is a smaller letter under a long bone or a rib, a moved stick stands in a ring with a point each way. A pressed stick lies in a dish of bone,
 // it's pushed in there. The cross is four bones, each for itself. A golden nail holds the letter where the button sits on the Thor.
 // paint(name, {is, t, long, fire}) gives {w, h, d}: the dots, with an edge of EDGE dots all round for sparks and crumbs that fly out of the sign itself.
-// is: as key.js says it. t: for how many ms it has been down, or let go. long: after how many ms of holding something happens, 0 for nothing. had: for how many ms it was down before it was let go. fed: for how many ms it had been burning already when it was pressed again. fire: whose fire it burns with. The cross takes one of these for each of its bones: {up: {...}, left: {...}, ...}
+// is: as key.js says it. t: for how many ms it has been down, or let go. long: after how many ms of holding something happens, 0 for nothing. had: for how many ms it was down before it was let go. fed: for how many ms it had been burning already when it was pressed again. ash: {t, had}, if it was as good as out when it was pressed again: for how many ms it had been going out, and how long it was down that time. fire: whose fire it burns with. The cross takes one of these for each of its bones: {up: {...}, left: {...}, ...}
 import {FIRE, CANDLE} from "./light.js"
 export const EDGE = 4, COOL = 330, EMBER = 330, GLOW = 300
 // Until when something moves, in ms: after that nothing is painted any more. A held one is an ember for as long as it's held
@@ -21,10 +21,10 @@ const key2 = (x, y) => x * 64 + y, hash = (a, b) => { const v = Math.sin(a * 127
 // nth: pressed how many times in a row while it burned. No flame and no spark comes twice the same, and it doesn't flash with every press either: it burns on
 // for GLOW ms after the last one and goes out only then, once. Nothing bright may flash more than three times a second in one place, that can hurt people
 // old: for how many ms it hasn't been topped up. gone: for how many it has been going out. burnt: how far the fuse has got, now or the last time, for what burnt then still glows
-function now(is, t, long, had, fed, nth) {
-  const kept = had > GLOW ? 0 : GLOW, old = !nth ? null : is !== "up" || kept ? Math.max(0, t - GLOW) : had - GLOW + t, gone = nth ? Math.max(0, t - kept) : t, fill = !long ? 0 : Math.min(1, (is === "up" ? had : t) / long), burnt = nth && had < long ? Math.max(fill, had / long) : fill
-  if (is === "down" || is === "held") return {t, long, fed, nth, old, s: t < 16 ? 2 : t < 55 ? 3 : t < 90 ? 2 : 1, hot: true, fill, burnt, spark: t < 230 && !long ? t / 230 : -1, crumb: -1}
-  if (is === "up") return {t, long, had, fed, nth, old, gone, s: t < 24 ? 1 : 0, fill, burnt, cool: Math.min(1, gone / COOL), spark: t < 200 ? t / 200 : -1, crumb: -1}
+function now(is, t, long, had, fed, nth, ash) {
+  const kept = had > GLOW ? 0 : GLOW, old = !nth ? null : is !== "up" || kept ? Math.max(0, t - GLOW) : had - GLOW + t, gone = nth ? Math.max(0, t - kept) : t, fill = !long ? 0 : Math.min(1, (is === "up" ? had : t) / long), burnt = nth && !ash && had < long ? Math.max(fill, had / long) : fill
+  if (is === "down" || is === "held") return {t, long, fed, nth, ash, old, s: t < 16 ? 2 : t < 55 ? 3 : t < 90 ? 2 : 1, hot: true, fill, burnt, spark: t < 230 && !long ? t / 230 : -1, crumb: -1}
+  if (is === "up") return {t, long, had, fed, nth, ash, old, gone, s: t < 24 ? 1 : 0, fill, burnt, cool: Math.min(1, gone / COOL), spark: t < 200 ? t / 200 : -1, crumb: -1}
   return {t, s: is === "none" ? 1 : 0, dull: is === "none", crumb: is === "none" ? t / 180 : -1, spark: -1}
 }
 // what flies off: a few sparks, they rise from the ends of the bones as over any fire. When it's out, two wisps of smoke, and the ash falls off. Or a crumb of the wall, that falls
@@ -128,7 +128,7 @@ function laid(name, n, F, p, ox = 0, y0 = 0) {
   const has = (x, y) => at.has(key2(x, y)), hollow = (x, y) => bowl && floor.has(key2(x, y - down)), end = (x, y) => Math.min(...ENDS[name].map(e => Math.hypot(e[0] - x, e[1] - y))), hot = n.hot && (!n.long || bowl), [cx, cy] = side ? [NAIL[side][0] + .5, NAIL[side][1] - .5] : [0, 0]
   for (const [, , , X, Y] of dots) for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) if (!has(X + i, Y + j) && !hollow(X + i, Y + j)) put(X + i, Y + j, DEEP)
   if (oy < 2) for (const [, , , X, Y] of dots) if (!has(X + 1, Y + 1) && !has(X + 1, Y + 2) && !hollow(X + 1, Y + 2) && !hollow(X, Y)) put(X + 1, Y + 2, "030204")
-  const T = (n.fed || 0) + (n.cool != null ? n.had + n.t : n.t), lit = hot && T > 50 || n.cool < .4
+  const T = (n.fed || 0) + (n.cool != null ? n.had + n.t : n.t), lit = hot && (T > 50 || n.ash && n.ash.t + T < .4 * COOL) || n.cool < .4
   if (stud) {
     const all = [...floor.keys(), ...(burst && knock ? [] : dots.filter(d => !inner(d[0], d[1])).map(d => key2(d[0], d[1])))]
     for (const q of all) for (let i = -1; i < 2; i++) { const X = (q >> 6) + i, Y = (q & 63) + 3; if (!has(X, Y) && !hollow(X, Y)) put(X, Y, DEEP) }
@@ -140,31 +140,34 @@ function laid(name, n, F, p, ox = 0, y0 = 0) {
   // Bone in the fire turns brown, then black, then it glows. It catches where the nail sits, for that's where one presses, and runs from there. Without a nail it runs from the ends of the bones to their middle, or, held for a purpose, along the bones: what it hasn't reached is still bone.
   // Behind the front the light stays only in the cracks and right beside them. The rest chars, the knots first, and on what looks up grows ash
   // Let go early, the front runs on, and each dot cools from when it caught fire. What was held for a purpose and let go too soon stays bone from there on
+  // Lit again when it was as good as out, it catches like the first time, only out of its own ash instead of bone
   const open = Math.min(1, (T - 50) / 110), cracks = CRACK[name], far = FAR[name], tick = Math.floor(T / 140), front = side ? 3 + T * .12 : out ? .8 + T * .06 : 1.9 + T * .075, ember = (k, i, w) => (w < 2 ? F[i ? 3 : 2] : CHAR[k])
+  // it goes out dot by dot, the cracks last: glowing, black, grey, and bone again
+  const fades = (h, k, i, u, w, bone) => (h < .1 ? (w ? ember(k, i, w) : F[6 - (u > .45)]) : h < .3 ? (w ? (w < 2 && i ? F[2] : CHAR[k]) : F[5 - (u > .6)]) : h < .46 ? (w ? CHAR[k] : F[3]) : h < .6 ? CHAR[k] : h < .8 ? ASH[k] : bone)
   for (const [x, y, k, X, Y] of dots) {
     // the rim of a dish stays what it is, but while something is held for a purpose the fire runs round on it
     const rim = bowl && !inner(x, y), L = n.long && (!bowl || rim), C = n.dull ? DULL : rim ? stud ? SLICE : RIM : stud ? SUNK : bowl ? SMALLEST : BONES; if (rim && (!n.long || n.dull)) { put(X, Y, C[!stud && (n.hot || n.cool != null && n.t < 24) ? OTHER[k] : k]); continue }
     const i = {a: 2, b: 1, d: 1, c: 0}[k], e = rim ? 11.8 * Math.min(CUT(x, y) % 1, 1 - CUT(x, y) % 1) : out ? Math.hypot(FROM[name][0] - x, FROM[name][1] - y) : end(x, y), u = cracks.get(key2(x, y)), w = Math.min(bowl && !rim ? 1 : 2, far.get(key2(x, y))), h0 = hash(x * 5 + 1, y * 3); let c = k === "a" && !n.dull && !rim && SHINE[name].has(key2(x, y)) ? "e2d4bd" : C[k]
     if (n.hot || n.cool != null) {
       // by how many dots the front is past this one, and for how many ms
-      const d = L ? (Math.max(.02, n.burnt) - RUN[name].get(key2(x, y))) * 34 : front - (side ? Math.hypot(x - cx, y - cy) : e), since = L ? d * n.long / 34 + (n.cool != null ? (n.old ?? n.t) + Math.max(0, n.had - n.long) : 0) : n.old != null ? 25 + n.old : d * (side ? 8.3 : 13), h = Math.min(n.cool ?? 0, since / COOL) + .26 * (h0 - .5) - (w ? 0 : .16)
+      const d = L ? (Math.max(.02, n.burnt) - RUN[name].get(key2(x, y))) * 34 : front - (side ? Math.hypot(x - cx, y - cy) : e), since = L ? d * n.long / 34 + (n.cool != null ? (n.old ?? n.t) + Math.max(0, n.had - n.long) : 0) : n.old != null ? Math.min(n.ash ? d * (side ? 8.3 : 13) : 1e9, 25 + n.old) : d * (side ? 8.3 : 13), odd = .26 * (h0 - .5) - (w ? 0 : .16), h = Math.min(n.cool ?? 0, since / COOL) + odd
       if (!L && bowl && burst && gone < 100) c = F[w ? 5 : 6]
       else if (L && n.hot && n.t > n.long) { const g = gone / 260 + .3 * Math.max(0, 1 - e / 5) + .12 * h0; c = gone < 30 ? F[6] : g < .34 ? F[w ? 5 : 6] : g < .52 ? F[w ? 4 - !i : 6] : g < .74 ? F[w ? 3 - (w > 1) : 5] : g < .95 ? (w ? ember(k, i, w) : F[5]) : w ? (w < 2 && i ? F[2] : CHAR[k]) : F[4 + (hash(x * 7 + y, tick) > .5)] }
+      else if (d <= 0 && n.ash) c = L && RUN[name].get(key2(x, y)) * n.long > n.ash.had ? C[k] : fades((n.ash.t + T) / COOL + odd, k, i, u, w, C[k])
       else if (d <= 0) c = L && n.cool > .2 ? C[k] : d > -1.3 ? CHAR[k] : d > -2.6 ? BROWN[k] : C[k]
       else if (!w && n.hot && (L || (n.old ?? 99) >= 40 && u <= open)) c = F[L || T < EMBER ? 6 - (u > .45) : 5 + (Math.abs(u - (T / 900 % 1)) < .2) - (u > .7) - (hash(x * 7 + y, tick) > .85)]
       else if (out && w > 1) c = n.cool == null || h < .5 ? CHAR[k] : h < .75 ? ASH[k] : C[k]
       else if (since < 20) c = F[i ? 5 : 4]
       else if (since < 55 + 90 * h0 && h < .3) c = F[!w ? 6 : i ? 4 : 3]
       else if (n.hot) c = i === 2 && w && !L && e < (T - 480) / 130 ? ASH[k] : ember(k, i, w)
-      // it goes out dot by dot, the cracks last: glowing, black, grey, and bone again
-      else c = h < .1 ? (w ? ember(k, i, w) : F[6 - (u > .45)]) : h < .3 ? (w ? (w < 2 && i ? F[2] : CHAR[k]) : F[5 - (u > .6)]) : h < .46 ? (w ? CHAR[k] : F[3]) : h < .6 ? CHAR[k] : h < .8 ? ASH[k] : C[k]
+      else c = fades(h, k, i, u, w, C[k])
     }
     put(X, Y, c)
   }
   // the flames stand behind the letter. A foot stays, a tip is another one every time
   if (hot && n.t < EMBER || n.cool < .3 && (n.old == null || !n.long || bowl)) TONGUES[name].forEach(([x, high], e) => {
     const col = dots.filter(d => d[0] === x && (!bowl || inner(d[0], d[1]))).sort((q, v) => q[4] - v[4])[0]; if (!col || side && Math.hypot(col[0] - cx, col[1] - cy) > front || out && Math.hypot(FROM[name][0] - col[0], FROM[name][1] - col[1]) > front) return
-    const f = (high ? FLAMES : LOW)[n.old === 0 ? (Math.floor(T / 110) + e + n.nth) % 3 : n.cool == null && n.t > 290 ? 4 : n.cool != null || T < 45 || n.t > 240 ? 3 : (Math.floor(T / 60) + e + (n.nth || 0)) % 3], X = col[3], Y = col[4] - f.length
+    const f = (high ? FLAMES : LOW)[n.old === 0 && !(n.ash && T < 45) ? (Math.floor(T / 110) + e + n.nth) % 3 : n.cool == null && n.t > 290 ? 4 : n.cool != null || T < 45 || n.t > 240 ? 3 : (Math.floor(T / 60) + e + (n.nth || 0)) % 3], X = col[3], Y = col[4] - f.length
     f.forEach((q, b) => [...q].forEach((k, c) => { if (+k && !has(X - 1 + c, Y + b)) put(X - 1 + c, Y + b, F[+k]) }))
   })
   if (side) { const [x, y] = NAIL[side]; nail(p, x + ox, y + y0 + (side === "e" || side === "w" ? 1 : 0) + n.s, n, (X, Y) => !has(X - ox, Y - y0 - oy)) }
@@ -179,7 +182,7 @@ export function pair(k = 0) {
   for (const [name, v, C] of (k < .5 ? [["b", 1 - k, back], ["a", k, BONES]] : [["a", k, back], ["b", 1 - k, BONES]])) { const [ox, oy] = at(v); for (const pass of [0, 1]) LAID[name].forEach((l, y) => [...l].forEach((c, x) => { if (!"abcd".includes(c)) return; if (pass) return p.set(x + ox, y + oy, C[c]); for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) p.set(x + i + ox, y + j + oy, DEEP) })) }
   return p
 }
-const one = (o, name, F, ...at) => laid(name, now(o.is || "rest", o.t || 0, o.long || 0, o.had ?? 999, o.fed || 0, o.nth || 0), F, ...at)
+const one = (o, name, F, ...at) => laid(name, now(o.is || "rest", o.t || 0, o.long || 0, o.had ?? 999, o.fed || 0, o.nth || 0, o.ash), F, ...at)
 export function paint(name, o = {}) {
   const F = glow(o.fire); if (name !== "dpad") return one(o, name, F)
   const p = new Pic(16, 18); for (const n in CROSS) one(o[n] || {}, n, F, p, CROSS[n][0], CROSS[n][1]); return p
