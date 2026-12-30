@@ -15,7 +15,7 @@ const FROM = -137, DOWN = [4, -60], THROUGH = [88, 151], bowed = k => ({aim: 189
 const LEFT = gone => ({from: FROM, shift: DOWN, aim: 189, at: THROUGH, gone})
 // n: the picture. to: which stance he is on the way to; go: how far his feet, his hips and what is above them have come, in twenty-fourths. at, elbow: where his fist and his elbow are in the picture. aim: where the blade points, 0 to the left, 90 up, 180 to the right. away: how much of its length one sees. lamp: up there it's dark, only the stone in the sword lights his hand
 export const KEYS = [
-  {n: 0, to: "still>loaded", go: [0, 0, 0], at: [43, 116], elbow: [80, 122], aim: 92, away: 1, view: "palm", sleeve: "reach"},
+  {n: 0, to: "still>loaded", go: [0, 0, 0], at: [43, 118], elbow: [80, 124], aim: 92, away: 1, view: "palm", sleeve: "reach"},
   {n: 4, to: "still>loaded", go: [16, 9, 4], at: [46, 104], elbow: [74, 118], aim: 82, away: .82, view: "palm", sleeve: "reach"},
   {n: 8, to: "still>loaded", go: [24, 18, 14], at: [59, 70], elbow: [61, 115], aim: 54, away: .66, view: "long", sleeve: "reach", behind: true, lamp: 1.6},
   {n: 12, to: "still>loaded", go: [24, 24, 24], at: [80, 40], elbow: [67, 87], aim: 26, away: .57, view: "long", sleeve: "reach", behind: true, lamp: 1.6},
@@ -27,8 +27,8 @@ export const KEYS = [
   {n: 28, to: "loaded>struck", go: [24, 24, 21], elbow: [43, 131], view: "long", sleeve: "folds", ...bowed(.27)},
   {n: 29, to: "loaded>struck", go: [24, 24, 24], elbow: [48, 134], view: "long", sleeve: "folds", ...bowed(0)},
   {n: 30, sweep: LEFT(.5), to: "struck>spent", go: [24, 7, 8], at: [79, 151], elbow: [47, 127], aim: 202, away: 1, view: "long", sleeve: "folds"},
-  {n: 31, sweep: LEFT(.8), to: "struck>spent", go: [24, 16, 18], at: [68, 146], elbow: [45, 119], aim: 210, away: 1, view: "over", sleeve: "folds"},
-  {n: 32, to: "struck>spent", go: [24, 24, 24], at: [64, 145], elbow: [44, 116], aim: 211.5, away: 1, view: "over", sleeve: "folds", stands: 1}]
+  {n: 31, sweep: LEFT(.8), to: "struck>spent", go: [24, 16, 18], at: [66, 145], elbow: [45, 119], aim: 210, away: 1, view: "over", sleeve: "folds"},
+  {n: 32, to: "struck>spent", go: [24, 24, 24], at: [61, 143], elbow: [42, 114], aim: 211.5, away: 1, view: "over", sleeve: "folds", stands: 1}]
 export const STILL = 29          // the picture in which the blade is through
 // The same for any picture between them, as the scene wants to have it
 export function stroke(n) {
@@ -38,4 +38,4 @@ export function stroke(n) {
   return {up: 24, stance, ...more, armR, book: {n: 0, one: true, k: 1, lift: null, ...book}, armL: {what: "sword", elbow: own(mix(a.elbow, b.elbow, k)), wrist: [at[0] - off[0], at[1] - off[1]], aim, away: mix(a.away, b.away, k), view: a.view, sleeve: a.sleeve, ...(a.behind && {behind: true}), ...(a.lamp && {lamp: a.lamp}), ...(a.sweep && !k && {sweep: a.sweep}), ...(a.stands && {stands: 1})}}
 }
 // Where the point is in the picture
-export const tip = n => { const i = Math.max(0, KEYS.findLastIndex(k => k.n <= n)), a = KEYS[i], b = KEYS[Math.min(i + 1, KEYS.length - 1)], k = b.n > a.n ? (n - a.n) / (b.n - a.n) : 0, [x, y] = mix(a.at, b.at, k), r = mix(a.aim, b.aim, k) * Math.PI / 180, l = 9 + 31 + 71 * mix(a.away, b.away, k); return [x - l * Math.cos(r), y - l * Math.sin(r)] }
+export const tip = n => { const i = Math.max(0, KEYS.findLastIndex(k => k.n <= n)), a = KEYS[i], b = KEYS[Math.min(i + 1, KEYS.length - 1)], k = b.n > a.n ? (n - a.n) / (b.n - a.n) : 0, [x, y] = mix(a.at, b.at, k), r = mix(a.aim, b.aim, k) * Math.PI / 180, l = 13 + 31 + 71 * mix(a.away, b.away, k); return [x - l * Math.cos(r), y - l * Math.sin(r)] }
