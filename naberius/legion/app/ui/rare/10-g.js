@@ -4,7 +4,7 @@ import {MATS, palette} from "../light.js"
 const R = Math.round, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), rgb = h => [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16))
 // There's no row for green among his colours, so it takes the row of a material nobody uses: by candle light, by pale light, by the light of his book
 export const GREEN = M.water, YOUNG = M.throat
-const TONES = ["080a08 0d100c 131811 1a2017 232b1c 303a24 58602f a89a4a", "0a0c09 131a12 1d2819 2c3d26 42583a 5f7a4e 8aa068 c2cf94", "0a0a06 15180c 262c14 3b451d 58632a 838a3e b2ae5a e4d88e"]
+const TONES = ["080a08 0d100c 131811 1a2017 232b1c 303a24 58602f a89a4a", "0a0c09 121811 1b2518 29382a 3b4d38 566b4a 7f9062 b9c18e", "0a0a06 15180c 262c14 3b451d 58632a 838a3e b2ae5a e4d88e"]
 export const ramp = () => { const d = Uint8Array.from(palette()); TONES.forEach((t, k) => t.split(" ").forEach((h, i) => d.set([...rgb(h), 255], ((GREEN + k * MATS) * 8 + i) * 4))); return d }
 // How it comes up, after filmed ones: the ground lifts first, then a stalk that's bent like a hook and still wears the seed's shell; it gets straight, the shell falls, and two leaves open. But they're only the first two. Through between them goes what it really is: a thorn. A stalk that changes its way at every joint, a leaf on the outside of each, a thorn as long as the leaf across from it, and the youngest leaves at the top still red
 // N, n the neck while it glows, S, s stalk, G, g, d leaf from light to dark, Y, y young leaf, t thorn, b, w the shell and its stripe, E, e what glows in the seed, c crumbs of the crack, r root
@@ -42,9 +42,9 @@ export const pulled = () => lays(PULLED, 8, 3, new Sheet(28, 30, 13, 5))
 // And in his hand, before his coat and his page: green, for there it has to be the same thing that stood in the crack a moment ago. In black it was a scribble. It's stiff, so it points where his claws point
 const FLAT = ["......................", "...................YY.", "............Y.....YYY.", "............YY...YYY..", ".......##....YY..SY...", ".......#V#...YY.S.....", ".......#V##...YSSt....", ".......##V#...SS..tt..", "........#V#..SS.......", ".........#V.SS.###....", "....t.....#SSVVVVV##..", ".....t....SS...####...", ".....t...SS...........", ".t....t.SS.###........", "..t....SSVVVVV##......", "..t...SS...####.......", "...t.SS...............", "....SS.###............", "...SS.VVVV##..........", "..S....####...........", ".S.S..................", "S..S.................."]
 const at = (r, c) => /[#V]/.test(FLAT[r]?.[c] || "."), tone = (r, c) => (FLAT[r]?.[c] === "V" ? 2 : at(r, c) ? (at(r - 1, c) ? 0 : 1) - (at(r + 1, c) ? 0 : 1.3) : 0)          // a leaf is lighter along its upper edge and darker along the lower, V is its rib
-export const carried = page => { const s = new Sheet(28, 28, 19, 4), up = page ? 0 : 2.8; s.group(() => FLAT.forEach((row, j) => { for (let i = 0; i < row.length; i++) { const c = row[i]; if (c !== ".") s.put(i - 17 + s.ox, j - 4 + s.oy, c === "Y" ? YOUNG : c === "t" ? M.claw : GREEN, 0, 0, up + (c === "S" ? 2.8 : c === "t" ? -1 - up : c === "Y" ? 1.6 : .4 + tone(j, i))) } }), M.dark, -2); return s }
+export const carried = page => { const s = new Sheet(28, 28, 19, 4), up = page ? 0 : 2.8; s.group(() => FLAT.forEach((row, j) => { for (let i = 0; i < row.length; i++) { const c = row[i]; if (c !== ".") s.put(i - 17 + s.ox, j - 4 + s.oy, c === "Y" ? YOUNG : c === "t" ? M.claw : c === "S" && !page ? M.wood : GREEN, 0, 0, up + (c === "S" ? 2.8 : c === "t" ? -1 - up : c === "Y" ? 1.6 : .4 + tone(j, i))) } }), M.dark, -2); return s }
 // Flat on his page, bent with the paper as the writing is (the same way over as in tome.js). The sign under it goes dark at once and then out, from the edge inward, and what's left on that page is the plant. wide: how far the book is still open, k: how far that has come, bare: his hand only comes near with it, and the sign shies away already. eaten: when he opens it again after all that, the old sign burns its way back through the leaf, from the middle outward, with a bright edge, as an ember goes through paper
-const FLARE = [[1, .2, .6], [1, -.8, .7], [1, -1.6, .8], [.86, -2.2, .9], [.62, -2.8, 1], [.36, -3.4, 1.1], [0, -4, 1.2]]
+const FLARE = [[1, .2, .8], [1, -.8, .8], [1, -1.6, .8], [.86, -2.2, .8], [.62, -2.8, .8], [.36, -3.4, .8], [0, -4, .8]]
 export const pressed = (wide, k, eaten = 0, bare = false) => {
   const s = new Sheet(110, 90, 55, 78), [hot, sign, ink] = FLARE[k], got = new Map(), f = (u, v, wide) => { const a = (4 + 53 * wide) * Math.PI / 180, r = 36 * u, h = 4.6 * Math.sin(Math.PI * Math.min(1, u * 1.1) * .9) * (.35 + .65 * wide); return [Math.sin(a) * r * (1 - .08 * (1 - v)) - Math.cos(a) * h * .8, -Math.cos(a) * r - (1 - v) * 19 * (.55 + .45 * wide) - Math.sin(a) * h] }, [X, Y] = f(.53, .5, 1)
   for (let i = 0; i < 180; i++) for (let j = 0; j < 90; j++) {
@@ -54,10 +54,10 @@ export const pressed = (wide, k, eaten = 0, bare = false) => {
   for (const [i, g] of got) {
     const x = i % s.w, y = (i - x) / s.w, {n, e, leaf} = g, rough = .05 * (grain(x, y) - .5), left = e + 5 * rough - eaten, most = Math.max(leaf, g.S, g.t, g.Y)
     if (eaten && left < 0) { if (left > -.12 && e < .56) s.put(x, y, M.glyph, 0, 0, 1.2 - 2 * e) }
-    else if (leaf + g.S + g.t + g.Y > n * .3) s.put(x, y, most === leaf ? GREEN : most === g.S ? GREEN : most === g.Y ? YOUNG : M.claw, 0, 0, most === leaf ? ink + g.shade / leaf : most === g.S ? ink + 2.6 : most === g.Y ? 2.4 : -1)
+    else if (leaf + g.S + g.t + g.Y > n * .3) s.put(x, y, most === leaf || most === g.S ? GREEN : most === g.Y ? YOUNG : M.claw, 0, 0, most === leaf ? ink + g.shade / leaf : most === g.S ? ink + 2.6 : most === g.Y ? 2.4 : -1)
     else if (bare) { if (e < .3) s.put(x, y, M.glyph, 0, 0, sign + 1.6 * (grain(x, y) - .5)) }          // its middle goes dark first, the ring round it still burns
     else if (e + (k > 2 ? rough : 0) < hot * .5) s.put(x, y, M.glyph, 0, 0, k > 2 || e < .42 * hot ? sign : sign + .7)
-    else if (k > 2 && e < .9 && g.inside) s.put(x, y, M.page, 0, -.5, (g.under ? -3 : -.4) + 1.4 * (grain(x, y) - .5))
+    else if (k > 2 && e < .9 && g.inside) g.under && k < 6 ? s.put(x, y, M.glyph, 0, 0, sign + 1.4) : s.put(x, y, M.page, 0, -.5, (g.under ? -3 : -.4) + 1.4 * (grain(x, y) - .5))          // what glows under it shows at its lower edge as long as it does
   }
   return s
 }

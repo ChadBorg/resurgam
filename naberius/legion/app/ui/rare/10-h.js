@@ -25,7 +25,7 @@ const LAID = {thumb: [[.4, -8], [1, -15], [-.4, -20], [-4, -24.6]], first: [[-7,
 export function lays({elbow, wrist, open = 0}) {
   const s = new Sheet(150, 150, 30, 135), at = cuff(s, elbow, wrist, "pinch", [wrist[0] - elbow[0], wrist[1] - elbow[1]]), [x, y] = wrist.map(Math.round), h = hand(s, x, y, false), f = n => HAS[n].map((p, i) => p.map((v, j) => lerp(v, LAID[n][i][j], open)))
   solid(s, 1, () => {
-    h.finger(f("thumb"), 5)
+    h.finger(f("thumb"), 5, {line: 1.5})
     h.plane([[3, -4], [2, 3], [-3, 5.4], [-7.4, 5.6], [-9.4, 1], [-10, -5], [-8.6, -10], [-7, -13.6], [-3, -13], [1, -9.4]]); h.plane([[1, -4], [-3, 1], [-7, 1], [-8, -5], [-6.6, -10], [-2, -9]], 2); h.plane([[3, -2], [2, 3], [-3, 5.4], [-7.4, 5.6], [-5, 3]], -1.4)
     for (const n of ["first", "middle", "ring"]) h.finger(f(n), 5, {across: true, line: 1.5}); h.finger(f("little"), 4, {across: true, line: 1.5})
     for (const n of ["first", "middle", "ring", "little"]) { h.knuckle(...f(n)[0]); if (n !== "little") h.knuckle(...f(n)[1]) }
