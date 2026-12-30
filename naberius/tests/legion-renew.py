@@ -160,6 +160,7 @@ class Box:
     """As much of the box as renew.py sees."""
     def __init__(self, at):
         self.at, self.said, self.news, self.left, self.idle, self.bye = at, [], 0, None, True, threading.Event()
+        self.listed = []; self.failed = types.SimpleNamespace(fetched=lambda words: LIST.fetched(types.SimpleNamespace(add=lambda *line: self.listed.append(line)), words))          # the list of what didn't work
 
     def log(self, words): self.said.append(words)
     def free(self): return self.idle
@@ -213,12 +214,14 @@ os.truncate(f"{p.state}/updates/Legion-2.apk", 5); want("an app that lost its en
 want("nothing was put in without the keeper", tree(p.app) == one)
 
 
+LIST = load("listing", f"{place(one)[0]}/legion.py").Failed
 def refused(name, words, before=None, p=None, **settings):
-    p = p or pc(**settings); old = tree(p.app); had = p.new()
+    p = p or pc(**settings); old = tree(p.app); had = p.new(); p.box.listed.clear()
     if before:
         before(p)
     got = p.r.look()
     want(name, (got, tree(p.app) == old, p.new() == had, p.r.ready() == (had is not None and 2), words in " ".join(p.box.said), len(p.box.said)), (None, True, True, True, True, 1))
+    want(name + ": what the owner's list says of it", p.box.listed, [] if words in ("can't be reached", "older") else [("box", "update", "full" if words in ("disk is full", "OSError") else "odd")])
     return p
 
 

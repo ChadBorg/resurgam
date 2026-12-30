@@ -570,6 +570,137 @@ def marked_scripts():
         else: del b.os.startfile
 
 
+def own_names():
+    """Each name at the top of Legion's programs is given once. A second one would take the place of the first everywhere, without a word."""
+    import ast
+    for at in [os.path.join(here, "..", d, n) for d in ("tools", "legion") for n in sorted(os.listdir(os.path.join(here, "..", d))) if re.fullmatch(r"legion.*\.py|(keep|look|renew)\.py", n)]:
+        with open(at, encoding="utf-8") as f:
+            top_ = ast.parse(f.read()).body
+        names = [n.name for n in top_ if isinstance(n, (ast.FunctionDef, ast.ClassDef))] + [x.id for n in top_ if isinstance(n, ast.Assign) for goal in n.targets for x in ast.walk(goal) if isinstance(x, ast.Name) and isinstance(x.ctx, ast.Store)]
+        want(f"given twice in {os.path.basename(at)}", sorted({n for n in names if names.count(n) > 1}), [])
+    want("a file is what its ending says", [L.kind_of(n) for n in ("a.png", "b.mkv", "c.txt", "d.xyz")], ["picture", "video", "text", "other"])
+
+
+SECRET = ("Holiday Maria", "maria.png", "Maria", "192.0.2.77", "Cafe Guest", "C:\\Users\\", "/home/maria", "maria@example.org", "wire 500", "<b>", "http")
+
+
+@contextlib.contextmanager
+def later(seconds):
+    """Legion's clock, and only that, shows another time."""
+    fake = types.SimpleNamespace(**{n: getattr(time, n) for n in dir(time) if n[0] != "_"}); fake.time = lambda: time.time() + seconds
+    with instead(L, "time", fake):
+        yield fake
+
+
+def broken_copy(p, name, why="broken", group="", size=5, folder=False, **more):
+    """A copy that fails, the way the PC hears of it."""
+    d = p.box.desk; j = L.filled(d.JOB, {"id": os.urandom(8).hex(), "name": name, "from": "go:/home/maria/" + name, "to": "thor:/sdcard/Maria", "state": "going", "size": size, "group": group, "kind": "folder" if folder else "file", "made": time.time(), **more})
+    d.jobs[j["id"]] = j; d.change(j, state="failed", ended=time.time(), problem=why, words=""); return j
+
+
+def what_failed():
+    """The list of what didn't work: by day, one line for the same, for as long as was said, and true."""
+    p = PC("what failed", "go", "thor", "app"); get = lambda who="app": p.ask(who, "GET", "/failed")[1]; lines = lambda: [l for d in get()["days"] for l in d["lines"]]
+    def clear():
+        p.box.failed.days.clear(); p.box.desk.jobs.clear(); at = os.path.join(p.at, "failed"); [os.remove(os.path.join(at, n)) for n in os.listdir(at) if n[:2] == "20"]
+    r = get(); want("nothing failed yet", (r["days"], r["left"], r["first"], sorted(r["heard"])), ([], None, True, ["box", "go", "thor"]))
+    j = broken_copy(p, "Holiday Maria.mp4", "full", size=12_000_000_000); l = lines()[0]
+    want("a copy that failed", (l["what"], l["did"], l["do"], l["kind"], l["head"], l["times"], l["copy"], l["new"]), ("Copy failed: Holiday Maria.mp4, from your Go to your Thor", "There was no room for it on your Thor.", "Make room there, then start it again.", "copy", "thor", 1, j["id"], True))
+    want("with the date and the time on the wall", (l["first"], abs(l["at"] - time.time()) < 60, l["first"] == l["last"], get()["days"][0]["day"] == l["first"][:10], abs(get()["clock"] - time.time()) < 5), (time.strftime("%Y-%m-%dT%H:%M", time.localtime(l["at"])), True, True, True, True))
+    p.ask("app", "POST", f"/look/copy/{j['id']}/again", {}); want("begun again: no button any more, but it did fail", (lines()[0]["copy"], len(lines())), ("", 1)); p.box.desk.change(j, state="failed", problem="full", words="Said by the Thor."); want("failed again: the same line", [(l["times"], l["did"]) for l in lines()], [(2, "Said by the Thor.")])
+    p.box.desk.change(j, state="failed", words="x"); want("told twice counts once", lines()[0]["times"], 2); clear()
+    for i in range(300): broken_copy(p, f"{i}.jpg", group="g" * 16)
+    want("300 that began together are one line, and no button that would start only one of them", [(l["times"], l["what"], l["do"], l["copy"]) for l in lines()], [(300, "Copy failed: 0.jpg and others, from your Go to your Thor", "Copy them once more.", "")]); clear();
+    with instead(L, "FAULTS", None): j = broken_copy(p, "x")
+    want("something in the list itself breaks: the copy still fails as it should", (j["state"], p.ask("go", "GET", f"/look/copy/{j['id']}?after=0")[1].get("state"), lines(), "what didn't work: " in p.log()), ("failed", "failed", [], True)); clear(); j = broken_copy(p, "part", part="x" * 16); want("a piece of something else isn't one of the owner's copies", lines(), []); clear()
+    p.mind.Errand = lambda *_: types.SimpleNamespace(run=lambda: {"ok": False, "problem": "The bank said no to Maria."}, stop=lambda: None)
+    p.ask("app", "POST", "/errand", {"id": "e" * 16, "words": "wire 500 to Maria", "to": ["thor"]}); until(lambda: lines()); want("an errand", [(l["what"], l["did"], l["kind"], l["head"]) for l in lines()], [('Errand failed: "wire 500 to Maria"', "The bank said no to Maria.", "errand", "box")]); clear()
+    with instead(p.box, "heads", lambda: {}["maria.png"]): status = p.ask("go", "GET", "/heads")[0]
+    want("something in the PC's Legion broke", (status, [(l["what"], l["times"]) for l in lines()], [(l["error"], l["place"][:10]) for d in p.box.failed.days.values() for l in d["lines"].values()]), (500, [("Something in Legion broke on the PC", 1)], [("KeyError", "legion.py:")])); clear()
+    say = lambda who, *ls, now=None: p.ask(who, "POST", "/failed", {"now": time.time() if now is None else now, "version": "1.3.0", "lines": list(ls)})[0]; one = {"id": "a" * 16, "kind": "closed", "why": "broke", "at": time.time() - 60, "off": 0, "times": 3, "error": "NullPointerException", "place": "Files.java:12"}
+    want("a device hands its own in, twice, since the answer got lost", (say("app", one), say("app", one), say("app", {**one, "times": 5}), [(l["what"], l["times"], l["head"]) for l in lines()]), (200, 200, 200, [("Legion closed by itself on your Thor", 5, "thor")])); clear()
+    say("go", {**one, "at": 1000.0, "off": 330}, now=1600.0); l = lines()[0]; want("its clock is wrong: what counts is how long ago it was, by the clock on its wall", (abs(l["at"] - time.time() + 600) < 5, l["first"]), (True, time.strftime("%Y-%m-%dT%H:%M", time.gmtime(l["at"] + 330 * 60)))); clear()
+    for odd in ({"kind": "errand"}, {"why": "Maria"}, {"id": "../../x"}, {"id": 5}, {"at": float("inf")}, {"at": "x"}, {"times": True}, {"times": -1}, {"times": 1 << 40}, {"at": time.time() - 30 * 86400}): say("go", {**one, **odd})
+    want("what makes no sense isn't taken", lines(), []); want("nor from the phone's side", (p.ask("go", "POST", "/failed", {"now": "x", "lines": []})[0], p.ask("go", "POST", "/failed", {})[0]), (400, 400))
+    for i in range(250): p.box.failed.add("go", "other", "broke", place=f"legion.py:{i}", same_=str(i))
+    p.box.failed.add("thor", "other", "broke"); d = get()["days"][0]; want("at most 200 different ones of a device on a day, the rest is counted", (len(d["lines"]), d["beyond"]), (201, 50))
+    before = get()["days"]; p.off(); p.on(); want("all of it is still there after a restart", get()["days"], before); clear()
+    # what the PC finds at its start
+    p.off(); tale = 'Traceback (most recent call last):\n  File "C:\\Users\\Maria\\Legion\\app\\legion.py", line 77, in run\n    x\n  File "C:\\Python\\json.py", line 5, in y\nValueError: Maria\n'
+    with open(os.path.join(p.at, "broke-off.txt"), "w") as f: f.write(f"{tale}{time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(time.time() - 5000))} ended with 1\n\n")
+    os.remove(os.path.join(p.at, "failed", "known.json")); p.on(); want("what broke off before there was this list is old", lines(), []); p.off()
+    with open(os.path.join(p.at, "broke-off.txt"), "a") as f: f.write("".join(f"{t}{time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(time.time() - 3000 + i))} ended with {c}\n\n" for i, (t, c) in enumerate([(tale, 1), (tale, 1), ("", 1), ("", 0xC0000005), ("", 76), ("", 15)])))
+    os.makedirs(os.path.join(p.at, "updates"), exist_ok=True); L.keep(os.path.join(p.at, "updates", "now.json"), {"step": "", "never": [21], "later": 0}); p.on()
+    want("Legion broke off, once it couldn't get at its settings, and a version didn't run; one that was ended by hand isn't meant", sorted((l["what"], l["times"]) for l in lines()), [("Legion closed by itself on the PC", 1), ("Legion closed by itself on the PC", 2), ("Legion couldn't start on the PC", 1), ("Update 1.2.1 didn't go in", 1)])
+    want("where it broke, without its words", sorted((l["error"], l["place"]) for d in p.box.failed.days.values() for l in d["lines"].values() if l["error"]), [("ValueError", "legion.py:77")]); p.off(); p.on(); want("and only once", len(lines()), 4); clear(); p.off()
+    os.makedirs(os.path.join(p.at, "updates", "new")); L.keep(os.path.join(p.at, "updates", "new", "version.json"), {"number": 22}); L.keep(os.path.join(p.at, "updates", "now.json"), {"never": [21], "later": time.time() + 3600})
+    with open(os.path.join(p.at, "broke-off.txt"), "a") as f: f.write(f"{tale}2099-01-01 00:00:00 ended with 1\n\n")
+    p.on(); p.off(); p.on(); want("one that couldn't be put in yet, told once, and nothing from the future", [(l["what"], l["times"]) for l in lines()], [("Update 1.2.2 didn't go in yet", 1)]); clear()
+    f = p.up("go", "f" * 16, "for the thor.bin", b"x" * 9, "thor"); p.ask("thor", "POST", "/took/" + "f" * 16, {"problem": "full", "short": 9}); l = lines()[0]; want("a file that was sent and finds no room", (l["what"], l["did"], l["do"], l["head"]), ("Copy failed: for the thor.bin, from your Go to your Thor", "There was no room for it on your Thor. Once there is, it comes by itself.", "", "thor")); clear()
+    p.box.failed.fetched("it can't be reached"); want("without internet nothing has failed", lines(), []); p.box.failed.fetched("the disk is full"); want("a full disk has", [l["what"] for l in lines()], ["An update couldn't be fetched"]); clear()
+    # the line
+    ask = lambda back: p.ask("go", "GET", f"/wait?v=1&after=0&quick=1{back}")[0]; ask("")
+    for _ in range(5): ask("&back=1")
+    want("a line that broke five times", lines(), []); ask("&back=1"); want("and once more", [(l["what"], l["head"]) for l in lines()], [("The line of your Go kept breaking", "go")]); clear(); p.box.failed.torn.clear()
+    for _ in range(9): p.box.failed.ends["go"] = time.monotonic() - 200; ask("&back=1")
+    want("a device that is off or asleep in between is no broken line", lines(), []); clear()
+    # days
+    fake = lambda at, who="go": p.box.failed.add(who, "other", "broke", at=at, same_=str(at)); day = 86400; have = lambda: sorted(p.box.failed.days); off = L.offset(time.time())
+    for i in range(12):
+        with later(i * day): p.box.failed.add("go", "other", "broke", same_=str(i)); p.box.failed.look()
+    want("day by day the oldest goes, today and seven more stay", have(), [L.wall(time.time() + i * day, off)[:10] for i in range(4, 12)]); clear(); p.box.failed.note(cleared=0); p.box.failed.clocks.clear()
+    for i in range(6): fake(time.time() - i * day)
+    with later(400 * day): p.box.failed.look(); p.box.failed.look(); want("a clock that jumps ahead takes one day, not all", len(have()), 5)
+    p.box.failed.look(); want("and nothing more once it's right again", len(have()), 5)
+    with later(20 * day):
+        p.box.failed.look(); want("the PC was off for weeks: one again", len(have()), 5); p.ask("go", "GET", f"/wait?v=1&after=0&quick=1&post=1&clock={int(time.time() + 20 * day)}"); p.box.failed.look(); want("as soon as a device says the same date, all that are too old", len(have()), 0)
+    want("and on the disk, too", [n for n in os.listdir(os.path.join(p.at, "failed")) if n[:2] == "20"], [])
+    # damaged
+    fake(time.time()); p.box.failed.look(); p.off(); name = os.path.join(p.at, "failed", have()[0] + ".json"); what = L.read(name); L.keep(name, {"lines": [*what["lines"], 5, {}, {**what["lines"][0], "id": "x", "why": "Maria"}, {**what["lines"][0], "id": "y", "error": "Maria"}, {**what["lines"][0], "id": "z", "head": "../go"}], "beyond": {"go": "x"}}); p.on(); want("odd ones among them", len(lines()), 1); p.off()
+    for text in ('{"lines": [{', "[]", "7", ""):
+        for n in (name, os.path.join(p.at, "failed", "known.json")):
+            with open(n, "w") as f: f.write(text)
+        p.on(); r = get(); want(f"the list holds {text!r}: a new one begins, and Legion runs", (sum(len(d["lines"]) for d in r["days"]), r["first"]), (0, True)); p.off()
+    p.on(); p.box.left = [5, 7]; want("files that Legion can't pass on any more", get()["left"], {"files": 2, "size": 12, "at": p.at}); full = OSError(L.errno.ENOSPC, "full")
+    def no(*_, **__): raise full
+    with instead(L, "keep", no): fake(time.time()); want("on a full disk it is kept in mind", len(lines()), 1)
+    p.box.failed.look(); clear(); p.off(); shutil.rmtree(os.path.join(p.at, "failed"))
+    with instead(L.os, "makedirs", lambda at, *a, real=os.makedirs, **k: no() if at.endswith("failed") else real(at, *a, **k)): p.on()
+    fake(time.time()); want("there was no room even for its folder: Legion runs all the same", (len(lines()), p.ask("app", "POST", "/failed/letter", {"day": time.strftime("%Y-%m-%d")})[0]), (1, 200)); p.box.failed.look(); want("and once there is, it is written down", [n[:-5] for n in os.listdir(os.path.join(p.at, "failed")) if n[:2] == "20"], have())
+    long = "x" * 300; signs = re.compile("failed|closed|froze|couldn't|didn't|wasn't|stopped|breaking|broke")
+    want("the first 40 letters of a line say what it is", [w for kind, all_ in L.FAULTS.items() for w, _, _ in all_.values() if not signs.search(w.format(on="your Thor", see="your Thor", to="your Thor", name=long, number="1.3.0")[:40])], []); want("the letter has words for each of them", {k: set(v) for k, v in L.FAULTS.items()}, {k: set(v) for k, v in L.PLAIN.items()}); p.off()
+
+
+def the_letter():
+    """What goes to the one who mends Legion: only what the owner has read, only once, only Legion's own words. It really arrives, and the answer is only ever a text."""
+    p = PC("letter", "go", "thor", "app"); post = lambda what, who="app", **b: p.ask(who, "POST", "/failed/" + what, b); get = lambda: p.ask("app", "GET", "/failed")[1]; today = lambda: get()["days"][0]; day = time.strftime("%Y-%m-%d"); wait = lambda more="&post=1": p.ask("go", "GET", f"/wait?v=1&after=0&quick=1{more}")[1].get("post"); at = os.path.join(p.at, "failed")
+    want("nothing to send", (post("letter", day=day)[0], post("letter", day="../x")[0], post("letter")[0], post("send", day=day, seal="x")[0]), (404, 400, 400, 409))
+    for name, why in (("Holiday Maria.mp4", "full"), ("maria.png", "gone"), ("Cafe Guest 192.0.2.77", "broken"), ("<b>http maria@example.org.maria", "Maria")): broken_copy(p, name, why, size=12_000_000_000)
+    broken_copy(p, "Maria", "broken", folder=True, files=312); p.mind.Errand = lambda *_: types.SimpleNamespace(run=lambda: {"ok": False, "problem": "The bank said no to Maria, maria@example.org."}, stop=lambda: None); p.ask("app", "POST", "/errand", {"id": "e" * 16, "words": "wire 500 to Maria", "to": ["thor"]}); until(lambda: today()["letter"]["new"] == 6)
+    with instead(p.box, "heads", lambda: {}["maria.png"]): p.ask("go", "GET", "/heads")
+    odd = {"id": "0" * 16, "kind": "closed", "why": "broke", "at": time.time(), "off": L.offset(time.time()), "times": 1, "error": "Maria", "place": "Maria.java:x", "see": "Cafe Guest", "name": "Maria", "words": "Maria"}
+    p.ask("app", "POST", "/failed", {"now": time.time(), "version": "Maria", "lines": [odd, {**odd, "id": "1" * 16, "kind": "sight", "why": "broken"}, {**odd, "id": "2" * 16, "kind": "copy", "why": "broken"}, {**odd, "id": "3" * 16, "error": "NullPointerException", "place": "Files.java:12", "times": 4}, {**odd, "id": "Maria" * 4}]})
+    p.ask("app", "POST", "/failed", {"now": time.time(), "version": "1.3.0", "lines": []}); r = post("letter", day=day)[1]; words = r["words"]; want("the letter", (r["lines"], len(r["seal"]), today()["letter"]["state"], get()["first"], os.listdir(at) == [n for n in os.listdir(at) if "letter" not in n]), (11, 32, "", True, True))
+    want("no name of a file, a person or a network, no address", [s for s in SECRET if s.casefold() in words.casefold()], []); want("while the owner's own list has them", all(s in json.dumps(get()) for s in ("Holiday Maria", "Cafe Guest")), True)
+    line = lambda part: next((re.sub(r"\d+:\d\d [AP]M", "TIME", l.split(". ", 1)[1]) for l in words.splitlines() if part in l), None)
+    want("what is in it", [line(s) for s in ("video", "folder", "errand", "NullPointer", "picture of")], ["Thor, TIME. A copy failed: no room. It was a video, 12 GB, from the Go to the Thor.", "Thor, TIME. A copy failed: it broke off on the way. It was a folder with 312 files, 5 bytes, from the Go to the Thor.", "PC, TIME. An errand failed: it wasn't possible.", "Thor, TIME to TIME, 4 times. Legion closed by itself: something in it broke. [NullPointerException at Files.java:12]", "Thor, TIME. The picture of another screen ended: the line broke."])
+    want("where the PC's own broke, and with which version", (bool(re.search(r"PC, [\d:]+ [AP]M\. Something in Legion broke, the rest went on\. \[KeyError at legion\.py:\d+\]", words)), "Version on the Thor: 1.3.0." in words, words.splitlines()[0]), (True, True, f"What didn't work in Legion on {time.strftime('%A, %B')} {time.localtime().tm_mday}, {time.localtime().tm_year}: 11 lines."))
+    p.off(); p.on(); want("the first one has to be read here before it goes, also after a restart", post("send", day=day, seal=r["seal"])[0], 409); want("another seal is none", (post("letter", day=day)[1]["words"] == words, post("send", day=day, seal="x" * 32)[1]["problem"]), (True, "changed"))
+    with instead(L, "keep", lambda *_, **__: (_ for _ in ()).throw(OSError(L.errno.ENOSPC, "full"))): full = post("send", day=day, seal=r["seal"])[0]
+    want("on a full disk it isn't said to be sent", (full, today()["letter"]["state"], today()["letter"]["new"], get()["first"]), (507, "", 11, True))
+    p.ask("app", "POST", "/failed", {"now": time.time(), "lines": [{**odd, "id": "3" * 16, "error": "NullPointerException", "place": "Files.java:12", "times": 9}]}); broken_copy(p, "new one.txt")
+    both = []; ts = [threading.Thread(target=lambda: both.append(post("send", day=day, seal=r["seal"]))) for _ in range(4)]; [t.start() for t in ts]; [t.join() for t in ts]
+    want("pressed four times, with a line that counted on and a new one: it goes once, as it was read", (both, [n for n in os.listdir(at) if n.startswith(day + "-")], L.read(os.path.join(at, day + "-1.json"))["words"] == words), ([(200, {"state": "waits"})] * 4, [day + "-1.json"], True)); l = today()["letter"]; want("the new one is left for the next", (l["state"], l["lines"], l["new"], get()["first"]), ("waits", 11, 1, False))
+    p.off(); p.on(); want("a Go that knows no letters isn't given one", wait(""), None); want("and a second letter says so", (post("letter", day=day)[1]["lines"], post("send", day=day, seal=post("letter", day=day)[1]["seal"])[1]["problem"]), (1, "old")); got = wait(); want("it goes by itself as soon as the Go asks, also after a restart", [(l["id"], l["words"] == words) for l in got], [(day + "-1", True)]); want("not over and over while the Go can't put it down", (wait(), today()["letter"]["state"]), (None, "waits"))
+    want("only the Go says it's there", (post("post", there=[day + "-1"])[0], today()["letter"]["state"]), (404, "waits")); post("post", "go", there=[day + "-1", 7, "x"]); want("it's there", today()["letter"]["state"], "there")
+    post("post", "go", answer={"id": day + "-1", "when": time.time() + 9e9, "words": "Mended.\x00\u202e <a href='http://x'>\n" + "y" * 5000}); a = today()["letter"]["answer"]; want("the answer is a text, not too long, not from the future", (a["words"][:32], len(a["words"]), a["when"] <= time.time(), today()["letter"]["state"]), ("Mended. <a href='http://x'>\nyyyy", 2000, True, "answered"))
+    for odd in ({"id": day + "-9", "words": "x"}, {"id": 5, "words": "x"}, {"words": "x"}, {"id": day + "-1"}, {"id": day + "-1", "words": ["x"]}, []): post("post", "go", answer=odd)
+    want("odd answers change nothing", today()["letter"]["answer"], a); s = post("letter", day=day)[1]; want("a later one can go without a stop in between", post("send", day=day, seal=s["seal"]), (200, {"state": "waits"})); l = today()["letter"]; want("the answer to the first still stands there", (l["state"], l["answer"] == a, l["new"]), ("waits", True, 0))
+    want("all is sent: the last one can still be read", post("letter", day=day)[1], {"day": day, "words": s["words"], "sent": True, "lines": 1})
+    with later(9 * 86400): p.box.failed.note(cleared=0); p.ask("go", "GET", f"/wait?v=1&after=0&quick=1&post=1&clock={int(time.time() + 9 * 86400)}"); p.box.failed.given.clear(); p.box.failed.look(); want("the day is over: the letter that waits stays, the other goes with it", (sorted(p.box.failed.letters), len(p.box.failed.days)), ([day + "-2"], 0))
+    want("and still goes", [l["id"] for l in wait()], [day + "-2"]); p.box.unpair("go", True); broken_copy(p, "x"); want("no Go, no letter", post("send", day=day, seal=post("letter", day=day)[1]["seal"])[1]["problem"], "nobody"); p.off()
+
+
 def plain_facts():
     """What a device says about a piece is passed on if it is what it should be: three numbers and a version."""
     p = PC("facts", "go", "thor"); says = [""]; p.serve("go", Film(b"abc", lambda first, asked, b: (b, says[0])))
@@ -836,7 +967,7 @@ def shorter():
 
 
 begun = time.monotonic()
-for test in (one_name, held_open, once, odd_pieces, other_size, delivered, wrong_clock, room_for_all, says_why, odd_entries, damaged, there_again, odd_lists, still_the_same, odd_numbers, always_heard, whole_questions, still_written, marked_scripts, plain_facts, settings, updated, missing, big_ones, own_dates, shorter):
+for test in (one_name, held_open, once, odd_pieces, other_size, delivered, wrong_clock, room_for_all, says_why, odd_entries, damaged, there_again, odd_lists, still_the_same, odd_numbers, always_heard, whole_questions, still_written, marked_scripts, own_names, what_failed, the_letter, plain_facts, settings, updated, missing, big_ones, own_dates, shorter):
     if not [o for o in only if o[0] != "-"] or test.__name__ in only:
         try:
             test()

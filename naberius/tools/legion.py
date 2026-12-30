@@ -29,6 +29,7 @@
 Only the PC listens, on its Tailscale address and for itself. Every request is signed with the device's own key.
 Runs on Linux, in Termux and on Windows, with nothing but Python 3.9.
 """
+import builtins
 import collections
 import concurrent.futures
 import contextlib
@@ -2873,7 +2874,9 @@ class Desk:
     def change(self, j, loud=True, **what):
         """Something about a copy is new. Everybody hears it, how far it is only those who watch."""
         with self.box.news:
-            j.update(what); self.box.turn += 1; j["turn"] = self.box.turn
+            before = j["state"]; j.update(what); self.box.turn += 1; j["turn"] = self.box.turn
+            if j["state"] == "failed" != before and not j["part"]:
+                self.box.failed.copy(j)
             if loud:
                 j["loud"] = j["turn"]
                 if not self.box.bye.is_set():
@@ -3285,6 +3288,409 @@ class Hooks:
         return self.box.heads()
 
 
+# ------------------------------------------------------------------ what didn't work
+THE = {"box": "the PC", "go": "your Go", "thor": "your Thor", "phone": "your phone"}
+BUILTIN = {n for n in dir(builtins) if isinstance(getattr(builtins, n), type) and issubclass(getattr(builtins, n), BaseException)}
+FAULTS = {                                       # {kind: {why: (what the owner reads, what Legion did, what the owner can do)}}. {on}: the device. {see}: the one whose screen it is
+    "closed": {"broke": ("Legion closed by itself on {on}", "Something in it broke. It starts again by itself, or when you open it.", ""),
+               "crash": ("Legion closed by itself on {on}", "It broke off without a word. It starts again by itself, or when you open it.", ""),
+               "stuck": ("Legion couldn't start on {on}", "It can't get at its settings. It tries again by itself.", "If it stays like that, restart that device."),
+               "frozen": ("Legion froze on {on}", "It didn't answer any more, so it was ended.", "Open it again."),
+               "memory": ("Legion was closed on {on}", "The memory was full, so the system ended it.", "If that happens often, close other big apps.")},
+    "copy": {"full": ("Copy failed: {name}", "There was no room for it on {to}.", "Make room there, then start it again."),
+             "gone": ("Copy failed: {name}", "It isn't there any more.", ""),
+             "stays": ("Copy failed: {name}", "It can't be put there.", "Pick another folder."),
+             "many": ("Copy failed: {name}", "That was too much for one copy.", "Take the folders in it one by one."),
+             "late": ("Copy failed: {name}", "Nobody fetched it for 60 days, so it isn't kept any longer.", "Send it once more if it should still go there."),
+             "broken": ("Copy failed: {name}", "It broke off on the way.", "Start it again.")},
+    "errand": {"cut": ("Errand failed: {name}", "", ""), "long": ("Errand failed: {name}", "", ""), "silent": ("Errand failed: {name}", "", ""), "signed": ("Errand failed: {name}", "", ""),
+               "full": ("Errand failed: {name}", "", ""), "handing": ("Errand failed: {name}", "", ""), "broke": ("Errand failed: {name}", "", ""), "other": ("Errand failed: {name}", "", "")},
+    "update": {"never": ("Update {number} didn't go in", "It didn't run on this PC, so the old one is back. That one isn't tried again.", "Nothing: the next one comes by itself."),
+               "later": ("Update {number} didn't go in yet", "It couldn't be put in, so the old one stays. It's tried again by itself.", ""),
+               "full": ("An update couldn't be fetched", "The PC's disk is full. The old one still runs.", "Make room on the PC."),
+               "odd": ("An update wasn't taken", "What came wasn't what Legion's maker signed, so nothing was touched. It's looked for again by itself.", "")},
+    "sight": {"broken": ("The picture of {see} stopped", "The line broke.", "Open it again."),
+              "unreached": ("The picture of {see} didn't come", "The two devices couldn't reach each other.", "Look whether Tailscale is on, on both."),
+              "engine": ("The picture of {see} didn't come", "Apollo, which shows the PC's screen, didn't answer.", "Look whether Apollo runs on the PC.")},
+    "sound": {"broken": ("The sound of {see} stopped", "The line broke.", "Open it again."), "device": ("The sound of {see} stopped", "This device didn't play it any more.", "Open it again.")},
+    "line": {"tears": ("The line of {on} kept breaking", "It came back by itself each time.", "On a phone's hotspot it helps to have the phone close by.")},
+    "other": {"broke": ("Something in Legion broke on {on}", "The rest went on.", "")}}
+PLAIN = {                                       # the same for the letter. Nothing goes into it that isn't a number or stands in here
+    "closed": {"broke": "Legion closed by itself: something in it broke", "crash": "Legion closed by itself, without a word", "stuck": "Legion couldn't start, it can't get at its settings", "frozen": "Legion froze and was ended",
+               "memory": "the system ended Legion, the memory was full"},
+    "copy": {"full": "no room", "gone": "it wasn't there any more", "stays": "it can't be put there", "many": "too much for one copy", "late": "nobody fetched it for 60 days", "broken": "it broke off on the way"},
+    "errand": {"cut": "the PC was switched off in the middle of it twice", "long": "it took too long", "silent": "Claude went quiet", "signed": "Claude isn't signed in", "full": "the PC's disk is full", "handing": "handing over what was done broke",
+               "broke": "something in Legion broke", "other": "it wasn't possible"},
+    "update": {"never": "it didn't run, the old one is back", "later": "it couldn't be put in, the old one stays for now", "full": "it couldn't be fetched, the disk is full", "odd": "what came wasn't signed right"},
+    "sight": {"broken": "the line broke", "unreached": "the two couldn't reach each other", "engine": "Apollo didn't answer"}, "sound": {"broken": "the line broke", "device": "it wasn't played any more"},
+    "line": {"tears": "the line kept breaking, and came back each time"}, "other": {"broke": "something in Legion broke, the rest went on"}}
+ERRORS = BUILTIN | {"Away", "No", "Not", "JSONDecodeError", "HTTPException", "IncompleteRead", "BadStatusLine", "RemoteDisconnected", "CannotSendRequest", "TimeoutExpired", "CalledProcessError", "BadZipFile", "error",
+                    "NullPointerException", "IllegalStateException", "IllegalArgumentException", "IndexOutOfBoundsException", "ArrayIndexOutOfBoundsException", "StringIndexOutOfBoundsException", "ConcurrentModificationException",
+                    "ClassCastException", "NumberFormatException", "SecurityException", "UnsupportedOperationException", "ArithmeticException", "NegativeArraySizeException", "BufferOverflowException", "BufferUnderflowException",
+                    "OutOfMemoryError", "StackOverflowError", "NoSuchMethodError", "NoClassDefFoundError", "AssertionError", "JSONException", "IOException", "InterruptedException", "BadTokenException", "DeadObjectException",
+                    "RemoteServiceException", "ForegroundServiceStartNotAllowedException", "ForegroundServiceDidNotStartInTimeException", "ActivityNotFoundException", "TransactionTooLargeException", "MediaCodec.CodecException", "CodecException"}
+PLACES = re.compile(r"(legion|legion_brain|legion_door|legion_sight|keep|renew|look)\.py:\d{1,6}|[A-Z][A-Za-z]{1,15}\.java:\d{1,6}")
+SORTS = {"video": "mp4 mkv avi mov webm m4v wmv ts", "picture": "jpg jpeg png gif webp heic bmp tif tiff raw dng svg", "sound": "mp3 flac wav ogg m4a opus aac wma", "archive": "zip 7z rar tar gz xz zst", "disc or game": "iso chd cso rvz wbfs nsp xci gba nds 3ds cia bin cue pbp",
+         "app": "apk exe msi", "text or document": "txt md pdf doc docx odt xls xlsx csv ppt pptx json xml html"}
+
+SAY = {"box": "the PC", "go": "the Go", "thor": "the Thor", "phone": "the phone"}
+DAY, WALL, LETTER, VERSION = (re.compile(t) for t in (r"20\d\d-\d\d-\d\d", r"20\d\d-\d\d-\d\dT\d\d:\d\d", r"(20\d\d-\d\d-\d\d)-(\d{1,4})", r"\d{1,4}(\.\d{1,4}){1,3}"))
+
+
+def version(n):
+    """What people read, the same way as in keep.py."""
+    return f"{n // 100 + 1}.{n // 10 % 10}.{n % 10}" if n else ""
+
+
+def offset(when):
+    """How many minutes the clock on the wall is ahead of the one in Greenwich, here and then."""
+    return round((time.localtime(when).tm_gmtoff or 0) / 60)
+
+
+def wall(when, off):
+    return time.strftime("%Y-%m-%dT%H:%M", time.gmtime(when + off * 60))
+
+
+def broke_at(problem):
+    """The kind of an error and the last place of ours it went through, as "legion.py:512". Its words stay out, there may be a name in them."""
+    ours = [p for f in traceback.extract_tb(problem.__traceback__) if PLACES.fullmatch(p := f"{os.path.basename(f.filename)}:{f.lineno or 0}")]
+    return type(problem).__name__ if type(problem).__name__ in ERRORS else "", ours[-1] if ours else ""
+
+
+def never_mind(does):
+    """Whatever goes wrong with the list of what didn't work, everything else goes on."""
+    @functools.wraps(does)
+    def safely(self, *what, **about):
+        try:
+            return does(self, *what, **about)
+        except Exception as problem:
+            self.box.log(f"what didn't work: {type(problem).__name__} in line {traceback.extract_tb(problem.__traceback__)[-1].lineno}")
+    return safely
+
+
+class Failed:
+    """What didn't work on any of the devices, by day: today and the 7 days before it. The PC writes every sentence, so it says the same everywhere. Only this list and its letters are ever cleared, never a file of anybody's.
+    What goes in is a kind, a why and numbers. Names stand only in what the owner reads here, and never in the letter."""
+    DAYS, EACH, LINES, SAID, TEARS = 7, 200, 100, 2000, 6        # days before today; different lines of a device on a day; lines in a letter; letters of an answer; so many breaks in an hour are told
+
+    def __init__(self, box):
+        self.box, self.lock, self.at = box, box.lock, os.path.join(box.at, "failed")
+        self.days, self.letters, self.drafts, self.given = {}, {}, {}, {}
+        self.dirty, self.clocks, self.torn, self.ends, self.looks = set(), {}, {}, {}, {}       # days not on disk yet; how far off the devices' own clocks are; when their lines broke, and when their last question ended; looks that were told
+        self.old = False                        # the Legion on the Go is one that knows nothing of letters
+        with contextlib.suppress(OSError):      # a full disk: then it's only kept in mind
+            os.makedirs(self.at, mode=0o700, exist_ok=True)
+        what, kinds = self.read("known"), {"never": list, "later": (int, float), "ended": str, "cleared": (int, float), "heard": dict, "sent": bool, "versions": dict}
+        self.known = {"never": None, "later": 0, "ended": "", "cleared": 0, "heard": {}, "sent": False, "versions": {}, **{k: what[k] for k, kind in kinds.items() if isinstance(what.get(k), kind) and (kind not in ((int, float),) or number(what[k]))}}
+        self.known["heard"] = {h: v for h, v in self.known["heard"].items() if number(v)}
+        self.known["versions"] = {h: v for h, v in self.known["versions"].items() if isinstance(v, str) and VERSION.fullmatch(v)}
+        for n in listed(self.at):
+            if DAY.fullmatch(n[:-5]):
+                what = self.read(n[:-5]); lines = what.get("lines"); beyond = what.get("beyond")
+                self.days[n[:-5]] = {"lines": {l["id"]: l for l in map(self.fit, lines if isinstance(lines, list) else []) if l}, "beyond": {h: v for h, v in beyond.items() if h in THE and type(v) is int} if isinstance(beyond, dict) else {}}
+            elif LETTER.fullmatch(n[:-5]) and isinstance((l := self.read(n[:-5])).get("words"), str) and number(l.get("when")) and l.get("state") in ("waits", "there", "answered"):
+                a = l.get("answer"); m = LETTER.fullmatch(n[:-5])
+                self.letters[n[:-5]] = {**l, "id": n[:-5], "day": m[1], "n": int(m[2]), "seal": str(l.get("seal")), "lines": l["lines"] if type(l.get("lines")) is int else 0, "answer": a if isinstance(a, dict) and isinstance(a.get("words"), str) and number(a.get("when")) else None}
+
+    def read(self, name):
+        what = read(os.path.join(self.at, name + ".json"), {})
+        return what if isinstance(what, dict) else {}
+
+    LINE = {"id": "", "head": "", "kind": "", "why": "", "at": 0, "first": "", "last": "", "times": 1, "name": "", "said": "", "from": "", "to": "", "see": "", "size": 0, "files": 1, "folder": False, "number": 0, "error": "", "place": "", "copy": "", "of": "", "sent": False}
+
+    def fit(self, l):
+        """A line from the disk, with everything in it that belongs there, or nothing."""
+        if not isinstance(l, dict) or not all(type(l.get(k, v)) is type(v) or k == "at" and number(l.get(k)) for k, v in self.LINE.items()):
+            return None
+        l = {k: l.get(k, v) for k, v in self.LINE.items()}
+        right = l["id"] and l["head"] in ("box", "go", "thor") and l["why"] in FAULTS.get(l["kind"], ()) and WALL.fullmatch(l["first"]) and WALL.fullmatch(l["last"]) and number(l["at"]) and all(l[k] in ("", *THE) for k in ("from", "to", "see")) \
+            and l["error"] in ("", *ERRORS) and (not l["place"] or PLACES.fullmatch(l["place"])) and all(0 <= l[k] < 1 << 60 for k in ("size", "files", "number", "times"))
+        return l if right else None
+
+    # writing it down
+    @never_mind
+    def add(self, head, kind, why, at=None, off=None, times=1, id_="", same_="", **about):
+        """One more. The same in the same place on the same day is one line with a number."""
+        now = time.time(); at = min(at or now, now); off = offset(at) if off is None else off
+        l = self.fit({**self.LINE, "id": id_ or secrets.token_hex(8), "head": head, "kind": kind, "why": why, "at": at, "first": wall(at, off), "last": wall(at, off), "times": times, **about, "of": f"{kind} {why} {same_}"[:400]})
+        if not l or now - at > (self.DAYS + 1) * 86400:
+            return
+        with self.lock:
+            day = self.days.setdefault(l["first"][:10], {"lines": {}, "beyond": {}}); lines = day["lines"]
+            old = lines.get(id_) if id_ else next((o for o in lines.values() if o["head"] == head and o["of"] == l["of"]), None)
+            if old and old["head"] == head:
+                old.update(at=max(old["at"], at), last=max(old["last"], l["last"]), times=max(old["times"], times) if id_ else old["times"] + 1, copy=l["copy"], said=l["said"])
+                return self.dirty.add(l["first"][:10])
+            if old or sum(o["head"] == head for o in lines.values()) >= self.EACH:
+                day["beyond"][head] = day["beyond"].get(head, 0) + 1
+                return self.dirty.add(l["first"][:10])
+            lines[l["id"]] = l; self.dirty.add(l["first"][:10]); self.write()
+
+    def write(self):
+        """What is new, on disk. On a full one it stays here until there is room."""
+        with self.lock:
+            for day in list(self.dirty):
+                with contextlib.suppress(OSError):
+                    if day in self.days and not self.box.bye.is_set():
+                        os.makedirs(self.at, mode=0o700, exist_ok=True)
+                        keep(os.path.join(self.at, day + ".json"), {"lines": list(self.days[day]["lines"].values()), "beyond": self.days[day]["beyond"]}, safe=False)
+                    self.dirty.discard(day)
+
+    def note(self, **what):
+        with self.lock, contextlib.suppress(OSError):
+            self.known.update(what); keep(os.path.join(self.at, "known.json"), self.known, safe=False)
+
+    @never_mind
+    def broke(self, problem, head="box"):
+        error, place = broke_at(problem)
+        self.add(head, "other", "broke", error=error, place=place, same_=f"{error} {place}")
+
+    @never_mind
+    def copy(self, j):
+        """A copy that failed. Of many that began together there is one line for each reason."""
+        source, goal = split(j["from"])[0], split(j["to"])[0]
+        self.add(goal if goal in ("go", "thor") else "box", "copy", j["problem"] if j["problem"] in FAULTS["copy"] else "broken", name=shows(j["name"])[:200], said=tidy(j["words"], 300), copy=j["id"], size=max(0, j["size"]), files=max(1, j["files"]),
+                 folder=j["kind"] == "folder", same_=j["group"] or j["id"], **{"from": source, "to": goal})
+
+    @never_mind
+    def file(self, f, head, why):
+        """A file that was sent and doesn't get there. Those of one errand are one line."""
+        self.add(head if head in ("go", "thor") else "box", "copy", why, name=shows(f["name"])[:200], said=f"There was no room for it on {THE[head]}. Once there is, it comes by itself." if why == "full" and head in THE else "",
+                 size=max(0, f["size"]), same_=f["errand"] or f["id"], **{"from": f["from"] if f["from"] in THE else "", "to": head})
+
+    @never_mind
+    def errand(self, e):
+        said = e["problem"] or ""
+        self.add("box", "errand", next((why for why, sign_ in self.SIGNS if sign_ in said), "other"), name=f"\"{brief(shows(e['words']), 80)}\"", said=tidy(said, 300), same_=e["id"])
+
+    SIGNS = (("cut", "switched off in the middle"), ("long", "That took more than"), ("silent", "Claude went quiet"), ("signed", "sign in"), ("full", "disk is full"), ("handing", "handing it over broke"), ("broke", "Something in me broke"),
+             ("broke", "Something went wrong in the mother box itself"))
+
+    @never_mind
+    def fetched(self, words):
+        """Why there is no new version, as renew.py says it. That nobody can be reached is no fault."""
+        why = "full" if "disk is full" in words else "odd" if any(s in words for s in ("signature isn't ours", "isn't what was signed", "isn't whole", "larger than")) else ""
+        if why:
+            self.add("box", "update", why)
+
+    @never_mind
+    def heard(self, who, q, clock):
+        """A device asks for news. It tells its own time, whether its line has just broken, and the Go whether it knows what a letter is."""
+        if clock and who in ("go", "thor", "app"):          # not a command on the PC itself: that has the same clock
+            self.clocks[who] = (time.monotonic(), clock - time.time())
+        if who == "go":
+            self.old = q.get("post") != "1"
+        if q.get("back") and who in ("go", "thor", "app"):
+            self.tore(who)
+
+    def tore(self, who):
+        """The line of a device broke, and it is back after a moment. Once is nothing, and one that was off or asleep doesn't count."""
+        now = time.monotonic()
+        if now - self.ends.get(who, -1e9) > 120:
+            return
+        times = self.torn[who] = [t for t in self.torn.get(who, []) if now - t < 3600] + [now]
+        if len(times) >= self.TEARS:
+            self.add("thor" if who == "app" else who, "line", "tears"); self.torn[who] = times[-self.TEARS + 1:]
+
+    def take(self, who, body):
+        """What a device has written down itself. Its clock may be wrong, so what counts is how long ago it was."""
+        now, lines = body.get("now"), body.get("lines")
+        if not number(now) or not isinstance(lines, list):
+            raise No(400, "lines")
+        self.clocks[who] = (time.monotonic(), now - time.time())
+        if isinstance(v := body.get("version"), str) and VERSION.fullmatch(v) and self.known["versions"].get(who) != v:
+            self.note(versions={**self.known["versions"], who: v})
+        for l in lines[:self.EACH]:
+            if isinstance(l, dict) and l.get("kind") in ("closed", "copy", "sight", "sound", "line", "other") and isinstance(l.get("id"), str) and ID.fullmatch(l["id"]) and number(l.get("at")) and type(l.get("times")) is int and 0 < l["times"] < 1 << 30:
+                off = l["off"] if type(l.get("off")) is int and abs(l["off"]) <= 900 else None
+                error, place, see = (l.get(k) if isinstance(l.get(k), str) else "" for k in ("error", "place", "see"))
+                self.add("thor" if who == "app" else who, l["kind"], str(l.get("why")), at=time.time() - max(0, now - l["at"]), off=off, times=l["times"], id_=l["id"], error=error if error in ERRORS else "",
+                         place=place if PLACES.fullmatch(place) else "", see=see if see in THE else "", **({"name": shows(l.get("name") if isinstance(l.get("name"), str) else "")[:200], "from": "thor" if who == "app" else who, "to": "box"} if l["kind"] == "copy" else {}))
+        return {}
+
+    # what the PC looks for itself
+    @never_mind
+    def begin(self):
+        """What happened before this start: Legion broke off, or a new version didn't go in. What was there before anybody looked is old."""
+        now, stamps, wall_ = read(os.path.join(self.box.at, "updates", "now.json"), {}), [], time.strftime("%Y-%m-%d %H:%M:%S"); was = min(self.known["ended"], wall_)          # the clock may have been ahead
+        never, later = ([n for n in now["never"] if type(n) is int] if isinstance(now, dict) and isinstance(now.get("never"), list) else []), now.get("later") if isinstance(now, dict) and number(now.get("later")) else 0
+        with contextlib.suppress(OSError):
+            with open(os.path.join(self.box.at, "broke-off.txt"), "rb") as f:
+                f.seek(max(0, os.path.getsize(f.name) - 250000)); text = f.read().decode("utf-8", "replace")
+            before = 0
+            for m in re.finditer(r"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) ended with (-?\d+)\r?$", text, re.M):
+                stamps += [(m[1], int(m[2]), text[before:m.start()])] if m[1] <= wall_ else []; before = m.end()
+        if self.known["never"] is not None:
+            for n in never:
+                if n not in self.known["never"] and 0 < n < 100000:
+                    self.add("box", "update", "never", number=n, same_=str(n))
+            if later > time.time() - 3600 and later != self.known["later"]:
+                n = read(os.path.join(self.box.at, "updates", "new", "version.json"), {}); n = n.get("number") if isinstance(n, dict) else 0
+                self.add("box", "update", "later", number=n if type(n) is int and 0 < n < 100000 else 0)
+            for when, code, text in [s for s in stamps if s[0] > was][-50:]:
+                broke = "Traceback (most recent call last)" in text
+                if broke or code not in (0, 1, -1, 0xFFFFFFFF, 15, -15, -9):          # without a word and with one of these it was ended by somebody: the setup, the task manager
+                    ours = [f"{os.path.basename(p)}:{n}" for p, n in re.findall(r'^  File "([^"]+)", line (\d+)', text, re.M)]; ours = [p for p in ours if PLACES.fullmatch(p)]
+                    error = re.findall(r"^([\w.]+)(?::|\r?$)", text, re.M); error = error[-1].split(".")[-1] if broke and error else ""
+                    with contextlib.suppress(ValueError, OverflowError, OSError):
+                        self.add("box", "closed", "stuck" if code == STUCK else "broke" if broke else "crash", at=time.mktime(time.strptime(when, "%Y-%m-%d %H:%M:%S")), error=error if error in ERRORS else "", place=ours[-1] if broke and ours else "", same_=ours[-1] if broke and ours else "")
+        self.note(never=never, later=later, ended=max([was] + [s[0] for s in stamps]))
+
+    @never_mind
+    def look(self):
+        """Every few seconds: looks that ended by themselves, who is there, what goes, what isn't on disk yet."""
+        for s in list(self.box.sights.all.values()) if self.box.sights else ():
+            if s["state"] == "over" and not s["claude"] and s["id"] not in self.looks:
+                self.looks[s["id"]] = time.monotonic()
+                if s["why"] in ("broken", "unreached") and s["who"] in ("go", "app", "thor", "box"):
+                    self.add("thor" if s["who"] == "app" else s["who"], "sight", s["why"], see=s["see"], same_=s["see"])
+        self.looks = {i: t for i, t in self.looks.items() if time.monotonic() - t < 3600}
+        now, heard = time.time(), dict(self.known["heard"])
+        for h in ("go", "thor"):
+            if self.box.on(h) and self.box.linked(h) and abs(now - (heard.get(h) if number(heard.get(h)) else 0)) > 600:
+                heard[h] = round(now)
+        if heard != self.known["heard"]:
+            self.note(heard=heard)
+        self.sweep(); self.write()
+
+    def sweep(self):
+        """Old days go. That a day is old only the PC's clock says, and it may have jumped: when a device's clock agrees they all go, else one in 24 hours."""
+        now = time.time(); first = wall(now - self.DAYS * 86400, offset(now))[:10]
+        with self.lock:
+            old = sorted(d for d in self.days if d < first)
+            if old:
+                if self.known["cleared"] > now:
+                    self.note(cleared=now)
+                if not any(time.monotonic() - t < 3600 and abs(off) < 43200 for t, off in self.clocks.values()):
+                    old = old[:now - self.known["cleared"] >= 86400]
+                for d in old:
+                    gone(os.path.join(self.at, d + ".json")); del self.days[d]; self.dirty.discard(d); self.drafts.pop(d, None)
+                if old:
+                    self.note(cleared=now)
+            for i, l in list(self.letters.items()):             # one that still waits for the Go goes there, also when its day is over
+                if l["day"] not in self.days and (l["state"] != "waits" or self.box.age(l["when"]) > 60 * 86400):
+                    gone(os.path.join(self.at, i + ".json")); del self.letters[i]
+            for n in listed(self.at, ".broken"):
+                with contextlib.suppress(OSError):
+                    if self.box.age(os.path.getmtime(at := os.path.join(self.at, n)), at) > 8 * 86400:
+                        gone(at)
+
+    # reading it
+    def words(self, l):
+        """What the owner reads: what it was, what Legion did, what they can do."""
+        fill = {"on": THE[l["head"]], "see": THE.get(l["see"], "another screen"), "to": THE.get(l["to"], "that device"), "name": l["name"], "number": version(l["number"])}
+        what, did, do = (re.sub(" +", " ", t.format(**fill)) for t in FAULTS[l["kind"]][l["why"]])
+        if l["kind"] == "copy":
+            many = l["times"] > 1 and l["of"].split(" ")[-1] != l["copy"]
+            what += (" and others" if many else "") + (f", from {THE[l['from']]} to {THE[l['to']]}" if l["from"] and l["to"] else "")
+            do = do if "start it again" not in do.lower() or self.again(l) else "Copy them once more." if many else ""
+        return cap(what), l["said"] or did, do
+
+    def again(self, l):
+        """The number of a copy that can be started again. Not that of one among many: the others would stay behind."""
+        j = self.box.desk.jobs.get(l["copy"]) if l["copy"] and l["of"].split(" ")[-1] == l["copy"] else None
+        return l["copy"] if j and j["state"] in ("failed", "stopped") and (not j["store"] or os.path.exists(j["store"])) else ""
+
+    def all(self):
+        now = time.time()
+        with self.lock:
+            days = []
+            for d in sorted(self.days, reverse=True)[:self.DAYS + 1]:
+                lines, sent = sorted(self.days[d]["lines"].values(), key=lambda l: -l["at"]), self.sent(d); last = sent[0] if sent else None
+                shown_ = [{**{k: l[k] for k in ("id", "head", "at", "first", "last", "times", "kind")}, **dict(zip(("what", "did", "do"), self.words(l))), "copy": self.again(l), "new": not l["sent"]} for l in lines]
+                days.append({"day": d, "lines": shown_, "beyond": sum(self.days[d]["beyond"].values()),
+                             "letter": {"state": last["state"] if last else "", "when": last["when"] if last else None, "lines": last["lines"] if last else 0, "new": sum(not l["sent"] for l in lines), "answer": next((l["answer"] for l in sent if l["answer"]), None)}})
+            heard = {h: now if h == "box" or self.box.on(h) else self.known["heard"].get(h) for h in ("box", "go", "thor") if h == "box" or self.box.linked(h)}
+            return {"clock": now, "days": days, "heard": heard, "left": {"files": len(self.box.left), "size": sum(self.box.left), "at": self.box.at} if self.box.left else None, "first": not self.known["sent"]}
+
+    def sent(self, day):
+        """The letters of that day, newest first."""
+        return sorted((l for l in self.letters.values() if l["day"] == day), key=lambda l: -l["n"])
+
+    # the letter
+    def line(self, n, l):
+        """One line of the letter, out of numbers and the words in PLAIN alone."""
+        clock_ = lambda t: time.strftime("%I:%M %p", time.strptime(t, "%Y-%m-%dT%H:%M")).lstrip("0")
+        when = clock_(l["first"]) + (f" to {clock_(l['last'])}, {l['times']} times" if l["times"] > 1 else "")
+        about = PLAIN[l["kind"]][l["why"]]
+        if l["kind"] == "copy":
+            sort_ = next((s for s, ends in SORTS.items() if l["name"].rpartition(".")[2].lower() in ends.split()), "file")
+            thing = (f"a folder with {count(l['files'], 'file')}" if l["folder"] else f"{'an' if sort_[0] in 'aeiou' else 'a'} {sort_}") + (f", {bytes_of(l['size'])}" if l["size"] else "")
+            about = f"A copy failed: {about}. It was {thing}" + (f", from {SAY[l['from']]} to {SAY[l['to']]}" if l["from"] and l["to"] else "")
+        elif l["kind"] == "errand":
+            about = f"An errand failed: {about}"
+        elif l["kind"] == "update":
+            about = f"Update {version(l['number'])}: {about}" if l["number"] else f"An update: {about}"
+        elif l["kind"] in ("sight", "sound"):
+            about = f"The {'picture' if l['kind'] == 'sight' else 'sound'} of {SAY.get(l['see'], 'another screen')} ended: {about}"
+        code = " at ".join(filter(None, [l["error"], l["place"]]))
+        return f"{n}. {cap(SAY[l['head']])[4:]}, {when}. {cap(about)}.{f' [{code}]' if code else ''}"
+
+    def letter(self, day):
+        """What would go, whole. It sends nothing. When everything has gone already, the last one to read again."""
+        with self.lock:
+            lines = sorted((l for l in self.days.get(day, {"lines": {}})["lines"].values() if not l["sent"]), key=lambda l: (l["first"], l["id"]))
+            if not lines:
+                if sent := self.sent(day):
+                    return {"day": day, "words": sent[0]["words"], "sent": True, "lines": sent[0]["lines"]}
+                raise No(404, "nothing", "There is nothing to send for that day.")
+            versions = {"box": version(self.box.renew.number) if self.box.renew and self.box.renew.number else "", **{h: self.known["versions"].get("app" if h == "thor" else h, "") for h in ("go", "thor")}}
+            head = f"What didn't work in Legion on {time.strftime('%A, %B', at := time.strptime(day, '%Y-%m-%d'))} {at.tm_mday}, {at.tm_year}: {count(len(lines), 'line')}."
+            head += "".join(f"\nVersion on {SAY[h]}: {v}." for h, v in versions.items() if v)
+            more = f"\n\n... and {count(len(lines) - self.LINES, 'more line')} like these." if len(lines) > self.LINES else ""
+            words = head + "\n\n" + "\n".join(self.line(n, l) for n, l in enumerate(lines[:self.LINES], 1)) + more
+            seal = hashlib.sha256(f"{day}\n{words}".encode()).hexdigest()[:32]
+            self.drafts[day] = [d for d in self.drafts.get(day, []) if d[0] != seal][-4:] + [(seal, words, [l["id"] for l in lines])]
+            return {"day": day, "words": words, "seal": seal, "lines": len(lines)}
+
+    def send(self, day, seal):
+        """That one goes, just as it was read, also when one of its lines has got a higher number since. Pressed twice it still goes once."""
+        with self.lock:
+            if old := next((l for l in self.letters.values() if l["day"] == day and l["seal"] == seal), None):
+                return {"state": old["state"]}
+            lines, draft = self.days.get(day, {"lines": {}})["lines"], next((d for d in self.drafts.get(day, []) if d[0] == seal), None)
+            if not draft and self.known["sent"] and any(not l["sent"] for l in lines.values()) and self.letter(day)["seal"] == seal:
+                draft = self.drafts[day][-1]
+            if not draft or not all(i in lines and not lines[i]["sent"] for i in draft[2]):
+                raise No(409, "changed", "Something new came in between. Read it once more, then send it.")
+            if not self.box.linked("go"):
+                raise No(409, "nobody", "Your Go isn't linked with this PC, so there is nobody to send it to.")
+            if self.box.on("go") and self.old:
+                raise No(409, "old", "Legion on your Go is too old for this. It works after its next update.")
+            n = 1 + max((l["n"] for l in self.sent(day)), default=0); id_ = f"{day}-{n}"
+            letter = {"id": id_, "day": day, "n": n, "when": time.time(), "words": draft[1], "seal": seal, "lines": len(draft[2]), "state": "waits", "answer": None}
+            os.makedirs(self.at, mode=0o700, exist_ok=True); keep(os.path.join(self.at, id_ + ".json"), letter)          # before anything counts as sent
+            self.letters[id_] = letter
+            for i in draft[2]:
+                lines[i]["sent"] = True
+            self.dirty.add(day); self.write(); self.note(sent=True); self.drafts.pop(day, None)
+            self.box.news.notify_all()
+            return {"state": "waits"}
+
+    def due(self):
+        """Letters the Go doesn't have yet. Each is given once a minute at most, in case it can't be put down there."""
+        return [l for i, l in self.letters.items() if l["state"] == "waits" and time.monotonic() - self.given.get(i, -1e9) > 60]
+
+    def give(self):
+        out = [{k: l[k] for k in ("id", "day", "n", "when", "words")} for l in self.due()[:3]]
+        self.given.update({l["id"]: time.monotonic() for l in out})
+        return {"post": out} if out else {}
+
+    def posted(self, body):
+        """The Go has them, or there is an answer. That is a text to be shown and nothing else."""
+        with self.lock:
+            for i in body.get("there") if isinstance(body.get("there"), list) else []:
+                if isinstance(i, str) and i in self.letters and self.letters[i]["state"] == "waits":
+                    self.change(i, state="there")
+            if isinstance(a := body.get("answer"), dict) and isinstance(i := a.get("id"), str) and i in self.letters and (words := tidy(a.get("words"), self.SAID)):
+                self.change(i, state="answered", answer={"when": min(a["when"], time.time()) if number(a.get("when")) and a["when"] > 0 else time.time(), "words": words})
+        return {}
+
+    def change(self, id_, **what):
+        self.letters[id_] = {**self.letters[id_], **what}
+        keep(os.path.join(self.at, id_ + ".json"), self.letters[id_])
+
+
 class One:
     """There is only one Naberius. Who has him now, and the tear in the air when something goes from one device to another: both ends open it at the same moment, by the PC's clock.
     Only those that know what to do with it (one=1) hear of it. Nothing of it is stored or logged: after a restart nobody has him, and then everybody shows him."""
@@ -3432,6 +3838,7 @@ class Box:
         self.files, self.errands = {i: f for i, f in old("files", self.FILE).items() if self.sound(f)}, old("errands", self.ERRAND)
         for e in self.errands.values():
             e["to"] = e["to"] or [e["from"]]
+        self.failed = Failed(self)
         self.one, self.desk = One(self), Desk(self)
         for n in listed(os.path.join(at, "files"), ".land"):        # it went off in the middle of that
             with contextlib.suppress(OSError, KeyError, TypeError, AttributeError):
@@ -3447,6 +3854,7 @@ class Box:
                 e["cut"] += 1
                 if e["cut"] > 1:
                     e.update(state="failed", to=[e["from"]], ended=time.time(), problem="The mother box was switched off in the middle of this twice, so I stopped. Give it to me again if you still want it.")
+                    self.failed.errand(e)
                 else:
                     e.update(state="waiting", again=True)
                 self.save(e)
@@ -3463,6 +3871,10 @@ class Box:
             with open(at, "a", encoding="utf-8", errors="replace") as f:
                 f.write(time.strftime("%Y-%m-%d %H:%M:%S ") + words.rstrip() + "\n")
 
+    def broke(self, words=""):
+        """Something in here broke that nobody thought of. The log gets all of it, the list of what didn't work only what and where."""
+        self.log(words or traceback.format_exc()); self.failed.broke(sys.exc_info()[1])
+
     def save(self, e, must=False):
         """On disk first. When the disk is full the work goes on, and it is written later."""
         if self.bye.is_set():
@@ -3477,7 +3889,9 @@ class Box:
 
     def change(self, e, loud=True, **what):
         with self.news:
-            e.update(what); self.turn += 1; e["turn"] = self.turn
+            before = e["state"]; e.update(what); self.turn += 1; e["turn"] = self.turn
+            if e["state"] == "failed" != before:
+                self.failed.errand(e)
             if loud:
                 e["loud"] = self.turn; self.save(e)
             self.news.notify_all()
@@ -3543,6 +3957,8 @@ class Box:
                     if f["own"]:
                         gone(f["path"])
                     self.moved(f, gone=True)
+                    for head in left:
+                        self.failed.file(f, head, "late")
                 if age(f["made"]) > 70 * 86400 or f.get("errand") and f["errand"] not in self.errands or not f.get("errand") and not left and age(max(f["made"], f["sent"])) > 86400:
                     if f.get("own"):
                         gone(f["path"])
@@ -3793,13 +4209,13 @@ class Box:
             self.log(traceback.format_exc())
             out = {"ok": False, "problem": "The mother box's disk is full." if problem.errno == errno.ENOSPC else "Something on the mother box didn't work, so I couldn't start."}
         except Exception:
-            self.log(traceback.format_exc())
+            self.broke()
             out = {"ok": False, "problem": "Something in me broke on the mother box. Try it once more."}
         try:
             if not self.bye.is_set():
                 self.finish(e, out)
         except Exception:
-            self.log(traceback.format_exc())
+            self.broke()
             self.change(e, state="failed", ended=time.time(), question=None, doing="", problem="The work is done, but handing it over broke. It is on the mother box, in " + self.lands + ".")
         with self.lock:
             self.running.pop(e["id"], None); self.stopping.discard(e["id"])
@@ -3955,7 +4371,8 @@ class Box:
         if number("v") not in (None, V):
             raise No(426, "version", "The mother box needs an update. Run Legion's setup on the PC again." if number("v") > V else "Naberius here is older than the one on the mother box. Update this device.")
         end, now, ticket = time.monotonic() + (0 if q.get("quick") else hold), time.time(), object()
-        one = self.one.knows(who, q)
+        one, post = self.one.knows(who, q), who == "go" and q.get("post") == "1"
+        self.failed.heard(who, q, number("clock"))
         with self.news, self.one.line((who, False), one):
             self.info[who] = {**{k: v for k, v in self.info.get(who, {}).items() if k == "ms"}, **{k: v for k, most in (("battery", 100), ("free", 10 ** 6)) if (v := number(k)) is not None and v <= most}}         # in GB
             away, before = not self.desk.there(who), self.desk.state(who)[0] if who in ("go", "thor") else ""
@@ -3983,7 +4400,7 @@ class Box:
                     left = end - time.monotonic()
                     fresh = any(e["turn" if live else "loud"] > after for e in self.errands.values()) or any(t > after for t in self.poured.values()) \
                         or any(f["turn"] > after and (head in f["to"] and (head not in f["took"] or who == "phone") or head == f["from"]) for f in self.files.values()) \
-                        or jobs() or app and ("ledger" in q and number("ledger") != self.desk.book.turn or max(self.renewed, self.came) > after) or self.sights and self.sights.due(who)
+                        or jobs() or app and ("ledger" in q and number("ledger") != self.desk.book.turn or max(self.renewed, self.came) > after) or self.sights and self.sights.due(who) or post and bool(self.failed.due())
                     if fresh or one and self.one.due(who, after) or not after or left <= 0 or ticket not in self.polls[who] or (wakes := looked()):
                         break
                     if gone and gone():         # its Legion was ended, or this line is an old one: soon it counts as off, not after more than a minute
@@ -3995,8 +4412,9 @@ class Box:
                 return {"v": V, "of": self.of, "now": self.turn, "wake": {"mac": self.settings.get("mac", ""), "lan": "" if self.alone else way("192.0.2.1")}, "errands": [self.view(e) for e in self.errands.values() if e["turn"] > after and recent(e)],
                         "files": [self.shown(f) for f in self.files.values() if head in f["to"] and (head not in f["took"] or who == "phone" and f["turn"] > after > 0) and not f["gone"] and not (who == "app" and (self.desk.there("thor") or time.monotonic() - self.tried.get(f["id"], -1e9) < REST))],
                         "sent": [self.shown(f) for f in self.files.values() if f["from"] == head and f["turn"] > after], "vessel": vessel, "heads": self.heads(), "lands": self.lands, **self.desk.also(who, q, after, wakes, live), **(self.one.give(who, after) if one else {}),
-                        **({"fresh": self.renew.about()["number"]} if app and self.renew else {}), **(self.sights.give(who) if self.sights and ticket in self.polls[who] else {})}
+                        **({"fresh": self.renew.about()["number"]} if app and self.renew else {}), **(self.sights.give(who) if self.sights and ticket in self.polls[who] else {}), **(self.failed.give() if post and ticket in self.polls[who] else {})}
             finally:
+                self.failed.ends[who] = time.monotonic()
                 if ticket in self.polls[who]:
                     self.polls[who].remove(ticket); self.last[who] = time.monotonic() - lost
 
@@ -4038,6 +4456,7 @@ class Box:
                     for o in more:
                         self.moved(o, False, stuck={**o["stuck"], head: why}, short={**o["short"], **short})
                     self.moved(f, stuck={**f["stuck"], head: why}, short={**f["short"], **short})
+                    self.failed.file(f, head, "full" if why == "full" else "broken")
                 elif head not in f["took"]:
                     with contextlib.suppress(No):
                         if body.get("at") and split(body["at"])[0] == head:             # for the Ledger
@@ -4214,6 +4633,7 @@ class Box:
         threading.Thread(target=ear.serve_forever, kwargs={"poll_interval": 5 if not self.alone else .05}, daemon=True).start()
 
     def start(self):
+        self.failed.begin()
         self.hark("127.0.0.1", self.ears["127.0.0.1"]); self.log("ready")
         self.listen(); self.next()
         self.desk.porter.take(self.desk.fetch("box"))
@@ -4260,7 +4680,7 @@ class Box:
             if WINDOWS:                         # or it falls asleep in the middle, since nobody touches it
                 import ctypes
                 ctypes.windll.kernel32.SetThreadExecutionState(0x80000001 if self.busy() else 0x80000000)
-            self.listen(); self.next()
+            self.listen(); self.next(); self.failed.look()
             with self.lock:
                 for e in [self.errands[i] for i in self.unsaved if i in self.errands]:
                     self.save(e)
@@ -4329,7 +4749,7 @@ class Ears(http.server.ThreadingHTTPServer):
 
     def handle_error(self, request, address):
         if not isinstance(sys.exc_info()[1], OSError):
-            self.box.log(traceback.format_exc())
+            self.box.broke()
 
     def shut(self):
         self.shutdown(); self.server_close()
@@ -4397,7 +4817,7 @@ class Ear(http.server.BaseHTTPRequestHandler):
                 self.box.log(traceback.format_exc() if not self.path.startswith("/look") else f"looking: {type(problem).__name__} {problem.errno}")
                 self.answer(507 if problem.errno == errno.ENOSPC else 500, {"problem": "full" if problem.errno == errno.ENOSPC else "broken", "words": "The mother box's disk is full." if problem.errno == errno.ENOSPC else "Something on the mother box didn't work."})
             except Exception as problem:
-                self.box.log(traceback.format_exc() if not self.path.startswith("/look") else f"looking: {type(problem).__name__} in line {traceback.extract_tb(problem.__traceback__)[-1].lineno}")
+                self.box.broke("" if not self.path.startswith("/look") else f"looking: {type(problem).__name__} in line {traceback.extract_tb(problem.__traceback__)[-1].lineno}")
                 self.answer(500, {"problem": "broken", "words": "Something on the mother box didn't work."})
         except (ConnectionError, TimeoutError):
             self.close_connection = True        # nobody is listening any more
@@ -4573,6 +4993,14 @@ class Ear(http.server.BaseHTTPRequestHandler):
                 return box.unpair(body.get("head"), head != "box")
             if part == ["pair"] and head == "box":
                 return box.pair()
+            if part == ["failed"] and self.who in ("go", "thor", "app"):
+                return box.failed.take(self.who, body)
+            if part == ["failed", "letter"] or part == ["failed", "send"]:
+                if not isinstance(body.get("day"), str) or not DAY.fullmatch(body["day"]):
+                    raise No(400, "day")
+                return box.failed.letter(body["day"]) if part[1] == "letter" else box.failed.send(body["day"], str(body.get("seal") or ""))
+            if part == ["failed", "post"] and self.who == "go":
+                return box.failed.posted(body)
             if part == ["renew"] and self.who in ("app", "box") and box.renew:
                 return box.renew.wish(body["wish"]) if self.who == "box" and "wish" in body else box.renew.ask(self.who)
         else:
@@ -4586,6 +5014,8 @@ class Ear(http.server.BaseHTTPRequestHandler):
                 return {"notes": box.vessel.alive()}
             if part == ["heads"]:
                 return {"heads": box.heads()}
+            if part == ["failed"]:
+                return box.failed.all()
             if part == ["app"] and self.who == "app" and box.renew:
                 return box.renew.about()
         raise No(404, "nothing")
