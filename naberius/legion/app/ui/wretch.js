@@ -58,22 +58,25 @@ const face = (s, neck, k, deg, {eye, jaw, ears = 1, hurt = 0}) => { head(s, SHOT
 export function wretch({lean = 0, curl = 0, long = 1, neck = 12, bow = 0, nod = 6, jaw = 6, eye = "wild", ears = 1, wingN = [128, 104, 1, 1], wingF = [96, 70, .9, .9], armN = [-58, -14], armF = [-30, 6], legN = [-70, -30], legF = [-95, -60], hole = 0, beat = 0, cold = false, hurt = 0, bare = false, size = 1, flat = 0, off_ = false, sunk = 0, ribs = 0, empty = false, grab = false, head = 0} = {}) {
   const s = new Sheet(330, 300, 165, 150), h = hand(s, SHOT, [0, 0], size), z = p => [p[0] * size, p[1] * size], S = spine({lean, curl, long, flat, sunk}), dn = S.a(.95) + 90
   //   head: 1 only the head and its neck, for what hangs behind it
+  // empty: only its skin is left. The limbs are thin and hang where they fall, and the fur of its back lies in folds
+  const lank = (_, h, l, w0, w1, a, claws) => { s.group(() => h.l("F0", l, 4.4, 3, 3), RIM, -2); h.l("F1", l, 1.8, 3, 1); paw(h, l[2], a, claws, .9) }, part = empty ? lank : limb
   if (head !== 1) {
   if (!bare) wing(s, h, S.q(.12, -4), S.q(.66, -8), lean, wingF, true)
-  limb(s, h, bones(S.q(.16, 6), lean, armF, 11, 12), 7, 4, lean + armF[1], [-34, 0, 34], true); limb(s, h, bones(S.q(.86, 4), dn, legF, 12, 12), 9, 4.4, dn + legF[1] + 20, [-36, -4, 28], true)
+  part(s, h, bones(S.q(.16, 6), lean, armF, 11, 12), 7, 4, lean + armF[1], [-34, 0, 34], true); part(s, h, bones(S.q(.86, 4), dn, legF, 12, 12), 9, 4.4, dn + legF[1] + 20, [-36, -4, 28], true)
   if (!bare) wing(s, h, S.q(.12, -8), S.q(.62, -12), lean, wingN, false)
   s.group(() => h.p("F1", [...edge(S, 1, .92, 3.4, 7, 5), S.q(1, 0), ...edge(S, -1, .92, 3.4, 7, 9).reverse()], 0), RIM, 0)
   h.p("F0", [...edge(S, -1, .9, 1.4, 7, 9), ...edge(S, -1, .42, 3, 6, 2).reverse()], 0); h.p("F2", [...edge(S, 1, .86, 1.6, 7, 5).slice(0, 13), ...edge(S, 1, .34, 3, 5, 4).slice(0, 10).reverse()], 0)
   for (let i = 0; i < ribs; i++) { const v = .22 + .1 * i, w = S.wide(v, 1); h.l("K", [S.q(v + .03, w * .8), S.q(v + .06, w * .3), S.q(v + .03, -w * .2)], 1.4, 4); h.l("F3", [S.q(v, w * .84), S.q(v + .03, w * .3), S.q(v, -w * .2)], 1.6, 4, 1) }          // its ribs under the hide, as many as it still has
+  if (empty) for (const [v, u, e] of [[.24, .1, -.04], [.4, -.04, .05], [.55, .06, -.03], [.7, 0, .04]]) h.l("K", [S.q(v, S.wide(v, 1) + 1), S.q(v + e, -S.wide(v, -1) * .4), S.q(v + u * .4, -S.wide(v, -1))], 1.2, 3)
   if (hole) holed(s, z(S.q(MID + .02, 2)), -lean, .72 * hole * size, beat, cold)
-  limb(s, h, bones(S.q(.84, 0), dn, legN, 14, 13), 10 - 3 * flat, 4.6, dn + legN[1] + 20, [-38, -4, 30], false)
+  part(s, h, bones(S.q(.84, 0), dn, legN, 14, 13), 10 - 3 * flat, 4.6, dn + legN[1] + 20, [-38, -4, 30], false)
   }
   // the neck, and the head on it. off_: it isn't there any more, only the torn end of its coat
   if (off_) { const q = S.q(.02, 2), l = [[-7, -5], [-3, 0], [-8, 3], [-2, 5], [-6, 9], [3, 8], [6, 0], [3, -7]].map(([a, b]) => [q[0] + a, q[1] + b * .8]); h.p("K", l.map(([a, b]) => [q[0] + (a - q[0]) * 1.24, q[1] + (b - q[1]) * 1.24]), 0); h.p("H1", l, 0) } else {
   const top = S.q(.05, 3), N = off(top, S.a(0) + 180 - 34 - bow, neck); s.group(() => { h.l("F1", [S.q(.12, 1), top, N], 17, 4, 15) }, 0); h.l("F2", [S.q(.12, 5), off(top, S.a(0) + 90, 3), off(N, S.a(0) + 90, 3)], 7, 4, 6)
   face(s, z(N), .308 * size, nod - lean, {eye, jaw, ears, hurt}) }
   if (head === 1) return inked(s)
-  if (armN && empty) { const l = bones(S.q(.15, 6), lean, armN, 13, 13); s.group(() => h.l("F0", l, 4, 3, 3), RIM, -2); h.l("F1", l, 1.6, 3, 1); paw(h, l[2], lean + armN[1] - 20, [-30, 0, 26]) } else if (armN) limb(s, h, bones(S.q(.15, 9 * (1 - .7 * flat)), lean, armN, 12, 12), 8, 4.4, lean + armN[1], grab ? [] : [-38, -4, 30], false)
+  if (armN && empty) part(s, h, bones(S.q(.15, 6), lean, armN, 13, 13), 0, 0, lean + armN[1] - 20, [-30, 0, 26]); else if (armN) part(s, h, bones(S.q(.15, 9 * (1 - .7 * flat)), lean, armN, 12, 12), 8, 4.4, lean + armN[1], grab ? [] : [-38, -4, 30], false)
   return inked(s)
 }
 // ---- its blood. A rope through all the places it has just been, thick in front, and behind it runs thin and tears
