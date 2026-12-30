@@ -1,6 +1,7 @@
 // It bites into the stone, the stone breaks and bleeds, and the blood climbs. While his other hand goes back to the book and he raises it before him, the stone comes up out of its throat; its jaws snap shut on it. Three cracks, then it bleeds, over its brow and up the blade.
 // The blood winds round the steel like a whip and won't lie down. Then it's drawn in, loop by loop from the guard to the point: that's the thread in the groove, and on it the signs light up
-import {BACK, way, JOINTS} from "./wring.js"
+import {BACK, way} from "./wring.js"
+import {JOINTS} from "./grow.js"
 import {splits} from "./change.js"
 const mix = (a, b, k) => Array.isArray(a) ? a.map((v, i) => mix(v, b[i], k)) : a + (b - a) * k, ease = k => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k) }
 // The picture in which it bites, when he begins to raise it and when he has it up; the blood: from when to when it climbs, whirls and is drawn in
