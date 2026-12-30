@@ -149,10 +149,10 @@ const FACE = [
   "..####eEe##Qo##eEe#r...",
   "...o###eo#n#n#oe##r....",
   "...ro##Q##n##n##Q#r....",
-  "....rBBBddddddBBBr.....",
-  ".....BBBn.dddd.BBb.....",
-  "......BBn..dd..Bb......",
-  "......bB.......B.......",
+  "....rrBBddddddBBrr.....",
+  "......BBn.dddd.Bb......",
+  "......bB...dd..b.......",
+  ".......B...............",
   ".......B...............",
   ".......b..............."]
 // The same head when it pulls: mouth torn open, the lower jaw hanging, and when it has been torn back: ears flat, eyes shut to slits, teeth deeper in the stone
@@ -169,10 +169,10 @@ const CRY = [
   "..#o#eeoQ##Qo#QooeEr...",
   "..#o##eEEe#Qo#eEEe#r...",
   "..######ee#n#n#ee##r...",
-  "...o##BBr#n##n##BBr....",
-  "...o##BBBdddddddBBr....",
-  "....r#BBddddddddBbr....",
-  "....ro.Bddddddd.B#r....",
+  "...o##BBr#n##n#rBBr....",
+  "...o##BBddddddddBbr....",
+  "....r#bBdddddddd.b#....",
+  "....ro.Bddddddddd#r....",
   "....r#W.ddRRRRdd.Wr....",
   ".....roW.dRRRRd.Wr.....",
   ".....r#W..RRRR.#Wr.....",
@@ -190,15 +190,15 @@ const TORN = [
   "..#o##eee##Qo##eee#r...",
   "..#o#ee#oo#n#n#oo#mr...",
   "...o##QQ##n#n##QQ#r....",
-  "...ro#BBB#dnnd#BBr.....",
-  "....rrBBBdddddBBBr.....",
-  "......BBB.dddd.BBb.....",
-  "......bBB..dd..Bb......",
-  ".......BB......B.......",
-  ".......bB..............",
+  "...ro#BBr#dnnd#BBr.....",
+  "....rrBBdddddddBBr.....",
+  "......BBB.dddd.Bb......",
+  "......bBB..dd..b.......",
+  ".......BB..............",
+  "........B..............",
   "........b.............."]
 const CALM = FACE.map((r, i) => ({11: "..#o#mmoo#Qoo#ooommr...", 12: "..####mmm##Qo##mmm#r...", 13: "...o###oo#n#n#oo##r...."})[i] || r), WIDE = FACE.map((r, i) => ({10: "..#oee#QQ##Qo#QQoeer...", 11: "..#oeEEoo#Qoo#oooEEr...", 12: "..###eEEe##Qo##eEEer...", 13: "...o###ee#n#n#ee##r...."})[i] || r), HURT = FACE.map((r, i) => ({0: ".......................", 1: ".......................", 2: ".......................", 3: "rrr.................rrr", 4: "rodPrr...........rrPdor", 5: ".ro#dPr.........rPd##r.", 6: ".ro##ddPr......rPdd##r.", 7: "..ro##ddPr....rPd###r..", 8: "..ro##Q#PonnooP#Q##r...", 9: "..ro#QQo#Qn#Q#oQQo#r...", 10: "..#oQQ###e#Qo#e##QQr...", 11: "..#o##eee##Qo##eee#r...", 12: "..###ee#oo#Qo#oo#e#r..."})[i] || r)
-const LOOK = {B: [M.bone, 3], b: [M.bone, .6], Q: [M.batRim, -2], m: [M.eye, -.5], R: [M.eye, -2], T: [M.dark, 0], s: [M.eye, 1], w: [M.white, .4], "#": [M.pelt, .4], o: [M.pelt, 2.4], r: [M.batRim, .4], p: [M.batEar, .4], P: [M.batEar, -1.4], e: [M.eye, 1], E: [M.eye, 3], n: [M.dark, 0], d: [M.dark, 0], W: [M.white, 1.6]}
+const LOOK = {B: [M.bone, 1.6], b: [M.bone, -.2], Q: [M.batRim, -2], m: [M.eye, -.5], R: [M.eye, -2], T: [M.dark, 0], s: [M.eye, 1], w: [M.white, .4], "#": [M.pelt, .4], o: [M.pelt, 2.4], r: [M.batRim, .4], p: [M.batEar, .4], P: [M.batEar, -1.4], e: [M.eye, 1], E: [M.eye, 3], n: [M.dark, 0], d: [M.dark, 0], W: [M.white, 1.6]}
 // Its wing, hung up in the bend by the claw of its thumb, the lit stone behind it. As with a real one before a lamp: the light sits in the skin where the lamp is nearest and dies away to the edge, the finger bones
 // come out of one point, thin and dark, and between their tips the edge hangs in. The digits are how much light comes through (glow moves them all), k and K its bones, c the claws. It never covers a dot of the old claw
 const WING = [
