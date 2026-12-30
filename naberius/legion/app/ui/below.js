@@ -11,7 +11,7 @@ import * as A from "./away.js"
 import {Ear} from "./heard.js"
 import {Hands} from "./hands.js"
 import {Whims} from "./quirks.js"
-import {APART, FIRST, LATER, SLEEP} from "./pace.js"
+import {APART, FIRST, LATER, SLEEP, TONIGHT} from "./pace.js"
 import {Rings} from "./rings.js"
 import {Opening} from "./opening.js"
 import {slip, tries} from "./dom.js"
@@ -19,6 +19,7 @@ import {has} from "./has.js"
 import {matches} from "./fused.js"
 import {calendar} from "./calendar.js"
 import {Evening} from "./evening.js"
+import {WAIT} from "./ahead.js"
 const back = function* (l) { yield 12; yield* E.takesUp(l); yield* E.resumes(l) }          // he sits for a moment, takes his book up again and reads on
 const PLACE = {box: "box", go: "go", thor: "thor", app: "thor"}, over = j => /done|failed|stopped/.test(j.state)
 // How far the files of one letter are together, 0 to 1. null: nothing of it moves any more, and not everything arrived.
@@ -52,7 +53,7 @@ export class Cave {
     this.hands = new Hands(this.root); if (this.felt) this.hands.feels(this.felt); this.hands.covers = on => this.covers(on); this.hands.onSound = (...a) => this.ear.says(...a)
     Shell.onCopy = j => this.copy(j); Shell.onForgot = ids => { for (const id of ids || []) this.jobs.delete(id) }; Shell.onTell = (w, when) => this.told(w, when); Shell.onNews = n => { this.heard?.(n); has.heard(n); this.wakes() }; Shell.onHe = h => this.he(h); Shell.onState = () => {}
     Shell.onSense = s => { this.felt = s; this.hands?.feels(s); const was = this.heat; this.heat = s.heat || 0; if (was > 1 && this.heat < 2) this.rested = Shell.clock() + 1000 * APART; if (this.life) this.life.hot = this.heat; this.low = !!s.saver || !s.plugged && s.battery != null && s.battery < 16 }; Shell.sense?.(true)
-    Shell.onTight = () => this.lets(600e3)
+    Shell.onTight = () => { this.evening?.forgets(); this.lets(600e3) }
     const on = s => /^(on|again)$/.test(s?.state), looks = s => { if (on(this.look) && !on(s)) calendar.streamed(); this.look = s; if (!this.opening.sees(s)) this.sights() }; Shell.onSight = looks; Shell.onNumbers = n => this.hands.numbers(n); Shell.onKeyboard = k => { if (!this.opening.touched()) this.hands.types(k) }; if (Shell.sight) looks(Shell.sight())
   }
   // The hands for the other screen, as it is just now. While he opens it they wait (opening.js)
@@ -80,20 +81,22 @@ export class Cave {
   free(warm) { return this.idle(warm) && Shell.clock() >= (this.rested || 0) }
   // He reads, and when it has been long enough he gets up: to the shelf, about the room. until: when that is, by the shell's clock. He waits until what he'll look like is painted.
   // First his book is painted for later. Then his next round and his next habit, whichever comes sooner
+  // big: his big scene may come today. Then it is what he gets up for, and comes as soon as it's painted and he has read a little, so nothing else is painted before it
   reads() {
-    const l = this.life, w = this.whims, now = Shell.clock(); if (this.busy && !l.quirk || l.asleep || l.dozes || l.s.away) { this.until = 0; return }
-    this.until ||= now + 1000 * l.between(...(this.walked ? LATER : FIRST)); if (!this.idle()) return; const round = l.plan == null || this.drawn !== l.plan
-    if (!this.ahead) { const habit = w && w.made !== this.stage; if (w && w.book !== this.stage) this.ahead = w.books(this.stage); else if ((this.ahead = this.opening.wants(this.stage))) { /* next is what he does when another screen opens: nobody knows when that is */ } else if ((this.ahead = this.evening.wants(this.stage))) { /* then his big scene, if it may come today */ } else if (habit && (!round || now + 1000 * w.left / RATE < this.until)) this.ahead = w.makes(this.stage); else if (round) this.ahead = this.rounds() }
-    if (now > this.until && !round && this.free()) this.roams()
+    const l = this.life, w = this.whims, now = Shell.clock(), big = this.evening.due; if (this.busy && !l.quirk || l.asleep || l.dozes || l.s.away) { this.until = 0; return }
+    if (big !== !!this.big) { this.big = big; this.until = 0; if (big) this.ahead = null }          // whatever is painted just now can wait
+    this.until ||= now + 1000 * l.between(...(big ? TONIGHT : this.walked ? LATER : FIRST)); if (!this.idle()) return; const round = big ? !this.evening.ready : l.plan == null || this.drawn !== l.plan
+    if (!this.ahead) { const habit = w && w.made !== this.stage; if (w && w.book !== this.stage) this.ahead = w.books(this.stage); else if (big && round) this.ahead = this.evening.wants(this.stage); else if ((this.ahead = this.opening.wants(this.stage))) { /* next is what he does when another screen opens: nobody knows when that is */ } else if (big) { /* nothing but that */ } else if (habit && (!round || now + 1000 * w.left / RATE < this.until)) this.ahead = w.makes(this.stage); else if (round) this.ahead = this.rounds() }
+    if (now > this.until && !round && this.free() && (!big || this.evening.may())) this.roams(big)
   }
   *rounds() { const l = this.life, plan = l.plan ??= Math.floor(l.rand() * 1e9); try { yield* makes(this.stage, l) } finally { this.drawn = plan } }
-  roams() { const me = this; this.walked = true; this.own(function* (l, o) { try { yield* about(l, o) } finally { me.says(); me.stage?.over(); if (me.whims) me.whims.made = null } }) }
+  roams(ring = false) { const me = this; this.walked ||= !ring; this.own(function* (l, o) { try { yield* about(l, {...o, ring}) } finally { me.says(); me.stage?.over(); if (me.whims) me.whims.made = null } }) }
   // Something of his own, make(life, {called}): called() says that somebody wants him, and then he's back in his chair within a second
   own(make) { const l = this.life; this.act(() => make(l, {called: () => !!this.asked || !!l.called || this.plays.length > 0})) }
   // What was painted for later is let go. pause: and so many milliseconds nothing is painted for later either, because the device needs its memory for something else. So he stays in his chair and reads
   lets(pause = 0) { this.stage?.lets(); this.ahead = this.drawn = null; if (this.opening) this.opening.made = null; if (this.evening) this.evening.made = null; if (this.whims) this.whims.made = this.whims.book = null; if (pause) this.tight = Shell.clock() + pause }
-  // What he'll need for it is drawn beforehand, a bite at a time and between two pictures: the files above may share this thread, and a coat drawn in the middle of a step would hold up their list. While that moves nothing is drawn at all
-  bites() { if (!this.idle() || this.opening.near) return; if (Shell.clock() < (this.still || 0)) { this.waited = (this.waited || 0) + 1; return } this.stage.start(); const t = performance.now(); try { do { if (this.ahead.next().done) { this.ahead = null; return } } while (performance.now() - t < 3) } catch (e) { this.ahead = null; slip(e) } }
+  // What he'll need for it is drawn beforehand, a bite at a time and between two pictures, a larger one when it's for his big scene: the files above may share this thread, and a coat drawn in the middle of a step would hold up their list. While that moves nothing is drawn at all
+  bites() { if (!this.idle() || this.opening.near) return; if (Shell.clock() < (this.still || 0)) { this.waited = (this.waited || 0) + 1; return } this.stage.start(); const t = performance.now(); try { do { const r = this.ahead.next(); if (r.done) { this.ahead = null; return } if (r.value === WAIT) return } while (performance.now() - t < (this.big ? 8 : 3)) } catch (e) { this.ahead = null; slip(e) } }
   paint() { if (this.stage && this.life) { draw(this.stage, this.life.state); this.rings?.says(this.stage, this.life) } }
   // One play after the other. Whatever is asked for meanwhile waits its turn.
   // If one has a mistake in it, that goes into the log, he sits in his chair as if nothing had been (or it's empty, if he's called away), and the next one comes
