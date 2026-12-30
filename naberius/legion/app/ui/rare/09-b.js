@@ -54,6 +54,8 @@ function from_behind({low = 0, looks = 0} = {}) {
 const ODD = [[{go: 0}, {go: 1}, {go: 0, low: 1}], [{}, {low: 1}, {looks: 1}, {looks: -1}]], odd = (k, o) => zoomed(BIG, () => (k ? from_behind(o) : sideways(o))).trimmed()
 export const COOKS = [{}, {a: .7, b: -.3}, {a: -.3, b: .7}, {a: .5, b: .5, low: 1}, {a: .5, b: .5, low: .8, blink: 1}, {look: 1, lean: 1.6, b: .5}, {look: -1, lean: -1.6, a: .5}, {a: .3, b: -.2, mouth: .8}]
 // The pot: it hangs together out of one plate, black outside, with a rim one could sit on. 0,0 is the ground under its middle
+// What is scratched into the plate: his three heads, the one in the middle from the front, the others looking away from it
+const WHOSE = [".....#.....#.....", ".....##...##.....", "...#.#######.#...", "..##.#######.##..", ".###.#.###.#.###.", "####.#######.####", "##.#..#####..#.##", "...#..#####..#...", "..##...###...##..", ".......###.......", "........#........"]
 export const POT = {w: 41, rim: -58, high: 50}
 function pot(boil) {
   const s = new Sheet(120, 90, 60, 78), {w, rim} = POT
@@ -112,7 +114,7 @@ function* hide() {
   for (const [at, z] of [[2, .3], [7, .5], [16, .72], [29, .9], [46, 1], [63, 1], [80, 1], [97, 1]]) { const x = E + at, y = y0 + 15 + sag(x) + rise(x); if (x < w + 5) s.group(() => s.poly([[x - 5 * z, y], [x, y - 5], [x + 5 * z, y], [x, y + 5]], M.iron, {puff: 5, lift: .2 - (at < 4 ? 2.6 : at < 9 ? 1.4 : at < 18 ? .5 : 0)}), M.dark, 0) }          // the studs come closer together, and the last is only half a one
   const X = E + 31, Y = y0 + 33 + sag(X); s.group(() => s.line(Array.from({length: 15}, (_, i) => [X + 6 * Math.cos(i * Math.PI / 7), Y + 3 + 6 * Math.sin(i * Math.PI / 7)]), 2.6, M.iron, {lift: .6}), M.dark, 0)
   s.group(() => s.poly(smooth([[X - 14, Y + 22], [X - 10, Y + 11], [X, Y + 7.6], [X + 10, Y + 11], [X + 14, Y + 22], [X + 10, Y + 33], [X, Y + 37], [X - 10, Y + 33]], 4), M.gold, {puff: 3, lift: -.5}), M.dark, 0)
-  s.line(Array.from({length: 21}, (_, i) => [X + 9.6 * Math.cos(i * Math.PI / 10), Y + 22 + 9.6 * Math.sin(i * Math.PI / 10)]), 1, M.dark, {flat: true}); for (const [p, q] of [[[-6, -4], [6, -4]], [[0, -7], [0, 7]], [[-5, 5], [0, 1]], [[5, 5], [0, 1]]]) s.line([[X + p[0], Y + 22 + p[1]], [X + q[0], Y + 22 + q[1]]], 1, M.dark, {flat: true})
+  s.line(Array.from({length: 21}, (_, i) => [X + 9.6 * Math.cos(i * Math.PI / 10), Y + 22 + 9.6 * Math.sin(i * Math.PI / 10)]), 1, M.dark, {flat: true}); WHOSE.forEach((l, y) => [...l].forEach((c, x) => { if (c === "#") s.put(Math.round(X) + x - 8 + s.ox, Math.round(Y) + 17 + y + s.oy, M.dark, 0, 0, -1) }))
   return s
 }
 // The eye itself. gaze: which way it looks, up to 1 to each side; shut: 0 is as wide as it still gets, at 1 only a bent line is left
