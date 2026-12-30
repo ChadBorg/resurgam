@@ -353,6 +353,20 @@ def filled(blank, e):
     return {**blank, "made": time.time(), **e, "turn": 1, "loud": 1}
 
 
+def dated(path, when):
+    """Gives a file that has come its own date back, or a photo from years ago would be from today. One that is missing, still to come or from before 1980, when no clock was set, isn't taken: then it's from today."""
+    if not number(when) or not 315619200 < when <= time.time():
+        return False
+    with contextlib.suppress(OSError, OverflowError, ValueError):
+        os.utime(path, (time.time(), when)); return True
+    return False
+
+
+def its_date(q):
+    """The file's own date, as a device tells it with every piece. An older one doesn't."""
+    return float(q["time"]) if re.fullmatch(r"\d{1,11}(\.\d{1,9})?", q.get("time", "")) else 0
+
+
 def gone(path):
     if is_settings(path):
         gone(twin(path))
@@ -3051,6 +3065,7 @@ class Desk:
                 f.write(body)
             if have + len(body) < size:
                 return {"have": have + len(body)}
+        dated(part, its_date(q))
         with self.box.news:
             j = self.new(id_, f"{who}:/{name}", q["to"], who, "app" if who == "app" else "files", store=part, size=size, part=batch)
         return {"have": size, "done": True, "copies": [self.view(j)]}
@@ -3347,7 +3362,7 @@ class Box:
     ATONCE, ALIVE = 2, 6                        # errands being worked on, and with those that wait for an answer
     ERRAND = {"words": "", "to": [], "sure": False, "state": "failed", "made": 0, "got": 0, "begun": None, "ended": None, "by": "owner", "doing": "", "question": None, "answer": "", "problem": "",
               "files": [], "seen": [], "strange": [], "session": "", "again": False, "until": None, "cut": 0, "folder": ""}
-    FILE = {"name": "file", "path": "", "size": 0, "mtime": 0, "sha": "", "to": [], "took": [], "gone": False, "stuck": {}, "short": {}, "errand": None, "own": False, "made": 0, "place": "", "at": {}, "out": [], "sent": 0}
+    FILE = {"name": "file", "path": "", "size": 0, "mtime": 0, "sha": "", "to": [], "took": [], "gone": False, "stuck": {}, "short": {}, "errand": None, "own": False, "made": 0, "place": "", "at": {}, "out": [], "sent": 0, "date": 0}         # date: its own, 0 if nobody knows it
 
     def __init__(self, at, port=None, mind=None, folder=None, alone=ALONE):
         self.at, self.alone, self.mind = at, alone, mind
@@ -3514,7 +3529,8 @@ class Box:
                 keeps = os.path.exists(os.path.join(folder, id_ + ".bin")) if n.endswith(".broken") else id_ in notes            # the entry itself stays as long as the file
                 if keeps and n in (id_, id_ + ".bin"):
                     left.append(os.path.getsize(at))
-                if not keeps and self.age(os.path.getmtime(at), at) > 2 * 86400:
+                s = os.stat(at)                 # what came has its own date, so also when it was begun here
+                if not keeps and self.age(max(s.st_mtime, getattr(s, "st_birthtime", s.st_ctime)), at) > 2 * 86400:
                     os.unlink(at)
         return left
 
@@ -3671,7 +3687,7 @@ class Box:
 
     @staticmethod
     def shown(f):
-        return {**{k: f.get(k) for k in ("id", "name", "size", "sha", "to", "took", "gone", "stuck", "short", "from", "errand")}, **({"out": sum(b - a for a, b in f["out"])} if f["out"] else {})}
+        return {**{k: f.get(k) for k in ("id", "name", "size", "sha", "to", "took", "gone", "stuck", "short", "from", "errand")}, **({"out": sum(b - a for a, b in f["out"])} if f["out"] else {}), **({"time": f["date"]} if f["date"] > 0 else {})}
 
     def give(self, head, body):
         words, id_ = tidy(body.get("words"), 4000), body.get("id")
@@ -3811,7 +3827,7 @@ class Box:
             raise OSError(errno.EINVAL, "not a file")
         st, sha = os.stat(path), sha or digest(path)
         return {"id": id_ or secrets.token_hex(8), "name": clean(name or os.path.basename(path)), "path": os.path.realpath(path), "size": st.st_size, "mtime": st.st_mtime_ns, "sha": sha, "to": to,
-                "took": ["box"] if "box" in to else [], "gone": False, "stuck": {}, "short": {}, "from": source, "errand": errand, "own": own, "made": time.time(), "turn": 0, "place": "", "at": {}, "out": [], "sent": 0}
+                "took": ["box"] if "box" in to else [], "gone": False, "stuck": {}, "short": {}, "from": source, "errand": errand, "own": own, "made": time.time(), "turn": 0, "place": "", "at": {}, "out": [], "sent": 0, "date": st.st_mtime}
 
     def doing(self, e, words):
         """The current step. The phone's open page sees it at once, the others with the next news, so no battery is spent on it."""
@@ -4016,7 +4032,7 @@ class Box:
             st = os.stat(f["path"])
             if (st.st_size, st.st_mtime_ns) != (f["size"], f["mtime"]):         # changed since: offer it as it is now
                 new = self.offer(f["path"], f["to"], f["from"])
-                self.moved(f, size=new["size"], mtime=new["mtime"], sha=new["sha"], out=[])
+                self.moved(f, size=new["size"], mtime=new["mtime"], sha=new["sha"], out=[], date=new["date"])
                 raise No(409, "changed", "The file has just changed. Try again.")
         except OSError:
             self.moved(f, gone=True)
@@ -4057,7 +4073,10 @@ class Box:
             if q.get("sha") and not same(sha, q["sha"]):
                 gone(part)
                 raise No(422, "sum", "The file arrived broken. Send it once more.", have=0)
+            known = dated(part, its_date(q))
             f = self.offer(part, to, head, own=to != ["box"], name=name, id_=id_, sha=sha); f["path"] = f["path"][:-5] + ".bin"
+            if not known:
+                f["date"] = 0
             with contextlib.suppress(No):
                 f["place"] = q["place"] if q.get("place") and split(q["place"])[0] == head else ""
             if "box" in to:
@@ -5090,6 +5109,12 @@ class Head:
         if any(f["id"] not in self.full for f in r["files"]):
             self.work.set()
 
+    def came(self, id_, path):
+        """When a file came. Its own date says when it was made."""
+        with contextlib.suppress(OSError):
+            return os.path.getmtime(self.path("got", id_))
+        return os.path.getmtime(path)
+
     def got(self, id_, half=False):
         """Where a file landed that came whole, or nothing. half: also when it was just about to."""
         if id_ not in self.landed:
@@ -5314,7 +5339,7 @@ class Head:
                 if len(block) < min(PIECE, size - at):          # the rest will never come
                     raise No(409, "changed", f"{item['name']} changed while it was being sent. Send it once more.")
                 self.brakes(len(block))
-                q = urllib.parse.urlencode({"id": item["id"], "at": at, "size": size, "sha": sha, "to": ",".join(item["to"]), "name": item["name"], "place": self.eyes.place(item["path"])})
+                q = urllib.parse.urlencode({"id": item["id"], "at": at, "size": size, "sha": sha, "to": ",".join(item["to"]), "name": item["name"], "place": self.eyes.place(item["path"]), "time": f"{st.st_mtime:.6f}"})
                 try:
                     r = self.ask("POST", f"/file?{q}", block)
                 except No as n:
@@ -5355,6 +5380,7 @@ class Head:
             many = sum(self.head in o["to"] for o in e.get("files", [])) > 5
             got = spot(os.path.join(self.downloads, clean(brief(e["words"], 50).rstrip(" …"))) if many else self.downloads, name)
             keep(self.path("got", f["id"]), {"path": got, "whole": False})      # before it gets its name, so a power cut in between can't make two of it
+            dated(part, f.get("time"))
             os.replace(part, got); self.scrap(f["id"])
             keep(self.path("got", f["id"]), {"path": got, "whole": True}, safe=False)
             if not f.get("errand"):
@@ -5830,14 +5856,18 @@ def together(me):
     last = 0, None, {}
     for e in me.known["errands"].values():
         here = {f["id"]: p for f in e["files"] if me.head in f["to"] and (p := me.got(f["id"])) and os.path.isfile(p)}
-        if here and (at := max(map(os.path.getmtime, here.values())) + 5) > last[0]:         # a long answer is written right after them
+        if here and (at := max(me.came(i, p) for i, p in here.items()) + 5) > last[0]:         # a long answer is written right after them
             last = at, e, here
     return last
 
 
 def newest(me):
-    """What "that" is in "send that to my phone": the last result, file or words, or the last clip."""
+    """What "that" is in "send that to my phone", and since when it's here: the last result, file or words, or the last clip."""
     found = []
+    for n in listed(os.path.join(me.at, "got")):
+        r = read(os.path.join(me.at, "got", n), {}); path = isinstance(r, dict) and r.get("whole") and r.get("path")
+        if isinstance(path, str) and os.path.dirname(path) == me.downloads and os.path.isfile(path):
+            found.append((me.came(n[:-5], path), path))
     for folder in (me.downloads, os.environ.get("NABERIUS_CLIPS") or os.path.expanduser("~/Videos/Clips")):
         with contextlib.suppress(OSError), os.scandir(folder) as all_:
             found += [(f.stat().st_mtime, f.path) for f in all_ if f.is_file() and not f.name.startswith(".")]
@@ -5850,7 +5880,8 @@ def newest(me):
         path = os.path.join(me.at, "words", clean(f"Answer, {brief(words['words'], 50)}".rstrip(" …") + ".txt"))
         with open(path, "w", encoding="utf-8") as f:
             f.write(words["answer"] + "\n")
-    return path
+        at = time.time()
+    return at, path
 
 
 def do_send(me, what, words):
@@ -5858,10 +5889,10 @@ def do_send(me, what, words):
     to = [h for h in to if h != me.head]
     if not sure or not to:
         print("Where to? Say my Go, my Thor, my phone or the mother box."); return 1
-    path, here = newest(me) if what == "last" else os.path.abspath(os.path.expanduser(what)), {}
+    (came, path), here = newest(me) if what == "last" else (0, os.path.abspath(os.path.expanduser(what))), {}
     if what == "last":                          # several files of one errand are all meant
         at, errand, here = together(me)
-        here = here if not path or at >= os.path.getmtime(path) else {}
+        here = here if not path or at >= came else {}
         path = next(iter(here.values()), path)
     if path and sight and sight.kept(me.at, path):
         print("That's a picture a Claude took to look for a fault. It stays on this device."); return 1

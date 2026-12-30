@@ -31,14 +31,14 @@ final class Carrier {
     /** kind: copy (a job of the PC to "app:"), old (a file that waits for the Thor), open (only to be looked at), give (from here to another device). */
     private static final class Load {
         String id, kind, where, name, sha = "", ref = "", stamp = "", to = "app:", why = "", words = "";       // why, words: what an old one waits here for
-        long size, done, next;
+        long size, done, next, time;                    // time: the file's own, in milliseconds, 0 if nobody knows it
         double made;
         boolean share, reported;
         int changed, tries;                             // so often it became another file while it was copied; so often it was fetched for nothing
         final Halt halt = new Halt();
 
         JSONObject note() {
-            return Text.object("id", id, "kind", kind, "where", where, "name", name, "sha", sha, "ref", ref, "stamp", stamp, "to", to, "size", size, "made", made, "share", share, "why", why, "words", words, "tries", tries, "next", next);
+            return Text.object("id", id, "kind", kind, "where", where, "name", name, "sha", sha, "ref", ref, "stamp", stamp, "to", to, "size", size, "made", made, "share", share, "why", why, "words", words, "tries", tries, "next", next, "time", time);
         }
 
         static Load read(JSONObject o) {
@@ -58,6 +58,7 @@ final class Carrier {
             l.words = o.optString("words");
             l.tries = o.optInt("tries");
             l.next = o.optLong("next");
+            l.time = o.optLong("time");
             return l;
         }
     }
@@ -124,6 +125,11 @@ final class Carrier {
             if (!l.ref.isEmpty()) keep.add(l.ref);
         }
         hands.execute(() -> phone.sweep(keep));
+    }
+
+    /** A date that is missing, still to come or from before 1980 isn't taken: then the file is from today. */
+    private static long own(long time) {
+        return time > 315619200000L && time <= System.currentTimeMillis() ? time : 0;
     }
 
     /** How old the file is over there, in milliseconds, or 0. */
@@ -214,6 +220,7 @@ final class Carrier {
                 l.name = f.optString("name");
                 l.size = f.optLong("size");
                 l.sha = f.optString("sha");
+                l.time = (long) (f.optDouble("time", 0) * 1000);
                 l.made = System.currentTimeMillis() / 1000.0;
                 add(l);
             }
@@ -582,7 +589,7 @@ final class Carrier {
             halt.stop();
             if (pull != null) pull.stop();
         }
-        String name = phone.finish(l.ref, Text.clean(l.name), hidden || old ? 0 : date(l.where)), at = hidden ? "" : "thor:/Download/Legion/" + name;
+        String name = phone.finish(l.ref, Text.clean(l.name), hidden ? 0 : old ? own(l.time) : date(l.where)), at = hidden ? "" : "thor:/Download/Legion/" + name;
         synchronized (this) {
             loads.remove(l.id);
             if (unlinked) return;
@@ -659,7 +666,7 @@ final class Carrier {
                     }
                     if (!now.isEmpty() && !now.equals(l.stamp)) throw new No(409, "changed", "");
                     long since = home.turn();
-                    JSONObject r = line.ask("POST", "/look/give?id=" + l.id + "&at=" + at + "&size=" + l.size + "&name=" + Text.encode(l.name) + "&to=" + Text.encode(l.to), java.util.Arrays.copyOf(b, n), 60, l.halt);
+                    JSONObject r = line.ask("POST", "/look/give?id=" + l.id + "&at=" + at + "&size=" + l.size + "&name=" + Text.encode(l.name) + "&to=" + Text.encode(l.to) + (l.stamp.matches("\\d+\\..*") && !l.ref.startsWith("open/") ? "&time=" + l.stamp.substring(0, l.stamp.indexOf('.')) : ""), java.util.Arrays.copyOf(b, n), 60, l.halt);
                     at = l.done = r.optLong("have", at + n);
                     if (r.optBoolean("done")) {
                         if (l.ref.startsWith("open/")) phone.drop(l.ref);          // only written down here to be sent

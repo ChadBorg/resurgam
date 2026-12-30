@@ -736,6 +736,36 @@ def big_ones():
     want("who sent it hears no more than that either", told, ["a.bin has gone out to your phone.", "a.bin is on your Thor now and has gone out to your phone.", "a.bin is on your Thor now."]); p.off()
 
 
+def own_dates():
+    """A file that is sent keeps its own date, up to the PC and down to a device. When it came is another matter, and that's what "send that on" goes by."""
+    old, day, now = 1555555555.25, 86400, time.time(); p = PC("own dates", "go", "thor"); there = {}; files = os.path.join(p.at, "files")
+    for h in ("go", "thor"):
+        at = os.path.join(top, f"dates {h}"); L.KNOWN.clear(); L.keep(os.path.join(at, "settings.json"), {"head": h, "key": p.keys[h], "box": f"127.0.0.1:{p.box.port}", "downloads": os.path.join(at, "got here")}) if not os.makedirs(at) else None; there[h] = L.Head(at); there[h].news = lambda *a, **b: None
+    go, thor = there["go"], there["thor"]; date = lambda path: round(os.path.getmtime(path), 2); landed = lambda name: os.path.join(p.folder, "From your Go", name)
+    def send(name, when, to, n=[0]):
+        n[0] += 1; path = os.path.join(go.at, name); id_ = f"{n[0]:016x}"
+        with open(path, "wb") as f: f.write(name.encode())
+        os.utime(path, (when, when)); go.leave({"kind": "file", "id": id_, "path": path, "name": name, "to": to}); go.carried(); return id_
+    def fetch(id_, **more):
+        f = next(f for f in p.ask("thor", "GET", "/wait?v=1&after=0&quick=1")[1]["files"] if f["id"] == id_); f = {k: v for k, v in {**f, **more}.items() if v != "none"}; thor.known["files"] = [f]; thor.download(f); return thor.got(id_)
+    one = send("photo.jpg", old, ["box", "thor"]); want("up: the PC's copy has the file's own date", date(landed("photo.jpg")), old)
+    want("when it came stays when it came", (abs(p.box.files[one]["made"] - now) < 60, [abs(e["time"] - now) < 60 for e in p.box.desk.book.all.values() if e["name"] == "photo.jpg"][:1]), (True, [True]))
+    os.makedirs(thor.downloads); newer = os.path.join(thor.downloads, "older arrival.txt"); open(newer, "w").close(); os.utime(newer, (now - 60, now - 60))
+    got = fetch(one); want("down: so has the Thor's", date(got), old); want("and it's still the one that came last", L.newest(thor)[1], got)
+    two = send("only for the thor.jpg", old, ["thor"]); want("one that the PC only passes on", date(fetch(two)), old)
+    path = os.path.join(thor.at, "back.jpg"); open(path, "w").close(); os.utime(path, (old, old)); thor.leave({"kind": "file", "id": "9" * 16, "path": path, "name": "back.jpg", "to": ["box", "go"]}); thor.carried(); go.known["files"] = [next(f for f in p.ask("go", "GET", "/wait?v=1&after=0&quick=1")[1]["files"] if f["id"] == "9" * 16)]; go.download(go.known["files"][0])
+    want("and the other way round, from the Thor over the PC to the Go", (date(os.path.join(p.folder, "From your Thor", "back.jpg")), date(go.got("9" * 16))), (old, old))
+    for name, when in (("tomorrow", now + day), ("in ten minutes", now + 600), ("no date at all", 0), ("two days after 1970", 2 * day), ("1979", 3e8)):
+        id_ = send(f"{name}.jpg", when, ["box", "thor"]); want(f"{name}: today, as before, in both places", (abs(date(landed(f"{name}.jpg")) - now) < 60, abs(date(fetch(id_)) - now) < 60), (True, True))
+    p.up("go", "e" * 16, "silent.jpg", b"s", "box,thor"); want("an older Legion that tells no date: today, and none is told on", (abs(date(landed("silent.jpg")) - now) < 60, "time" in p.box.shown(p.box.files["e" * 16]), abs(date(fetch("e" * 16)) - now) < 60), (True, False, True))
+    three = send("to an older one.jpg", old, ["thor"]); want("an older PC that tells no date: today", abs(date(fetch(three, time="none")) - now) < 60, True)
+    for n, odd in enumerate((None, "x", -5, 1e300, True, [1], 3e8, now + 9 * day)): want(f"told {odd!r}: today", abs(date(fetch(send(f"odd {n}.jpg", old, ["thor"]), time=odd)) - now) < 60, True)
+    for n, odd in enumerate(("", "x", "-5", "1e9", "300000000", "nan", "9" * 30, "1.5.5")): want(f"the PC is told {odd!r}: today", (p.ask("go", "POST", "/file?" + urllib.parse.urlencode({"id": f"{n:x}" * 16, "name": f"told {n}.jpg", "to": "box", "at": 0, "size": 1, "time": odd}), b"x")[0], abs(date(landed(f"told {n}.jpg")) - now) < 60), (200, True))
+    half = os.path.join(files, "f" * 16 + ".part"); L.keep(half, 1); os.utime(half, (old, old)); L.keep(p.box.path("swept"), {"last": time.time() - 60, "trusted": 1}); p.box.sweep(); want("the power goes when a half just got its date: it isn't cleared away for that", os.path.exists(half), True); p.off(); p = PC("own dates, by hand", "app", "go")
+    want("the app hands something over to be copied", p.ask("app", "POST", "/look/give?" + urllib.parse.urlencode({"id": "a" * 16, "at": 0, "size": 5, "name": "c.bin", "to": "go:/x", "time": f"{old:.6f}"}), b"hello")[0], 200)
+    want("it keeps its date, too", date(os.path.join(p.at, "store", "a" * 16)), old); p.off()
+
+
 def shorter():
     """A file that gets shorter while it is being sent: the rest of it never comes, and whoever sends it hears that."""
     p = PC("shorter", "go"); at = os.path.join(top, "shorter device"); os.makedirs(at); film = os.path.join(at, "film.bin")
@@ -751,7 +781,7 @@ def shorter():
 
 
 begun = time.monotonic()
-for test in (one_name, held_open, once, odd_pieces, other_size, delivered, wrong_clock, room_for_all, says_why, odd_entries, damaged, there_again, odd_lists, still_the_same, odd_numbers, always_heard, plain_facts, settings, updated, missing, big_ones, shorter):
+for test in (one_name, held_open, once, odd_pieces, other_size, delivered, wrong_clock, room_for_all, says_why, odd_entries, damaged, there_again, odd_lists, still_the_same, odd_numbers, always_heard, plain_facts, settings, updated, missing, big_ones, own_dates, shorter):
     if not [o for o in only if o[0] != "-"] or test.__name__ in only:
         try:
             test()

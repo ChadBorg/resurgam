@@ -635,7 +635,7 @@ class Guest:
         return self.carry(("up", self.door.me.head, head), source, folder, name, size, bring)
 
     def push(self, path, size, folder, name, tell):
-        id_, at, stamp = secrets.token_hex(8), 0, self.L.Eyes.stamp(os.stat(path))
+        s = os.stat(path); id_, at, stamp = secrets.token_hex(8), 0, self.L.Eyes.stamp(s)
         with open(path, "rb") as f:
             while True:
                 f.seek(at); block = f.read(min(self.L.PIECE, size - at))
@@ -643,7 +643,7 @@ class Guest:
                     raise self.L.No(409, "changed", "That file has just changed. Try again.")
                 self.look.pace.wait(len(block), self.left)
                 try:
-                    r = self.patiently(self.look.ask, "POST", "/look/give?" + urllib.parse.urlencode({"id": id_, "at": at, "size": size, "name": name, "to": folder, "part": self.batch}), block)
+                    r = self.patiently(self.look.ask, "POST", "/look/give?" + urllib.parse.urlencode({"id": id_, "at": at, "size": size, "name": name, "to": folder, "part": self.batch, "time": f"{s.st_mtime:.6f}"}), block)
                 except self.L.No as n:
                     if n.status == 409 and isinstance(n.more.get("have"), int) and n.more["have"] != at:
                         at = n.more["have"]; continue

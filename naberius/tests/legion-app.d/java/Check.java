@@ -675,11 +675,13 @@ public final class Check {
         byte[] b = new byte[9_000_000];
         new java.util.Random(1).nextBytes(b);
         Files.write(pick.toPath(), b);
+        pick.setLastModified(1500000000000L);
         fake.picks = new JSONArray().put(Text.object("name", "holiday.jpg", "size", b.length, "ref", "pick/holiday.jpg"));
         r = top.ask("pick", "to", "go:/Pictures");
         String up = first(r).optString("id");
         want("a picked file goes up", over(up, 30) && job(up).optString("state").equals("done"));
         want("and is whole", world.ask("sum", "at", "go:/Pictures/holiday.jpg"), Text.sum(b, 0, b.length));
+        want("with its own date", new File(System.getProperty("world") + "/go/home/Pictures/holiday.jpg").lastModified() / 1000, 1500000000L);
 
         // it becomes another one while it's being sent
         world.ask("bend", "how", Text.object("rate", 3_000_000));
@@ -974,6 +976,7 @@ public final class Check {
         long room = fake.free, rest = Carrier.REST;
         fake.free = 100L << 20;
         world.ask("write", "at", "go:/Downloads/sent.bin", "seed", 21, "size", 3_000_000);
+        new File(System.getProperty("world") + "/go/home/Downloads/sent.bin").setLastModified(1500000000000L);
         world.ask("send", "at", "go:/Downloads/sent.bin");
         want("no room: ", until(() -> how("sent.bin").startsWith("failed"), 60) ? how("sent.bin") : "?", "failed Your Thor has no room for sent.bin. Make 110 MB more room on it, then it comes by itself.");
         want("the PC knows how much is missing: ", until(() -> kept("sent.bin").optJSONObject("stuck").has("thor"), 5) ? String.valueOf(kept("sent.bin").opt("short")) : "?", "{\"thor\":" + (3_000_000L + (100L << 20)) + "}");
@@ -1008,6 +1011,7 @@ public final class Check {
         word();
         want("room again: it comes by itself", until(() -> landed("sent.bin").isFile() && how("sent.bin").startsWith("done"), 15));
         want("whole", sum(landed("sent.bin")), world.ask("sum", "at", "go:/Downloads/sent.bin"));
+        want("with its own date", landed("sent.bin").lastModified() / 1000, 1500000000L);
         want("the PC knows", until(() -> kept("sent.bin").optJSONArray("took").toString().contains("thor") && !kept("sent.bin").optJSONObject("stuck").has("thor"), 5));
 
         // it's here, and the word about it is lost on the way
