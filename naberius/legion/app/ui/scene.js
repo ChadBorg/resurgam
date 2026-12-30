@@ -16,7 +16,7 @@ import {flash, glare, pool, soul} from "./gore.js"
 import {loose} from "./long.js"
 import {open, closing, shut} from "./book.js"
 import {vee, edge, tipped, carried, lifted} from "./tome.js"
-import {GROUPS, wax, spark} from "./candles.js"
+import {GROUPS, waxes, shadows, spark} from "./candles.js"
 import {burning, still, calm} from "./flames.js"
 import {flyer, percher} from "./bat.js"
 import {hang, toes} from "./flock.js"
@@ -35,7 +35,7 @@ export const ROOST = [
   {kind: "aside", x: -110, y: 18, lean: -.05, flip: true, pair: 1}, {kind: "short", x: -96, y: 17, lean: -.14, pair: 1}, {kind: "slack", x: -58, y: 21, deep: 4, on: "a", flip: true}, {kind: "front", x: -34, y: 16, deep: 4, on: "l"},
   {kind: "cloak", x: 33, y: 16, deep: 4, on: "r"}, {kind: "short", x: 57, y: 21, deep: 4, on: "b"}, {kind: "tiny", x: 119, y: 26}, {kind: "front", x: 100, y: 20}, {kind: "cling", x: 94, y: 60, deep: 4, flip: true}]
 export function build(stage) {
-  const c = cave(W, H, {cx: CX, floorY: FLOOR, groundY: GY, room: s => bookcase(s, CX + AT, FLOOR + 3)}); carve(c.rock, c.slab, MARKS.seere.strokes)
+  const c = cave(W, H, {cx: CX, floorY: FLOOR, groundY: GY, room: s => bookcase(s, CX + AT, FLOOR + 3)}); carve(c.rock, c.slab, MARKS.seere.strokes); shadows(c.rock, CX, GY)
   for (const n of ["far", "mid", "rock", "near"]) stage.layer(n, c[n]); return c
 }
 const falls = a => a.what === "case" && a.wrist[1] - a.elbow[1] > 4          // the arm hangs by its own weight
@@ -60,10 +60,10 @@ export function draw(stage, s) {
   // candles: the ones behind him first
   const groups = GROUPS(CX, GY), own = i => s.own ? s.own(i) : 0, candles = back => groups.forEach((g, i) => {
     const kind = i > 7 ? "arms" : i === 4 || i === 5 ? "floor" : (i === 2 || i === 3) && !!(s.goer || s.shelf || s.stood) && s.goer?.tends !== i; if (kind !== back) return          // whoever walks through the cave is before the ledges, and so before their candles as well. Only when he has his hand at one, it burns before his hand
-    const mine = own(i), hot = mine > .5, list = g.list.map((c, k) => [...c, k]).sort((a, b) => a[1] - b[1])
+    const mine = own(i), hot = mine > .5, list = g.list.map(([a, b, h, w], k) => [a, b, h, w, k]).sort((a, b) => a[1] - b[1])
+    put(`waxes,all,${i * 7}`, () => waxes(i), g.x, g.y)          // all the wax of a group is one picture: it has grown together
     for (const [dx, dy, h, w, k] of list) {
-      put(`wax${h},${w},${i * 7 + k}`, () => wax(h, w, i * 7 + k), g.x + dx, g.y + dy, {lift: i === 4 || i === 5 ? -.4 : 0})
-      const f = (s.flames || still)[i][k], at = [g.x + dx + (w % 2 ? 0 : -1), g.y + dy - h - 1], o = {size: f.size, high: f.high, tip: f.tip, torn: f.torn, lick: f.lick, own: hot}, n = Math.floor(grain(Math.floor(t * 9), k * 13 + i) * 6)
+      const f = (s.flames || still)[i][k], at = [g.x + dx + (w % 2 ? 0 : -1), g.y + dy - h - 1], o = {size: f.size, high: f.high, tip: f.tip, torn: f.torn, lick: f.lick, own: hot, form: f.form}, n = Math.floor(grain(Math.floor(t * 9), k * 13 + i) * 6)
       if (f.out) continue; if (f.spark) put(`spark${n},${hot}`, () => spark(n, hot), ...at); else put(`fl${Object.values(o)}`, () => burning(o), ...at)
     }
     const l = (s.glow || calm)[i]; lamps.push({x: g.x + l.x, y: g.y - 20 - l.y, z: g.z * .5 + 9, r: (i > 1 && i < 6 && (s.goer || s.shelf) ? -1 : 1) * g.r * (1 - .3 * mine), k: g.k * .83 * l.k * (1 - .5 * mine) * (1 - .62 * hush), own: hot ? 1 : 0})          // the light comes from the very flames one sees. r below 0: he stands right before these, see light.js
@@ -114,7 +114,7 @@ export function draw(stage, s) {
   for (const [a, d, low] of [[s.armL, -1, s.lowL], [s.armR, 1, s.lowR]]) { if (a && (falls(a) || a.what === "press")) { const o = {kind: falls(a) ? "hangs" : "leans", elbow: a.elbow.map(n => q(n, 1)), wrist: a.wrist.map(n => q(n, 1)), b: br - Math.round(low || 0)}; him("sleeved" + pose(o), () => sleeved(o), X + (d > 0 ? chest : 0), U, {flip: d < 0}); continue } const o = {elbow: (a || LIE).elbow.map(n => q(n, 1)), wrist: (a || LIE).wrist.map(n => q(n, 1)), b: br - Math.round(low || 0), towards: (a || LIE).what === "lie", ...(a?.what === "gun" && {long: true})}; him("sleeve" + pose(o), () => back(o), X + (d > 0 ? chest : 0), U, {flip: d < 0}) }
   { const o = {breath: br, hunch: q(s.hunch || 0, 4), ...(free != null && {belt: free})}; him("yoke" + pose(o), () => yoke(o), X + chest, U + (s.fur || 0)) } if (s.lace) him("lace" + s.lace, () => lace(s.lace), X + chest, U - br); { const o = {sag: Math.round(s.sag || 0), tap: s.toe ?? -1, hem: Math.round(s.hem || 0), ...(s.drawn && {in: s.drawn}), ...(s.bare && {bare: q(s.bare, 8)}), ...(free != null && {belt: free}), ...(s.slide && {slide: q(s.slide, 12)}), ...(s.give && {give: q(s.give, 5)}), ...(s.off && {off: true}), ...(s.kick && {kick: q(s.kick, 4)})}; him("lap" + pose(o), () => lap(o), X, Y) }
   }
-  const arms = (a, d) => { if (!a) return null; if (a.what === "gun") { const o = {elbow: a.elbow.map(n => q(n, 1)), wrist: a.wrist.map(n => q(n, 1)), ...even(a.gun), shine: -2.6 + 4 * q(hush, 2)}; return him("gun" + pose(o) + (o.grown ? JSON.stringify(o.grown) : ""), () => armed(o), X, U, {flip: d < 0}) } const o = {elbow: a.elbow.map(n => q(n, 1)), wrist: a.wrist.map(n => q(n, 1)), what: a.what, tap: a.tap ?? -1, wide: a.wide || 0, half: q(a.half || 0, 50), loose: a.loose || 0, ...((up || falls(a) || a.what === "press") && {way: [a.wrist[0] - a.elbow[0], a.wrist[1] - a.elbow[1]]}), ...(a.holds && {holds: a.holds}), ...(a.roll && {roll: a.roll}), ...(a.tail && {tail: q(a.tail, 5)}), ...(a.what === "cramp" && {how: q(a.how || 0, 10), out: q(a.out || 0, 5), glow: q(s.band ? (s.band.lit || 0) * (s.band.crack ?? 3) / 3 : 0, 3)})}, p = him("arm" + pose(o), () => arm(o), X, U, {flip: d < 0}); return p }
+  const arms = (a, d) => { if (!a) return null; if (a.what === "gun") { const o = {elbow: a.elbow.map(n => q(n, 1)), wrist: a.wrist.map(n => q(n, 1)), ...even(a.gun), shine: -2.6 + 4 * q(hush, 2)}; return him("gun" + pose(o) + (o.grown ? JSON.stringify(o.grown) : ""), () => armed(o), X, U, {flip: d < 0}) } const o = {elbow: a.elbow.map(n => q(n, 1)), wrist: a.wrist.map(n => q(n, 1)), what: a.what, tap: a.tap ?? -1, wide: a.wide || 0, half: q(a.half || 0, 50), loose: a.loose || 0, ...((up || falls(a) || a.what === "press") && {way: [q(a.wrist[0] - a.elbow[0], 2), q(a.wrist[1] - a.elbow[1], 2)]}), ...(a.holds && {holds: a.holds}), ...(a.roll && {roll: a.roll}), ...(a.tail && {tail: q(a.tail, 5)}), ...(a.what === "cramp" && {how: q(a.how || 0, 10), out: q(a.out || 0, 5), glow: q(s.band ? (s.band.lit || 0) * (s.band.crack ?? 3) / 3 : 0, 3)})}, p = him("arm" + pose(o), () => arm(o), X, U, {flip: d < 0}); return p }
   // the heads: the outer ones behind, the one in the middle over them
   const dips = s.away ? null : s.right?.dip, looks = (h, d) => { const f = DIPS[h.dip].front, e = {dip: h.dip, lid: q(h.lid || 0, 2)}; him("faces" + pose(e), () => faces(e), X + sway + d * f[0], U + f[1] - Math.round(h.br ?? br), {flip: d < 0, lift: d > 0 ? .9 : 0}) }
   const outer = (h, d) => { if (h.dip != null) { const o = {dip: h.dip, br: Math.round(h.br ?? br)}; him("neck" + pose(o), () => neck(o), X + sway, U, {flip: d < 0}); if (DIPS[h.dip].front) looks(h, d); return } const o = {jaw: q(h.jaw || 0, 5), tip: q((h.tip || 0) / 2, 1) * 2, lid: q(h.lid || 0, 2), look: h.look || 0, ear: q(h.ear || 0, 3), low: d > 0 ? .24 : 0, ...(h.tongue && {tongue: h.tongue}), ...(h.over && {flat: 1})}; him("side" + pose(o), () => side(h.over ? {...o, ears: FLAT} : o), X + sway + d * (17 + (h.x || 0)), U - 92 - Math.round(h.br ?? br) + (h.y || 0), {flip: d > 0, lift: d > 0 ? .9 : 0}) }
