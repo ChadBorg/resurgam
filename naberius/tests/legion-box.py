@@ -352,11 +352,12 @@ H = top + "/home"; b.addresses = lambda host: {"93.184.216.34"} if host != "rout
 
 
 class Hooks:
-    def __init__(self, *answers): self.answers, self.asked, self.did, self.kept, self.notes = list(answers), [], [], [], []
+    def __init__(self, *answers): self.answers, self.asked, self.did, self.kept, self.notes, self.owned = list(answers), [], [], [], [], [[]]
     def ask(self, what, detail=""):
         self.asked.append((what, detail)); a = self.answers.pop(0) if self.answers else "no"
         return a() if callable(a) else a
     def doing(self, words): self.did.append(words)
+    def theirs(self, paths): self.owned.append(paths)
     def remember(self, text): self.kept.append(text); return ""
     def recall(self, words=""): return self.notes
     def heads(self): return [{"head": "go", "on": True, "battery": 80, "free": 5 * 10**10}, {"head": "thor", "on": False, "battery": None, "free": None}]
@@ -461,6 +462,10 @@ os.makedirs(f"{H}/Documents/Legion/From your Go", exist_ok=True); make("Document
 want("the newest picture is the one that was sent just now, though it was taken long ago", "beach.webp" in text(r) and "2019-07-01 | came " + time.strftime("%Y-") in text(r)); os.unlink(f"{H}/Documents/Legion/From your Go/beach.webp")
 make("Desktop/new.txt", "theirs"); r, h = errand(save, {"use": ["write_file", {"file": "Before/new.txt", "text": ""}]}, {"use": ["change_file", {"file": "Before/new.txt", "old": "theirs", "new": "x"}]}, {"use": ["move", {"files": ["Before/new.txt"], "folder": "."}]}, {"use": ["move", {"pairs": [{"from": "Before", "to": "old"}]}]}, {"use": ["recycle", {"files": ["Before/new.txt"]}]}, {"use": ["recycle", {"files": ["Before"]}]}, {"use": ["move", {"files": ["Before/new.txt"], "folder": "again", "copy": True}]}, {"say": "x"}, answers=["yes"])
 want("the copy of what was there before is theirs: he can read it and copy it back, nothing else", (ok(r), len(h.asked), kept("new.txt"), open(f"{H}/Documents/Legion/e{turn}/again/new.txt").read()), ([True] + [False] * 6 + [True], 1, "theirs", "theirs"))
+make("Desktop/mine.txt", "one\ntwo"); r, h = errand({"use": ["move", {"files": [f"{H}/Desktop/mine.txt"], "folder": "in"}]}, {"use": ["change_file", {"file": "in/mine.txt", "old": "two", "new": "2"}]}, {"use": ["write_file", {"file": "in/mine.txt", "text": "his"}]}, {"use": ["move", {"pairs": [{"from": "in", "to": "on"}]}]}, {"use": ["recycle", {"files": ["on/mine.txt"]}]}, {"use": ["recycle", {"files": ["on"]}]}, {"say": "x"}, answers=["yes"])
+want("a file of theirs that came into his folder with a yes stays theirs: a copy before the first change, and no deleting without a question", (ok(r), len(h.asked), kept("mine.txt"), open(f"{H}/Documents/Legion/e{turn}/on/mine.txt").read(), [os.path.basename(p) for p in h.owned[-1]]), ([True] * 4 + [False] * 2, 3, "one\ntwo", "his", ["mine.txt"]))
+make("Desktop/mine.txt", "one"); r, h = errand({"use": ["move", {"files": [f"{H}/Desktop/mine.txt"], "folder": "."}]}, {"use": ["move", {"files": ["mine.txt"], "folder": f"{H}/Desktop"}]}, {"use": ["write_file", {"file": "mine.txt", "text": "his own"}]}, {"use": ["recycle", {"files": ["mine.txt"]}]}, {"say": "x"}, answers=["yes", "yes"])
+want("moved out again it is no longer in there, and what he makes under that name is his", (ok(r), len(h.asked), h.owned[-1]), ([True] * 4, 2, []))
 def no_room(path, mode="r", *a, **k):
     if mode == "wb": open(path, mode).close(); raise OSError(28, "No space left on device")
     return open(path, mode, *a, **k)

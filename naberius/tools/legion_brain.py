@@ -135,6 +135,7 @@ class Guard:
                 log.warning("%s lies on the network and is left out", name)
         self.folder = self.real(folder)
         self.opened = []                        # places the person said yes to
+        self.theirs = []                        # what of their own was moved into the errand's folder, with their yes
         self.private = False                    # has he seen anything of theirs? From then on web pages ask
         self.noted = False                      # does he know their notes?
         self.sites, self.links = set(), ""      # pages they said yes to, and addresses that came from the web itself
@@ -216,6 +217,18 @@ class Guard:
 
     def ours(self, full):
         return self.under(full, self.folder)
+
+    def own(self, full):
+        """Whether the errand made it itself. What came into its folder with their yes goes on being theirs."""
+        return self.ours(full) and not any(self.under(full, t) or self.under(t, full) for t in self.theirs)
+
+    def moved(self, src, to):
+        """That lies there now."""
+        was = self.theirs
+        if not self.own(src):                   # theirs, or something of theirs in it
+            inside = [to + t[len(src):] for t in was if self.under(t, src)] if self.ours(src) else []
+            self.theirs = [t for t in was if not self.under(t, src)] + [t for t in inside or [to] if self.ours(t)]
+        return self.theirs != was
 
     def parts(self, full):
         """The names that count: all of them, but inside the errand's folder only those below it."""
@@ -690,7 +703,7 @@ class Errand:
         except ValueError:
             self.session = str(uuid.uuid4())
         self.resume = bool(self.job.get("again"))
-        self.chosen, self.files, self.made, self.last = [], [], [], []
+        self.chosen, self.files, self.made, self.last, self.saved = [], [], [], [], set()
         self.stopping, self.over, self.mine = threading.Event(), threading.Event(), threading.local()
         self.pen, self.one_question, self.counting, self.one_hand = threading.Lock(), threading.Lock(), threading.Lock(), threading.Lock()
         self.waiting, self.at_work, self.asked, self.kept, self.noted, self.said_no = 0, 0, 0, 0, [], set()
@@ -737,6 +750,7 @@ class Errand:
         if self.guard.same(own := os.path.join(self.guard.home, "Legion")) == self.guard.same(os.path.dirname(self.folder)):
             self.guard.places["Legion"] = own   # what the devices sent lands there when all the others belong to OneDrive
         self.guard.private = self.resume        # what he had seen before is still in his head
+        self.guard.theirs = [str(t) for t in many(self.job.get("theirs")) if self.guard.ours(str(t))]
         text, again = (self._go_on() if self.resume else self._first()), 1
         while True:
             how, m = self._talk(exe, text)
@@ -1189,6 +1203,13 @@ class Errand:
         os.makedirs(to, exist_ok=True)
         return shutil.copy2(full, self._free_name(os.path.join(to, os.path.basename(full))))
 
+    def _theirs(self, full):
+        """Before the first change to something of theirs in the errand's folder a copy goes to Before. Gives where."""
+        if self.guard.own(full) or full in self.saved or not os.path.isfile(full):
+            return ""
+        old = self._keep(full); self.saved.add(full)
+        return old
+
     def _write(self, full, text, how="w", old=""):
         os.makedirs(os.path.dirname(full), exist_ok=True)
         code = "utf-8-sig" if ending(full) == "csv" and WIN and how != "a" and not text.startswith("\ufeff") else "utf-8"         # Excel needs the mark, once
@@ -1214,9 +1235,11 @@ class Errand:
                 old = self._keep(full)
             elif os.path.lexists(full):         # hours may have gone by, and the yes was to a new file
                 raise ValueError("a file of that name has come there while the question stood, so nothing was written. Look at it, then ask again or take another name")
+        else:
+            old = self._theirs(full)
         self._doing(f"Writing {plain(os.path.basename(full), 60)}")
         self._write(full, text, "a" if a.get("add") else "w" if there else "x", old)
-        return f"Saved as {full}." + (" The old one is in the errand's folder, under Before." if verdict == "ask" and there else "") + ("" if verdict == "ask" else " They only get it with hand_over.")
+        return f"Saved as {full}." + (" The old one is in the errand's folder, under Before." if old else "") + ("" if verdict == "ask" else " They only get it with hand_over.")
 
     def do_change_file(self, a):
         self._see(a.get("file"))
@@ -1234,6 +1257,8 @@ class Errand:
                 if f.read() != text:            # somebody wrote in it while the question stood
                     raise ValueError("the file has changed while the question stood, so nothing was written. Read it again, then ask again")
             was = self._keep(full)
+        else:
+            was = self._theirs(full)
         self._write(full, text.replace(old, new), old=was)
         return "Changed."
 
@@ -1287,6 +1312,9 @@ class Errand:
                 target = to if self.guard.same(src) == self.guard.same(to) else self._free_name(to)            # only the capitals change
                 if not copy:
                     shutil.move(src, target)
+                    self.saved = {s for s in self.saved if not self.guard.under(s, target)}
+                    if self.guard.moved(src, target) and (tell := getattr(self.hooks, "theirs", None)):
+                        tell(self.guard.theirs)
                 elif os.path.isdir(src):
                     shutil.copytree(src, target, ignore=lambda d, names: [n for unseen in [self.guard.unseen(d)] for n in names if unseen(n, os.path.isdir(os.path.join(d, n))) or os.path.islink(os.path.join(d, n))])
                 else:
@@ -1319,7 +1347,7 @@ class Errand:
         files = list(dict.fromkeys(files))
         lost = gone(files); kept = [f for f in files if f not in lost]
         for some, end in (kept, None), (lost, "This can't be undone."):       # what is gone for good has a question of its own, also in the errand's folder
-            if some and (end or not all(self.guard.ours(f) for f in some)):
+            if some and (end or not all(self.guard.own(f) for f in some)):
                 total = sum(os.path.getsize(f) for f in some if os.path.isfile(f))
                 what = f"{'the folder' if os.path.isdir(some[0]) else 'the file'} {plain(os.path.basename(some[0]), 80)}" if len(some) == 1 else f"{len(some)} files ({size(total)})"
                 self._yes(f"Delete {what}{' for good' if end else ''}? {end or ('It goes' if len(some) == 1 else 'They go') + ' to the Recycle Bin.'}", "\n".join(self.guard.shown(f, 300) for f in some[:20]) + (f"\n... and {len(some) - 20} more" if len(some) > 20 else ""))
