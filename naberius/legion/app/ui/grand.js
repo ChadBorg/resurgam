@@ -447,7 +447,7 @@ export function fused({deg = 9, jaw = 1, ear = .64, hx = -9, hy = -141.6, size =
 const SET = {thigh: [[-2, -66], [-2.8, -76], [-3, -86], [-6, -95], [-10, -104]], belly: [[.6, -58], [.2, -76], [-.6, -90], [-5, -100], [-8.6, -110], [-9.6, -120]], chest: [[2.8, -64], [3.4, -78], [6, -90], [11, -99], [14.4, -109], [13.6, -119], [10.6, -126], [4, -129.6], [-3, -128], [-6.6, -123]],
   jaw: [[5, -56], [6, -76], [9, -90], [14, -100], [16.6, -111], [16, -122], [12.6, -130], [6, -134.6], [0, -135.6], [-7, -132.6]], skull: [[6.8, -66], [8.6, -78], [12, -90], [18, -103], [19, -117], [16, -130], [10, -140], [3, -145.4], [-4, -146.6], [-11, -143], [-14.6, -135.6]], brow: [[17.4, -116], [16.4, -124], [12, -134], [7, -139.6], [1, -141.8], [-3, -139.4], [-7.6, -138.6], [-12, -136.4]]}
 const HARD = Object.fromEntries(Object.entries(SET).map(([n, p]) => [n, smooth(p, 8, false)]))
-export function bound({size = 1.3, turn = .4, lit = 0, eye = 0, cx = 3, cy = -117.6, s0 = .4, s1 = .4, s2 = .4, s3 = .4, s4 = .4} = {}) {
+export function bound({size = 1.3, turn = .4, lit = 0, eye = 0, glow = 0, cx = 3, cy = -117.6, s0 = .4, s1 = .4, s2 = .4, s3 = .4, s4 = .4} = {}) {
   const s = sheet(), o = old(), C = [cx, cy], claw = keep => cut(o, s, keep), K = [-7, -97]
   // the wing has set hard too, half shut: three horns, what is left of the skin between them is dry and dark
   const F = [[K, [-15, -113], [-20, -130], [-17, -156]], [K, [-19, -103], [-27.4, -117], [-26, -143]]], tip = F.map(f => f[3]), bow = F.map(f => smooth(f, 8, false)), hang = (a, b, deep) => [.25, .5, .75].map(k => two(two(a, b, k), K, deep * Math.sin(k * 3.14)))
@@ -469,7 +469,8 @@ export function bound({size = 1.3, turn = .4, lit = 0, eye = 0, cx = 3, cy = -11
   claw((x, y) => y > -67 - 2.4 * ((x + 40) % 3) + (x > 1 ? 2 : 0) || x < 0 && y < -104)
   s.poly([0, 1, 2, 3, 4, 5, 6, 7].map(i => [C[0] + 11.4 * Math.cos(i * .785), C[1] + 11.4 * Math.sin(i * .785)]), M.dark, {flat: true}); s.lay(crystal({size, turn, lit, k: 1, s0, s1, s2, s3, s4}), Math.round(C[0]), C[1]); s.straight()
   for (const p of [[[15, -122], [12, -123], [8.6, -121]], [[15.6, -112], [13, -111], [10, -112.6]], [[10, -103], [8.6, -106.6], [5.6, -108]], [[-8.6, -112], [-6, -112.6], [-4, -115]], [[-5, -101], [-3, -105], [-.6, -107]]]) { const q = smooth(p, 4, false), w = q.map((_, i) => 2.6 - 1.7 * i / (q.length - 1)); s.line(q, w.map(v => v + 1.4), M.dark, {}); s.line(q, w, M.claw, {lift: -.9}) }
-  first(); s.more = {heart: C}; return s
+  first(); if (glow > .02) for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) { const i = (y * s.w + x) * 4, m = s.data[i], d = Math.hypot(x - s.ox + .5 - C[0], y - s.oy + .5 - C[1]) - 11, far = 26 * glow; if (m === M.batRim && d > 0 && d < far) s.put(x, y, M.eye, 0, 0, -2.6 + 3 * glow * (1 - d / far)) }          // the light runs out along the edges of the grain
+  s.more = {heart: C}; return s
 }
 // ---- on its way to his finger: the bat he knows, and the other one that has grown through it. The first one is the approved one, dot for dot. The second has no fur any more, it's the wood of the staff:
 // its neck comes out of the first one's back as roots, it looks the other way and screams, and its roots run on over the shoulder and round the stone
@@ -485,9 +486,13 @@ export function twins({pose = "flies", t = 0, face = -1, at: to = [19, -34], deg
 }
 // ---- how it gets there. t in seconds
 const go = (t, a, b) => { const k = clamp((t - a) / (b - a), 0, 1); return k * k * (3 - 2 * k) }, hits = (t, a, up = .05, down = .5) => (t < a ? 0 : t < a + up ? (t - a) / up : Math.exp(-(t - a - up) / down * 3)), shakes = (t, f, p = 0) => Math.sin(t * f * 6.283 + p)
+// Burst, strain, burst, and then for a breath nothing at all, before the claw goes in. One finger after the other is broken shut, it's dragged down, the border runs over it. Dark. Then the stone catches fire, and at the very end the knot opens once
 export function course({t = 0} = {}) {
-  const fight = 1 - go(t, 2.5, 3.1), tug = hits(t, .18, .08, .5) + hits(t, .74, .08, .45), stab = hits(t, 1.3, .045, .8), force = [go(t, 2.42, 2.62), go(t, 2.2, 2.4), go(t, 2.02, 2.2)], down = go(t, 2.62, 3.02), set = go(t, 2.96, 3.8), fire = hits(t, 3.86, .1, 1.1)
-  const far = .3 * go(t, .3, .55) + .28 * go(t, .84, 1.12) + .42 * go(t, 1.36, 1.8), pain = Math.max(stab, .5 * hits(t, 2.02, .06, .3), .5 * hits(t, 2.2, .06, .3), .7 * hits(t, 2.42, .06, .4))
-  return fused({far, beat: fight * (.9 * shakes(t, 2.6) * (1 - .6 * stab) + .5 * shakes(t, 4.3, 1)) * (t < 1.3 ? 1 : .6) - 1.2 * stab, fold: force, down, bow: down, bite: t < 1.32 ? 0 : 1, set, deg: 9 + fight * (5 * shakes(t, 1.7, .6) - 9 * tug) + 15 * pain - 34 * down, hx: -9 - fight * 1.6 * tug + 2.4 * pain * fight + 4.6 * down, hy: -141.6 + fight * (.8 * shakes(t, 2.3)) - 2 * pain + 3.4 * down, jaw: clamp(.62 + .38 * Math.max(pain, tug) + .2 * shakes(t, 3.1) * fight - .3 * down, .2, 1.1), ear: clamp(.64 + .2 * pain - .1 * tug, .4, .95),
-    s0: .25 + .25 * far + .5 * stab + .3 * fire, s1: .5 * far + .4 * stab, s2: .45 * far, s3: .45 * far, s4: .45 * far, size: 1.2 + .1 * down, then: {s0: .4 + .5 * fire, s1: .4 + .5 * fire, s2: .4 + .5 * fire, s3: .4 + .5 * fire, s4: .4 + .5 * fire, lit: .0}})
+  const a = t < .52 ? 1 : 0, strain = go(t, .5, .62) * (1 - go(t, .92, .98)), b = go(t, .94, .98) * (1 - go(t, 1.24, 1.32)), stab = t < 1.66 ? 0 : t < 1.8 ? 1 : Math.exp(-(t - 1.8) * 2.4), weak = go(t, 1.9, 2.1) * (1 - go(t, 2.76, 2.9))
+  const snap = [hits(t, 2.68, .05, .22), hits(t, 2.46, .05, .22), hits(t, 2.26, .05, .22)], fold = [go(t, 2.66, 2.76), go(t, 2.44, 2.54), go(t, 2.24, 2.34)], down = Math.pow(clamp((t - 2.92) / .34, 0, 1), 2), set = clamp((t - 3.22) / .78, 0, 1), fire = t < 4.2 ? 0 : t < 4.28 ? (t - 4.2) / .08 : Math.exp(-(t - 4.28) * 1.5), dark = go(t, 3.7, 4) * (t < 4.2 ? 1 : 0), eye = go(t, 5.32, 5.42) * (1 - go(t, 5.62, 5.7))
+  const flap = a * Math.sin(t * 24) + b * 1.1 * Math.sin((t - .94) * 23) + weak * .35 * Math.sin(t * 15), hurt = Math.max(stab, .55 * snap[2], .55 * snap[1], .8 * snap[0]), pull = a * Math.max(0, Math.sin(t * 6)) + strain, live = 1 - go(t, 2.9, 3.2)
+  const wood = {s0: .4, s1: .4, s2: .4, s3: .4, s4: .4, glow: .9 * fire, eye}; for (const n of ["s0", "s1", "s2", "s3", "s4"]) wood[n] = dark ? .4 * (1 - dark) : t < 4.2 ? .4 : .4 + .62 * fire
+  return fused({far: .3 * go(t, .55, .95) + .26 * go(t, 1, 1.24) + .1 * go(t, 1.3, 1.64) + .34 * go(t, 1.68, 2.1), beat: .8 * flap + .5 * strain + .55 * go(t, 1.28, 1.4) * (t < 1.66 ? 1 : 0) - 1.1 * stab * live, fold, down, bow: down, bite: t < 1.66 ? 0 : 1, set, then: wood,
+    deg: 9 - 7 * pull + b * 7 * Math.sin((t - .94) * 14) + 17 * hurt * live - 32 * down, hx: -9 - 1.8 * pull + 2 * hurt * live + 4.6 * down + (strain > .5 ? .5 * Math.sign(Math.sin(t * 75)) : 0), hy: -141.6 + a * 1.2 * Math.sin(t * 12) - 2 * hurt * live + 3.4 * down, jaw: clamp(.7 + .35 * hurt + .25 * a * Math.sin(t * 17) - .35 * strain + .2 * b - .28 * go(t, 1.3, 1.45) * (t < 1.66 ? 1 : 0) - .4 * down, .22, 1.1), ear: clamp(.64 + .25 * hurt - .2 * go(t, 1.3, 1.45) * (t < 1.66 ? 1 : 0), .4, .92),
+    s0: .3 + .5 * stab, s1: .3 + .5 * stab, s2: .3, s3: .3, s4: .3, size: 1.2 + .1 * down})
 }
