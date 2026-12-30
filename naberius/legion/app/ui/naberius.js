@@ -131,6 +131,7 @@ export function cuff(s, elbow, wrist, what, way) {          // way: on his feet.
     return at
   }
   if (bare) {
+    if (what === "case" || what === "hang") { const m = Math.hypot(a[0] * .35, a[1]) || 1; a[0] *= .35 / m; a[1] /= m; if (Math.abs(a[0]) < .13) { a[0] = 0; a[1] = Math.sign(a[1]) } n[0] = -a[1]; n[1] = a[0] }          // an arm that hangs comes towards us, so its cuff lies nearly level
     const on = (u, w) => [end[0] + a[0] * u + n[0] * w, end[1] + a[1] * u + n[1] * w]
     s.group(() => { s.poly([on(-8, -7.4), on(1, -8.2), on(1, 8.2), on(-8, 7.8)], M.coat, {puff: 5, lift: .4}); mouth(s, what, on(1, 0), a, n, wrist, 8.2, 2.2); s.line([on(-7.6, -7.4), on(-7.6, 7.4)], 1, M.gold, {lift: -.8}); for (const w of [-4, 0, 4]) s.dot(...on(-5, w), M.gold, .8, 2, 2) }); return at
   }
@@ -288,12 +289,12 @@ function slides(s, [x, y]) {
 }
 // Round the staff, held out to the side: its palm looks at us, the shaft lies in it, and the four fingers come round from behind, over the front and back towards the palm. The thumb closes the ring from above
 function grips(s, [x, y]) {
-  const h = hand(s, Math.round(x), Math.round(y), false)
+  const h = hand(s, Math.round(x), Math.round(y), false), own = s.stem
   solid(s, 1, () => {
-    h.plane([[-3, -4.6], [2, -8], [8, -9.4], [16, -8], [19.6, -4], [20, 4], [18, 11], [11, 13], [4, 11], [-3, 5]], -1.4); h.plane([[-3, -4], [2, -7.4], [6, -7], [6, 6], [2, 8], [-3, 4.6]]); h.plane([[-1.4, -3.4], [2.4, -5.8], [4.4, -4], [3.4, 2], [0, 2.6]], 2)
+    h.plane([...(own ? [[1, -4.2], [1.8, -8]] : [[-3, -4.6], [2, -8]]), [8, -9.4], [16, -8], [19.6, -4], [20, 4], [18, 11], [11, 13], [4, 11], ...(own ? [[1.8, 9], [1, 4.2]] : [[-3, 5]])], -1.4); h.plane([[own ? 1 : -3, -4], [2, -7.4], [6, -7], [6, 6], [2, 8], [own ? 1 : -3, own ? 4 : 4.6]]); h.plane([[own ? 1.6 : -1.4, -3.4], [2.4, -5.8], [4.4, -4], [3.4, 2], [own ? 1.6 : 0, 2.6]], 2)
     const F = [[[20, -5.4], [15, -6.6], [9.4, -5.6], [4, -2.2]], [[21, .2], [15.6, -.8], [9.6, .2], [4, 3.4]], [[20.4, 5.8], [15, 5], [9.6, 5.8], [4.6, 9]], [[18, 10.8], [13.6, 10.2], [9, 10.8], [5, 13.6]]]
     F.forEach((f, i) => h.finger(f, i === 3 ? 4 : 5, {across: true})); for (const [[u, v], [p, q]] of F) { h.knuckle(u - 1.6, v); h.knuckle(p, q) }
-    h.finger([[0, -6], [5, -11], [10, -13], [16.6, -12.4]], 5, {across: true}); h.knuckle(5.4, -11)
+    h.finger([[own ? 2 : 0, -6], [5, -11], [10, -13], [16.6, -12.4]], 5, {across: true}); h.knuckle(5.4, -11)
   }, {up: true})
 }
 // Held up with its back to us, for what comes to sit on it. Four ways to hold it, and everything between two that are next to each other: -1 shown, its fingers a little apart; 0 thrown open and stiff; 1 cramped like a talon; 2 a fist.
@@ -339,9 +340,9 @@ function cups(s, [x, y], k) {
 }
 // Away from us, against the back of a book: we see the back of the hand, the four fingers lie short beside one another on the leather
 function pushes(s, [x, y], press = 0) {
-  const h = hand(s, Math.round(x), Math.round(y), false)
+  const h = hand(s, Math.round(x), Math.round(y), false), own = s.stem          // own: he has a wrist, so the heel of the hand has corners
   solid(s, 1, () => {
-    h.plane([[-1, -4], [4, -6.6], [10, -8.4], [16, -7.6], [19, -4], [19.4, 3], [17, 8], [11, 8.6], [4, 6], [-1, 3.8]]); h.plane([[2.6, -4.4], [10, -6.6], [15.6, -5.6], [17.4, -1.6], [12, .4], [4, -.6]], 2); h.plane([[-1, 1.4], [5, 3.6], [12, 6], [18.4, 5], [17, 8], [11, 8.6], [4, 6], [-1, 3.8]], -1.4)
+    h.plane([...(own ? [[2, -3.6], [3.4, -6.4], [6, -7.6]] : [[-1, -4], [4, -6.6]]), [10, -8.4], [16, -7.6], [19, -4], [19.4, 3], [17, 8], [11, 8.6], ...(own ? [[5, 7.4], [3, 6], [2, 3.6]] : [[4, 6], [-1, 3.8]])]); h.plane([[own ? 4 : 2.6, -4.4], [10, -6.6], [15.6, -5.6], [17.4, -1.6], [12, .4], [4, -.6]], 2); h.plane([[own ? 2 : -1, own ? 2.6 : 1.4], [5, 3.6], [12, 6], [18.4, 5], [17, 8], [11, 8.6], ...(own ? [[5, 7.4], [3, 6]] : [[4, 6], [-1, 3.8]])], -1.4)
     const F = [[[15, -5.4], [20, -6.4], [23.4, -5.4], [28.4, -2.6]], [[16.4, -.8], [22, -1.4], [25.8, -.2], [31, 2.6]], [[16, 4], [21, 4], [24.4, 5], [29.4, 7.6]], [[13.6, 8], [18, 8.8], [21, 9.8], [25, 12]]].map(f => f.map(([a, b], k) => [a - press * k, b]))
     F.forEach((f, i) => h.finger(f, i === 3 ? 4 : 5, {across: true, line: 1.6})); for (const [[u, v]] of F) h.knuckle(u, v)
     h.finger([[4, -5], [8, -10.6], [13, -12.4], [18.6, -10.6]], 5, {across: true, line: 1.6})
