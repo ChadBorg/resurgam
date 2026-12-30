@@ -347,7 +347,8 @@ def number(v):
 
 
 def filled(blank, e):
-    """An entry with everything in it, and numbers where numbers belong: a damaged one doesn't stop the others."""
+    """An entry with everything in it, and numbers, texts and lists where they belong: a damaged one doesn't stop the others."""
+    e = {k: v for k, v in e.items() if not isinstance(blank.get(k), (str, list, dict)) or isinstance(v, type(blank[k]))}
     e = {k: v for k, v in e.items() if number(v) or v is None and blank.get(k, 0) is None or not (number(blank.get(k)) or k in ("begun", "ended", "until"))}
     return {**blank, "made": time.time(), **e, "turn": 1, "loud": 1}
 
@@ -2506,8 +2507,9 @@ class Desk:
         self.jobs, self.spoken, self.speeds, self.early = {}, 0, {}, []
         for n in listed(os.path.join(box.at, "copies")):
             j = read(os.path.join(box.at, "copies", n))
-            if isinstance(j, dict) and j.get("id") == n[:-5] and {"from", "to", "name", "state", "made"} <= set(j):
-                self.jobs[j["id"]] = filled(self.JOB, j)
+            with contextlib.suppress(No):       # one that leads nowhere any more isn't a copy, but what it has brought stays
+                if isinstance(j, dict) and j.get("id") == n[:-5] and "made" in j and all(isinstance(j.get(k), str) for k in ("name", "state")) and isinstance(j.get("store", ""), str) and split(j.get("from")) and split(j.get("to")):
+                    self.jobs[j["id"]] = filled(self.JOB, j)
         self.jobs = {j["id"]: j for j in sorted(self.jobs.values(), key=lambda j: j["made"])}
         self.porter = Porter(self.eyes, Within(self), os.path.join(box.at, "fetch"), lambda id_, what: self.progress("box", id_, what), self.closed)
         for f in box.files.values() if self.book.fresh else ():        # what went through before there was a book
@@ -3141,10 +3143,8 @@ class Desk:
             for j in [j for n, j in enumerate(reversed(over)) if n >= 100 or age(j["ended"] or now) > 7 * 86400]:
                 self.unstore(j); del self.jobs[j["id"]]; gone(self.box.path("copies", j["id"]))
         with contextlib.suppress(OSError):
-            for n in os.listdir(os.path.join(self.box.at, "store")):
-                at = os.path.join(self.box.at, "store", n)
-                if n not in self.jobs and age(os.path.getmtime(at), at) > 2 * 86400:
-                    gone(at)
+            return self.box.tidied("store", "copies", self.jobs)
+        return []
 
 
 class Within(Look):
@@ -3380,7 +3380,10 @@ class Box:
         def old(kind, blank):                   # one that isn't right doesn't stop the others
             all_ = [e for n in listed(os.path.join(at, kind)) if isinstance(e := read(os.path.join(at, kind, n)), dict) and e.get("id") == n[:-5] and e.get("from") in HEADS]
             return {e["id"]: e for e in sorted((filled(blank, e) for e in all_), key=lambda e: e.get("got") or 0)}
-        self.files, self.errands = old("files", self.FILE), old("errands", self.ERRAND)
+        self.left = []                          # how big what stays here is, though its entry can't be read right
+        self.files, self.errands = {i: f for i, f in old("files", self.FILE).items() if self.sound(f)}, old("errands", self.ERRAND)
+        for e in self.errands.values():
+            e["to"] = e["to"] or [e["from"]]
         self.one, self.desk = One(self), Desk(self)
         for n in listed(os.path.join(at, "files"), ".land"):        # it went off in the middle of that
             with contextlib.suppress(OSError, KeyError, TypeError, AttributeError):
@@ -3445,6 +3448,16 @@ class Box:
                 self.news.notify_all()
             self.desk.file(f)
 
+    def sound(self, f):
+        """Whether it's clear who that file is for and who has it. If not, it is offered to nobody and stays where it is."""
+        raw = read(self.path("files", f["id"]), {})
+        if not all(isinstance(raw.get(k), list) and all(h in HEADS for h in raw[k]) for k in ("to", "took")) or not f["path"]:
+            self.log(f"it isn't clear any more who {f['name']} is for, so nobody gets it. It stays in {f['path']}")
+            return False
+        if not all(isinstance(x, list) and len(x) == 2 and all(map(number, x)) for x in f["out"]):
+            f["out"] = []
+        return True
+
     def filled(self, ids):
         with self.news:
             self.turn += 1; self.poured.update(dict.fromkeys(ids, self.turn))
@@ -3486,14 +3499,24 @@ class Box:
                     if f.get("own"):
                         gone(f["path"])
                     del self.files[f["id"]]; gone(self.path("files", f["id"])); gone(self.path("files", f["id"])[:-5] + ".land")
-            folder = os.path.join(self.at, "files")
-            for n in os.listdir(folder):
-                at = os.path.join(folder, n)
-                with contextlib.suppress(OSError):
-                    if not n.endswith(".json") and n.split(".")[0] not in self.files and age(os.path.getmtime(at), at) > 2 * 86400:
-                        os.unlink(at)
-        self.desk.sweep()
+            self.left = self.tidied("files", "files", self.files)
+        self.left += self.desk.sweep()
         self.served = {(i, h) for i, h in self.served if i in self.files or i in self.desk.jobs}
+
+    def tidied(self, folder, notes, known):
+        """Clears away what nobody there knows. Not that whose entry can't be read right: Legion can't tell any more whether anybody still needs it. Gives how big those are."""
+        folder, left, names = os.path.join(self.at, folder), [], os.listdir(os.path.join(self.at, notes)); notes = {n.split(".")[0] for n in names if n.endswith((".json", ".json.broken"))}
+        for n in os.listdir(folder):
+            at, id_ = os.path.join(folder, n), n.split(".")[0]
+            with contextlib.suppress(OSError):
+                if id_ in known or n.endswith(".json"):
+                    continue
+                keeps = os.path.exists(os.path.join(folder, id_ + ".bin")) if n.endswith(".broken") else id_ in notes            # the entry itself stays as long as the file
+                if keeps and n in (id_, id_ + ".bin"):
+                    left.append(os.path.getsize(at))
+                if not keeps and self.age(os.path.getmtime(at), at) > 2 * 86400:
+                    os.unlink(at)
+        return left
 
     # who is there
     def clock(self):
@@ -4501,7 +4524,7 @@ class Ear(http.server.BaseHTTPRequestHandler):
             if part == ["errands"]:
                 with box.lock:
                     old = [e["id"] for e in box.errands.values() if e["state"] not in OPEN][:-30]
-                    return {"errands": [box.view(e) for e in box.errands.values() if e["id"] not in old], "heads": box.heads()}
+                    return {"errands": [box.view(e) for e in box.errands.values() if e["id"] not in old], "heads": box.heads(), **({"left": [len(box.left), sum(box.left)]} if box.left else {})}
             if part == ["vessel"]:
                 return {"notes": box.vessel.alive()}
             if part == ["heads"]:
@@ -5631,7 +5654,7 @@ def state_of(me, fresh=True):
             r = me.ask("GET", "/errands", patience=2 if known["online"] else 1.2)
             if not known["online"]:
                 me.poke()                       # the PC is back
-            return {"online": True, "why": "", "heads": r["heads"], "errands": r["errands"], "kept": []}
+            return {"online": True, "why": "", "heads": r["heads"], "errands": r["errands"], "kept": [], "left": r.get("left")}
     return {"online": known["online"], "why": known["why"], "heads": known["heads"], "errands": sorted(known["errands"].values(), key=lambda e: e["made"]),
             "kept": [i for _, i in me.small() if i["kind"] == "errand"]}
 
@@ -5721,6 +5744,9 @@ def do_status(me, fresh=True, as_json=False):
         say.append("The mother box is on." + "".join(f" {cap(YOUR[h['head']])} is {'on' if h['on'] else 'off'}." for h in others))
     if me.head == "box":
         say.append(f"What your devices send here lands in {s['lands']}." + (" Not in Documents, because OneDrive would take it along." if s["cloud"] else ""))
+    if s.get("left"):
+        n, size = s["left"]; one = n == 1
+        say.append(f"On the mother box {'lies' if one else 'lie'} {count(n, 'file')} ({bytes_of(size)}) that Legion can't pass on, because its note about {'it' if one else 'them'} is damaged. {'It stays' if one else 'They stay'} there until you take {'it' if one else 'them'} or delete {'it' if one else 'them'}." + (f" Look in {os.path.join(me.at, 'files')} and in {os.path.join(me.at, 'store')}." if me.head == "box" else ""))
     going = [e for e in s["errands"] if e["state"] in OPEN]
     for e in going if s["online"] else []:
         what = f"\"{brief(e['words'], 90)}\""

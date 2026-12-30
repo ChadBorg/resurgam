@@ -422,6 +422,47 @@ def there_again():
     p.off()
 
 
+def odd_lists():
+    """A file's entry with something else where a list belongs, or one that can't be read at all. If it isn't clear any more who it is for or who has it, it goes to nobody, its file stays, and the owner can read that it's there."""
+    real, wide = time.time, [("out", None), ("out", "x"), ("out", ["x"]), ("out", [[0, None]]), ("stuck", None), ("short", "x"), ("at", [])]; blind = [(k, v) for k in ("to", "took") for v in (None, "phone", {}, ["phone", 7], ["tv"])] + [(None, "{"), (None, ""), (None, "[]")]
+    def months():
+        for days in range(3, 100, 7):
+            with instead(time, "time", lambda: real() + days * 86400): p.box.sweep()
+    for n, (k, v) in enumerate(wide + blind):
+        p = PC(f"odd list {n}", "go", "thor"); own = {"Cookie": "legion=" + p.box.visit(p.box.link()["link"].split("k=")[1])}; one, other = ["a" * 16, "b" * 16]; files = os.path.join(p.at, "files")
+        for id_ in (one, other): p.up("go", id_, f"{id_[0]}.bin", id_.encode(), "phone")
+        p.off(); note = os.path.join(files, one + ".json"); what = json.dumps({**L.read(note, {}), k: v}) if k else v; name = f"{k} = {v!r}" if k else f"an entry that is {v!r}"
+        with open(note, "w") as f: f.write(what)
+        try: p.on()
+        except Exception as problem: want(f"{name}: it starts", repr(problem), ""); continue
+        def ask(where):
+            c = http.client.HTTPConnection("127.0.0.1", p.box.port, timeout=30); c.request("GET", where, None, own); r = c.getresponse(); data = r.read(); c.close(); return r.status, data
+        def named(): status, data = ask("/wait?v=1&after=0&quick=1"); return [f["name"] for f in json.loads(data)["files"]] if status == 200 else status
+        fine = (k, v) in wide; want(f"{name}: the others are offered" + (", and this one too" if fine else ", this one to nobody"), (named(), ask("/file/" + other)), (["a.bin", "b.bin"] if fine else ["b.bin"], (200, other.encode())))
+        if not fine:
+            want("nobody gets it", (ask("/file/" + one)[0], p.raw("thor", "GET", "/file/" + one)[0]), (404, 404)); months()
+            want("months later its file is still there, the other one isn't", [os.path.exists(os.path.join(files, i + ".bin")) for i in (one, other)], [True, False])
+            want("and it is said that it's there", p.ask("go", "GET", "/errands")[1].get("left"), [1, 16])
+        p.off()
+    for n, (k, v) in enumerate([(None, "{")] + [(k, v) for k in ("from", "to", "name", "state") for v in (None, 7, ["x"])] + [("to", "nowhere"), ("store", 7)]):
+        p = PC(f"odd copy {n}", "app", "go"); id_ = "c" * 16; store, note, name = os.path.join(p.at, "store", id_), os.path.join(p.at, "copies", id_ + ".json"), f"a copy with {k} = {v!r}" if k else "a copy whose entry can't be read"
+        p.ask("app", "POST", f"/look/give?id={id_}&at=0&size=5&name=c.bin&to=go%3A%2Fx", b"hello"); p.off(); what = json.dumps({**L.read(note, {}), k: v}) if k else v
+        with open(note, "w") as f: f.write(what)
+        try: p.on()
+        except Exception as problem: want(f"{name}: it starts", repr(problem), ""); continue
+        want(f"{name}: the devices get their answers", [p.ask("go", "GET", w)[0] for w in ("/wait?v=1&after=0&quick=1", "/look/copies")], [200, 200])
+        months(); want("it isn't one any more, and what it brought is still there", (id_ in p.box.desk.jobs, os.path.exists(store)), (False, True))
+        if n < 14: p.off()
+    for k in ("files", "to", "seen", "strange"):
+        q = PC(f"odd errand {k}", "go"); q.off(); L.keep(os.path.join(q.at, "errands", "e" * 16 + ".json"), {**L.Box.ERRAND, "id": "e" * 16, "from": "go", "state": "waiting", "until": time.time() + 9999, "sure": True, "to": ["go"], "words": "x", "made": time.time(), "got": time.time(), k: None})
+        try: q.on()
+        except Exception as problem: want(f"an errand with {k} = None: it starts", repr(problem), ""); continue
+        want(f"an errand with {k} = None: the one who asked still hears of it", q.box.errands["e" * 16]["to"], ["go"]); q.off()
+    at = os.path.join(top, "odd device"); os.makedirs(at); L.keep(os.path.join(at, "settings.json"), {"head": "go", "key": p.keys["go"], "box": f"127.0.0.1:{p.box.port}"}); L.KNOWN.clear()
+    with contextlib.redirect_stdout(io.StringIO()) as said: L.do_status(L.Head(at))
+    want("the owner reads it", [w for w in said.getvalue().splitlines() if "damaged" in w], ["On the mother box lies 1 file (5 bytes) that Legion can't pass on, because its note about it is damaged. It stays there until you take it or delete it."]); p.off()
+
+
 def still_the_same():
     """What waits for a device while the PC's service begins anew is still the same file afterwards."""
     p, data = PC("still the same", "go", "thor"), os.urandom(5000); p.up("go", "a" * 16, "a.bin", data, "thor"); was = dict(p.box.files["a" * 16]); p.off(); p.on(); now = p.box.files["a" * 16]
@@ -710,7 +751,7 @@ def shorter():
 
 
 begun = time.monotonic()
-for test in (one_name, held_open, once, odd_pieces, other_size, delivered, wrong_clock, room_for_all, says_why, odd_entries, damaged, there_again, still_the_same, odd_numbers, always_heard, plain_facts, settings, updated, missing, big_ones, shorter):
+for test in (one_name, held_open, once, odd_pieces, other_size, delivered, wrong_clock, room_for_all, says_why, odd_entries, damaged, there_again, odd_lists, still_the_same, odd_numbers, always_heard, plain_facts, settings, updated, missing, big_ones, shorter):
     if not [o for o in only if o[0] != "-"] or test.__name__ in only:
         try:
             test()
