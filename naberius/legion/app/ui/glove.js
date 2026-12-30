@@ -7,6 +7,8 @@ import {lap} from "./away.js"
 import {Life} from "./room-life.js"
 // One word that keeps it out, and with it the whole scene
 export const PLAYS = true
+// It only stands in for the real one, so his big scene doesn't come yet (evening.js, there)
+export const STANDIN = true
 const LONG = 24, mid = (a, b, k) => a.map((v, i) => lerp(v, b[i], k)), COLD = {how: 0, out: 0, roll: 0, gun: null, free: false}
 export function* wears(me, g) {
   const {s} = me, rest = new Life(1, {born: true}).s; lap(rest); const arms = [[s.armL, rest.armL], [s.armR, rest.armR]].map(([a, to]) => ({a, to, elbow: [...a.elbow], wrist: [...a.wrist]})), other = arms[0]          // the arm with the gun goes home by itself (undoes)
