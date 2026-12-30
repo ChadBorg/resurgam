@@ -23,7 +23,7 @@ export function grasp({aim = 0, pull = 0, into = 1, view = "back", part = "hand"
   }, {gap: 1})
   for (const [i, [a, b, w, e]] of THREE.entries()) {
     const q = (u, v) => [lit(a, b, u)[0], lit(a, b, u)[1] + v]
-    if (i < 2) s.line([q(.06, w / 2 + .2), q(.96, e / 2 + .5)], 1, M.pelt, {lift: -7})
+    if (i < 2) { s.line([q(.06, w / 2 + .2), q(1.1, e / 2 + .5)], 1, M.pelt, {lift: -7}); s.dot(...q(1.2, e / 2 + .5), M.dark, -4, 2, 1) }
     s.line([q(.22, -w * .2), q(.8, -e * .24)], i < 2 ? 2 : 1.4, M.pelt, {lift: 3}); s.line([q(.9, -e * .34), q(1.1, -.4)], 1.8, M.snout, {lift: 2.6})          // its back, and the joint it's bent at
   }
   s.poly(smooth([[49.4, 10], [53, 10.4], [58, 13], [57, 19], [53.6, 25.4], [51.4, 22], [50, 15]], 3), M.pelt, {flat: true, lift: 2.4})
