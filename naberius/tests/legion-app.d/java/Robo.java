@@ -2175,6 +2175,23 @@ public class Robo {
         want("nobody looks: nobody listens", told.size() == n && !shadowOf(m).hasListener(room));
     }
 
+    /**
+     * What stands in the file of one side. For each zone it's emptied and written anew, and here, unlike in /sys, one can look into the middle of that: then it's empty, holds half a line or only that of the first zone.
+     * That alone is read again, for a moment. The line of the second zone counts at once, whatever it says.
+     */
+    private static String stands(Embers.Told t, String side) {
+        try {
+            String c = t.file(side);
+            for (int n = 0; n < 50 && !(c.startsWith("2-") && c.endsWith("\n")); n++) {
+                Thread.sleep(1);
+                c = t.file(side);
+            }
+            return c;
+        } catch (java.io.IOException | InterruptedException e) {
+            return e.toString();
+        }
+    }
+
     /** The rings round the sticks: theirs while Legion is what the owner has before them, and theirs again in every way one can go. */
     @Test public void rings() throws Exception {
         File lamps = new File(System.getProperty("user.home"), "lamps");
@@ -2190,18 +2207,9 @@ public class Robo {
             one.set(app, droid);
             android.os.PowerManager power = app.getSystemService(android.os.PowerManager.class);
             java.util.function.Predicate<String> ours = side -> {
-                try {
-                    return t.file(side).startsWith("2-") && !t.file(side).equals(hers) && !t.file(side).startsWith("2-0:0:0");
-                } catch (java.io.IOException e) {
-                    return false;
-                }
-            }, theirs = side -> {
-                try {
-                    return t.file(side).equals(hers);
-                } catch (java.io.IOException e) {
-                    return false;
-                }
-            };
+                String c = stands(t, side);
+                return c.startsWith("2-") && !c.equals(hers) && !c.startsWith("2-0:0:0");
+            }, theirs = side -> stands(t, side).equals(hers);
             ActivityController<Main> main = Robolectric.buildActivity(Main.class).create().start().postCreate(null).resume().visible();
             idle(300);
             want("the app comes up, but somebody else has the buttons: not touched", t.file("l") + t.file("r"), "");
@@ -2212,12 +2220,47 @@ public class Robo {
             JSONObject state = ask(p, "hello").optJSONObject("state");
             want("the page knows that there is a fire, and how it's set", state.optJSONObject("can").optBoolean("fire") && state.optJSONObject("set").optJSONObject("fire").optInt("bright") == 5);
             ActivityController<Cave> cave = up(cave(shadowOf(main.get())));
+            // In no round in between may they be on their way to the owner's colour either: on the Thor that would be a flash with every touch of the lower screen
+            java.lang.reflect.Field whose = Fire.class.getDeclaredField("whose");
+            whose.setAccessible(true);
+            java.util.Set<String> met = java.util.concurrent.ConcurrentHashMap.newKeySet();
+            java.util.concurrent.atomic.AtomicBoolean looks = new java.util.concurrent.atomic.AtomicBoolean(true);
+            java.util.concurrent.atomic.AtomicInteger times = new java.util.concurrent.atomic.AtomicInteger();
+            Thread watch = new Thread(() -> {
+                while (looks.get()) try {
+                    synchronized (droid.shell.fire) {
+                        met.add(whose.getInt(droid.shell.fire) == 1 ? "ours" : "not ours");
+                    }
+                    for (String side : new String[] {"l", "r"}) {
+                        String c = t.file(side);
+                        if (c.contains("-41:11:0:") || c.contains("-0:0:0:")) met.add(c.trim());
+                    }
+                    times.incrementAndGet();
+                    Thread.sleep(1);
+                } catch (Exception e) {
+                    met.add(e.toString());
+                }
+            });
+            watch.start();
+            want("(somebody watches them)", until(() -> times.get() > 0, 5));
             main.windowFocusChanged(false);
             idle(300);
-            want("the lower screen is touched: still ours", ours.test("l"));
+            want("the lower screen is touched: still ours", ours.test("l") ? "ours" : stands(t, "l"), "ours");
+            Thread.sleep(200);                          // six rounds of the fire
+            main.windowFocusChanged(true);
+            cave.windowFocusChanged(false);
+            idle(300);
+            Thread.sleep(200);
+            want("and the upper one again", ours.test("l") ? "ours" : stands(t, "l"), "ours");
+            cave.windowFocusChanged(true);
+            main.windowFocusChanged(false);
+            idle(300);
             cave.windowFocusChanged(false);
             idle(100);
-            want("a blink without the buttons, as from one screen to the other: still ours", ours.test("l"));
+            want("a blink without the buttons, as from one screen to the other: still ours", ours.test("l") ? "ours" : stands(t, "l"), "ours");
+            looks.set(false);
+            watch.join();
+            want("and not for one round anything else", met.toString(), "[ours]");
             idle(200);
             want("another app has them, on one of the two screens: over to the owner's colour", until(() -> theirs.test("l") && theirs.test("r"), 2));
             main.windowFocusChanged(true);
