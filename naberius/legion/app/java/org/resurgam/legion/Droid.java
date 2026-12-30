@@ -635,10 +635,16 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
         ask(PERMIT, new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + app.getPackageName())), then, new JSONObject());
     }
 
+    @Override public boolean returns() {
+        return Mark.may(app);
+    }
+
     @Override public void put(File apk, boolean seen) throws IOException {
         // with the screen off the app is still where it was left, and is missed afterwards
         boolean back = seen || front != null && !app.getSystemService(android.os.PowerManager.class).isInteractive();
-        kept.edit().putString(Put.BACK, back ? "1" : "").commit();
+        Screen h = cave != null && cave.started && !(front != null && front.started) ? cave : front;       // only the page below is there: what is above may be a game, and that is left alone
+        Display d = h == null ? null : h.where();
+        kept.edit().putString(Put.BACK, back ? "on " + (d == null ? Display.DEFAULT_DISPLAY : d.getDisplayId()) : "").commit();
         Put.in(app, apk);
     }
 

@@ -248,6 +248,7 @@ p.r.look(); want("the next time it is whole", p.r.about()["number"], 2)
 
 publish(two, 2, APK); p = pc(update=False); asked.clear(); p.r.start(); want("switched off: the app still gets its own", bool(until(lambda: p.r.about()["number"] == 2)))
 p.r.ask("app"); time.sleep(.4); want("also when it asks, but the PC stays as it is", (p.r.ready(), p.box.left), (2, None))
+want("the app hears whether the PC got there at all", p.r.ask("app")["looked"], True); real, p.r.get = p.r.get, lambda *_: (_ for _ in ()).throw(p.R.Not("it can't be reached")); want("or that it didn't, so that nobody says there is nothing newer", p.r.ask("app")["looked"], False); p.r.get = real
 want("said by hand on the PC: it goes in", ("as soon as" in p.r.ask("box")["words"], until(lambda: p.box.left)), (True, K.RENEW))
 publish(one, 1); p = pc(update=False); p.r.start(); p.r.ask("box"); publish(two, 2, APK); p.r.ask("app"); time.sleep(.4); want("a wish while there was nothing newer doesn't count for a later one", (p.r.ready(), p.box.left), (2, None))
 p.box.idle = False; p.r.ask("box"); p.r.wish(False); p.box.idle = True; time.sleep(.4); want("a wish ends with the switch", p.box.left, None); p.box.bye.set()

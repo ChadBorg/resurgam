@@ -316,13 +316,14 @@ All are in `state().set`.
 
 ## New versions of the app
 ```js
-Shell.state().version     // {number, date, there, may, step, words, new}
-await Shell.update("look")    // {ok, words}: asks the PC and fetches it
+Shell.state().version     // {number, date, there, may, returns, step, part, wanted, words, waits, new, brought, open}
+await Shell.update("look")    // {ok, words}: asks the PC and fetches it. ok false: nobody knows, and why
 await Shell.update("may")     // {ok, words}: Android's page for the one right that is missing while `may` is false, then as "look". Granting it can end the app: then no answer comes
 await Shell.update("now")     // {ok, words}: puts it in. The app closes with that
 await Shell.update("seen")    // what is new has been read
+await Shell.update("opened")  // the page "Version" is open again after "now"
 ```
-The shell does it all by itself (`Fresh.java`): the PC says in its news that it has one, it is fetched over the signed line, looked at, and put in a minute after the app was left, never while a copy runs. Swiping the app out of the list of recent apps ends all of it, that minute too: then `waits` is true at the next opening, and the page asks. `there` is the newest number known, `step`: `""`, `fetching`, `ready` (it lies here), `asks` (Android wants to hear it from the owner) or `putting`. `words` says what went wrong. `new` are up to three sentences, until `"seen"`. `may: false`: the owner hasn't allowed it in Android yet, so nothing goes in by itself; `"now"` opens that page of Android's. After `"now"` the app comes back by itself only where Android lets it, and a notification says so in any case.
+The shell does it all by itself (`Fresh.java`): the PC says in its news that it has one, it is fetched over the signed line, looked at, and put in a minute after the app was left, never while a copy runs. Swiping the app out of the list of recent apps ends all of it, that minute too: then `waits` is true at the next opening, and the page asks. `there` is the newest number known, `step`: `""`, `fetching`, `ready` (it lies here), `asks` (Android wants to hear it from the owner) or `putting`. `part`: how much has come while it is `fetching`, in percent. `wanted`: the owner said `"now"` while something was under way, so it goes in after that. `words` says what went wrong. `new` are up to three sentences, until `"seen"`; `brought` are the same ones for as long as this version is here. `may: false`: the owner hasn't allowed it in Android yet, so nothing goes in by itself; `"now"` opens that page of Android's. After `"now"` the app comes back by itself, on the screen where it was, if `returns` is true: Android 13 lets an app open itself from the background when the owner allows it to lie over other apps (`Shell.allow("sign")` leads to the switch; the rule: developer.android.com/guide/components/activities/background-starts). A notification says so in any case. The new one finds `open: true` until the page says `"opened"`, also when it was opened by hand: then it begins on the page "Version".
 
 ## What stays when the app is closed
 The link, the swap, the settings above, `localStorage`. The settings also survive `unlink()`. The list of copies is the PC's. Not: pictures, texts and lists of other devices.

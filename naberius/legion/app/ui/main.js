@@ -36,7 +36,7 @@ export class Main {
   }
   async start({state, copies}) {
     for (const c of copies) this.jobs.set(c.id, c); this.began = performance.now(); this.sized(); this.state(state); this.burnt(); this.screens(Shell.screens?.())
-    const was = store("last") || {head: "box", at: {}}; this.at = was.at || {}; this.trail = {}; await this.device(HEADS.includes(was.head) ? was.head : "box", true); this.flicker()
+    const was = store("last") || {head: "box", at: {}}; this.at = was.at || {}; this.trail = {}; const first = this.device(HEADS.includes(was.head) ? was.head : "box", true); this.newer?.(); await first; this.flicker()
   }
   // The cave takes its place: nothing of it goes on
   // ends: whoever hangs something in here says how it's taken away again
@@ -79,7 +79,8 @@ export class Main {
   get page() { return this.pages[this.pages.length - 1] }
   get headNow() { return this.page?.head || this.last || "box" }
   // --- pages
-  open(p, i = 0, top = null) { if (this.page) { this.page.i = this.list.i; this.page.top = this.list.box.scrollTop } if (p.tool && this.page?.tool === p.tool) return; if (p.tool) this.pages = this.pages.filter(x => !x.tool); this.pages.push(p); this.zone = "list"; this.show(i, top) }
+  // under: a page of a tool that has the tool itself behind it
+  open(p, i = 0, top = null) { if (this.page) { this.page.i = this.list.i; this.page.top = this.list.box.scrollTop } if (p.tool && this.page?.tool === p.tool && !p.under && !this.page.under) return; if (p.tool && !p.under) this.pages = this.pages.filter(x => !x.tool); this.pages.push(p); this.zone = "list"; this.show(i, top) }
   back() { if (this.pages.length < 2) return false; this.pages.pop(); this.show(this.page.i || 0, this.page.top ?? null); this.page.again?.(); return true }
   show(i = 0, top = null) { const p = this.page; this.broad(p); this.title(); this.list.set(p.count(), i, top, !!p.wall); this.moved(true); this.railed(); this.empty() }
   broad() { const w = !!this.page?.wall; if (this.top.classList.contains("broad") === w) return false; this.top.classList.toggle("broad", w); this.roomy(); return true }
@@ -89,7 +90,7 @@ export class Main {
     this.top.classList.toggle("told", !!this.page.broken?.()); const p = this.page, w = p.count() ? null : p.none?.(); this.nothing.hidden = !w; this.said = w; if (!w) return this.place(); if (w.name) w.picks = [w]; if (this.nthOf !== p) { this.nthOf = p; this.nth = 0 } this.nth = Math.max(0, Math.min(this.nth, (w.picks?.length || 1) - 1))
     fill(this.nothing, el("p", {}, w.words), (w.picks || []).map((o, i) => el("button", {class: "pick" + (i === this.nth ? " on" : ""), onclick: () => { this.flicker(); this.nth = i; this.empty(); this.press("a") }}, el("span", {}, o.name, o.less && el("small", {}, o.less))))); this.place()
   }
-  refresh() { const p = this.page, i = this.list.i; if (this.broad() || !!p.wall !== !!this.list.wall) this.list.set(p.count(), i, null, !!p.wall); else this.list.grow(p.count()); if (this.list.i >= this.list.n) this.list.i = Math.max(0, this.list.n - 1); this.title(); this.empty(); this.sided() }
+  refresh() { const p = this.page; if (this.list.i >= p.count()) this.list.i = Math.max(0, p.count() - 1); const i = this.list.i; if (this.broad() || !!p.wall !== !!this.list.wall) this.list.set(p.count(), i, null, !!p.wall); else this.list.grow(p.count()); this.title(); this.empty(); this.sided() }
   reload() { this.page?.load?.(true) }
   // --- light and candle
   // The page in points: head, courses of names, foot. What's left over goes to the head and the foot, so the last course always ends on a joint

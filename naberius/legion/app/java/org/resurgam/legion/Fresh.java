@@ -33,12 +33,15 @@ final class Fresh {
     private final Home home;
     final int number;
     private final String date;
+    private final JSONArray brought;                    // what this version brought, for as long as it is here
     private JSONArray news = new JSONArray();
     private int there, have, bad;                       // what the PC has, what lies here, what Android didn't take
+    private volatile int percent;                       // how much of the one that comes is here
     private String step = "", words = "";               // "", fetching, ready, asks, putting
     private boolean wanted;                             // the owner said now, and something was still under way
     private long later;
     private boolean begun, waits;                       // waits: it lay here already when the app was opened, so leaving didn't bring it in
+    private boolean open;                               // the owner has put this one in from the page "Version", and it hasn't been shown to them there yet
     private final Object one = new Object();
 
     Fresh(Line line, Phone phone, ExecutorService hands, Home home, JSONObject facts) {
@@ -48,6 +51,9 @@ final class Fresh {
         this.home = home;
         number = facts.optInt("number", 1);
         date = facts.optString("date");
+        brought = Text.list(facts, "new");
+        open = phone.kept("page").equals(String.valueOf(number));
+        if (!open && !phone.kept("page").isEmpty()) phone.keep("page", "");     // another one was meant, and it didn't go in
         String was = phone.kept("version");
         if (was.isEmpty()) phone.keep("version", String.valueOf(number));       // put on by hand: nothing to tell
         else if (!was.equals(String.valueOf(number)) && facts.optJSONArray("new") != null) news = facts.optJSONArray("new");
@@ -59,7 +65,7 @@ final class Fresh {
     }
 
     synchronized JSONObject state() {
-        return Text.object("number", number, "date", date, "there", Math.max(there, have), "may", phone.may(), "step", step, "words", words, "waits", waits && step.equals("ready"), "new", news);
+        return Text.object("number", number, "date", date, "there", Math.max(there, have), "may", phone.may(), "returns", phone.returns(), "step", step, "part", step.equals("fetching") ? percent : 0, "wanted", wanted, "words", words, "waits", waits && step.equals("ready"), "new", news, "brought", brought, "open", open);
     }
 
     private void step(String step, String words) {
@@ -119,27 +125,26 @@ final class Fresh {
 
     /** The owner asks. Gives a sentence. */
     JSONObject look() {
-        String own = "This is version " + name(number) + (day(date).isEmpty() ? "" : ", from " + day(date)) + ".";
+        String own = "This is " + name(number) + ".", nobody = "Nobody knows if there is a newer one";
         try {
-            int n = line.ask("POST", "/renew", new JSONObject(), 120, new Halt()).optInt("number");
+            JSONObject a = line.ask("POST", "/renew", new JSONObject(), 120, new Halt());
+            int n = a.optInt("number");
             synchronized (this) {
                 if (n > there) there = n;
                 bad = 0;
             }
-            if (n <= number) return Text.object("ok", true, "words", "Nothing newer. " + own);
+            if (n <= number) {
+                if (step().isEmpty()) step("", "");     // what went wrong with another one is over
+                if (!a.optBoolean("looked", true)) return Text.object("ok", false, "words", nobody + ": your PC doesn't get to the new versions right now. " + own);
+                return Text.object("ok", true, "words", "Nothing newer. " + own);
+            }
             if (n > have && !fetch()) return Text.object("ok", false, "words", state().optString("words"));
-            return Text.object("ok", true, "words", "Version " + name(have) + " is here. It goes in when you're done here, or now if you like.");
+            return Text.object("ok", true, "words", name(have) + " is here.");
         } catch (Away a) {
-            return Text.object("ok", false, "words", Away.words(a.why));
+            return Text.object("ok", false, "words", nobody + ". " + Away.words(a.why));
         } catch (No n) {
-            return Text.object("ok", false, "words", n.status == 404 ? Shell.OLD : n.words);
+            return Text.object("ok", false, "words", n.status == 404 ? Shell.OLD : nobody + ". " + n.words);
         }
-    }
-
-    static String day(String date) {
-        String[] p = date.split("-");
-        String[] months = {"January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"};
-        return date.matches("\\d{4}-(0[1-9]|1[0-2])-\\d{2}") ? Integer.parseInt(p[2]) + " " + months[Integer.parseInt(p[1]) - 1] : "";
     }
 
     /** All of it, or nothing. */
@@ -160,6 +165,7 @@ final class Fresh {
                     step("ready", "");
                     return true;
                 }
+                percent = 0;
                 step("fetching", "");
                 if (size < 1 || phone.free(true) < 3 * size + (50 << 20)) why = "There isn't enough room here for the new version.";
                 else {
@@ -171,6 +177,8 @@ final class Fresh {
                             sum.update(p.bytes, 0, p.length);
                             out.write(p.bytes, 0, p.length);
                             at += p.length;
+                            percent = (int) (100 * at / size);
+                            home.changed();
                         }
                     }
                     if (!Text.same(Text.hex(sum.digest()), a.optString("sha256"))) why = "The new version didn't arrive in one piece. It's fetched again later.";
@@ -249,7 +257,8 @@ final class Fresh {
         synchronized (this) {
             wanted = false;
         }
-        if (step().equals("putting") || step().equals("fetching")) return Text.object("ok", true, "words", "It's just coming.");
+        if (step().equals("putting")) return Text.object("ok", true, "words", "It's just going in.");
+        if (step().equals("fetching")) return Text.object("ok", true, "words", "It's still coming.");
         if (have <= number) {
             JSONObject r = look();
             if (have <= number) return r;
@@ -258,6 +267,7 @@ final class Fresh {
             synchronized (this) {
                 wanted = true;
             }
+            home.changed();
             return Text.object("ok", true, "words", "Something is still under way. The new version goes in as soon as that is done.");
         }
         if (!phone.may()) {
@@ -269,11 +279,12 @@ final class Fresh {
             return Text.object("ok", true, "words", "");
         }
         put(true);
-        return Text.object("ok", !step().equals("ready"), "words", state().optString("words"));
+        return Text.object("ok", step().matches("putting|asks"), "words", state().optString("words"));
     }
 
     private void put(boolean seen) {
         synchronized (one) {
+            if (step().equals("putting")) return;       // pressed twice
             File f = file(have);
             phone.keep("now", "");
             String why = f.isFile() ? phone.fits(f, have) : "The new version isn't there any more.";
@@ -286,10 +297,12 @@ final class Fresh {
                 return;
             }
             step("putting", "");
+            phone.keep("page", seen ? String.valueOf(have) : "");               // where the new one is to open
             try {
                 phone.put(f, seen);
             } catch (IOException | RuntimeException e) {
                 phone.log("fresh: " + e.getClass().getSimpleName());
+                phone.keep("page", "");
                 step("ready", "Android didn't take the new version. It's tried again later.");
             }
         }
@@ -297,6 +310,7 @@ final class Fresh {
 
     /** What Android says to it. If all is well, this app isn't there any more to hear it. */
     void said(String what) {
+        if (!what.equals("asks")) phone.keep("page", "");
         switch (what) {
             case "asks": step("asks", "Android asks whether the new version may go in."); break;
             case "no": step("ready", ""); break;
@@ -309,6 +323,15 @@ final class Fresh {
                 }
                 step("", "Android didn't take the new version (" + what + ").");
         }
+    }
+
+    /** The page "Version" is open again. */
+    void opened() {
+        phone.keep("page", "");
+        synchronized (this) {
+            open = false;
+        }
+        home.changed();
     }
 
     /** The owner has read what's new. */

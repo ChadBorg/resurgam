@@ -1662,6 +1662,84 @@ public class Robo {
         n.cancelAll();
     }
 
+    /** The first moment of the new version: what it wants to open, and on which screen. */
+    private String comes() {
+        shadowOf(app).clearNextStartedActivities();
+        new Put().onReceive(app, new Intent(Intent.ACTION_MY_PACKAGE_REPLACED));
+        ShadowActivity.IntentForResult i = shadowOf(app).getNextStartedActivityForResult();
+        return i == null ? "nothing" : i.intent.getComponent().getShortClassName() + " " + ActivityOptions.fromBundle(i.options).getLaunchDisplayId();
+    }
+
+    /**
+     * "Apply new update": it goes in, opens again by itself and leads back to where the owner was. Whether Android really lets it open, only a real one can say. Its rule: yes if the owner allows it
+     * to lie over other apps (developer.android.com/guide/components/activities/background-starts, and ActivityStarter.shouldAbortBackgroundActivityStart of android13-release).
+     */
+    @Test @Config(shadows = {Reads.class, Mapped.class, Installs.class, Session.class}) public void comesBack() throws Exception {
+        Line.alone = true;
+        Session.said.clear();
+        Session.full = false;
+        installed(app, Reads.read("/work/one.apk", android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES | android.content.pm.PackageManager.GET_SIGNATURES));
+        shadowOf(app).grantPermissions("android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION");
+        shadowOf(app.getPackageManager()).setCanRequestPackageInstalls(true);
+        org.robolectric.shadows.ShadowSettings.setCanDrawOverlays(false);
+        anew();
+        ActivityController<Main> main = up(Robolectric.buildActivity(Main.class));
+        idle(0);
+        ActivityController<Cave> cave = up(cave(shadowOf(main.get())));
+        idle(0);
+        RoboWebMessagePort p = page(main.get().sheet);
+        ask(p, "hello");
+        try (Check.World w = new Check.World(System.getProperty("world").split(" "))) {
+            want("linked", ask(p, "link", "code", (String) w.ask("pair"), "at", "127.0.0.1:" + w.port).optBoolean("ok") && until(() -> droid.shell.state().optBoolean("online"), 10));
+            org.robolectric.shadows.ShadowStatFs.registerStats(app.getCacheDir(), 1 << 20, 1 << 19, 1 << 19);
+            offers(w, 2, "/work/two.apk");
+            want("number 2 is here", ask(p, "update", "what", "look").optString("words"), "1.0.2 is here.");
+            want("it may not lie over other apps: then it can't come back by itself, and the page knows", !version().optBoolean("returns", true));
+            while (shadowOf(main.get()).getNextStartedActivity() != null);
+            ask(p, "allow", "what", "sign");
+            idle(0);
+            Intent there = shadowOf(main.get()).getNextStartedActivity();
+            want("the way to the switch", there == null ? "" : there.getAction(), "android.settings.action.MANAGE_OVERLAY_PERMISSION");
+            clear(p);
+            main.pause().stop();                        // Android's page lies over the upper screen only
+            idle(0);
+            org.robolectric.shadows.ShadowSettings.setCanDrawOverlays(true);
+            main.start().resume();
+            want("switched on: the page hears of it when they are back", until(() -> heard(p).stream().anyMatch(m -> m.optString("on").equals("state") && m.optJSONObject("with").optJSONObject("version").optBoolean("returns")), 3));
+            ask(p, "update", "what", "now");
+            idle(0);
+            want("it goes in without a question", String.valueOf(Session.said), "[0 ]");
+        }
+        main.pause().stop().destroy();                  // Android ends it, and everything that was only in its memory
+        cave.pause().stop().destroy();
+        want("it opens again by itself, above", comes(), ".Main " + Display.DEFAULT_DISPLAY);
+        want("only once", comes(), "nothing");
+        anew();
+        want("the new number, still linked, and it's to open where the owner was", version().optInt("number") + " " + droid.shell.state().optBoolean("linked") + " " + version().optBoolean("open"), "2 true true");
+        anew();
+        want("also if they only open it later, by hand", version().optBoolean("open"));
+        main = up(Robolectric.buildActivity(Main.class));
+        idle(0);
+        RoboWebMessagePort q = page(main.get().sheet);
+        want("the page has opened there", ask(q, "update", "what", "opened").optBoolean("ok") && !version().optBoolean("open", true));
+
+        // a game above, Legion only below
+        cave = up(cave(shadowOf(main.get())));
+        main.pause().stop();
+        idle(0);
+        droid.put(new File("/work/two.apk"), true);
+        want("a game is above: it opens below, where they were", comes(), ".Main " + low);
+        droid.put(new File("/work/two.apk"), true);
+        ShadowDisplayManager.removeDisplay(low);
+        want("that screen is gone meanwhile: on the other one", comes(), ".Main " + Display.DEFAULT_DISPLAY);
+        app.getSharedPreferences("legion", Context.MODE_PRIVATE).edit().putString(Put.BACK, "1").commit();
+        want("over 1.1.5, which said it another way", comes(), ".Main " + Display.DEFAULT_DISPLAY);
+        cave.pause().stop().destroy();
+        main.destroy();
+        app.getSystemService(android.app.NotificationManager.class).cancelAll();
+        idle(0);
+    }
+
     /** What Android does when that minute is over. */
     private void quiet() throws Exception {
         org.robolectric.android.controller.ServiceController<Quiet> c = Robolectric.buildService(Quiet.class).create();

@@ -1,5 +1,6 @@
 package org.resurgam.legion;
 
+import android.app.ActivityOptions;
 import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
 import android.content.Context;
@@ -9,7 +10,9 @@ import android.content.pm.PackageInfo;
 import android.content.pm.PackageInstaller;
 import android.content.pm.PackageManager;
 import android.content.pm.Signature;
+import android.hardware.display.DisplayManager;
 import android.os.Build;
+import android.view.Display;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -100,14 +103,20 @@ public final class Put extends BroadcastReceiver {
         }
     }
 
-    /** The first moment of the new version. If somebody was looking, it comes back by itself where Android lets it, and says so in any case. */
+    /**
+     * The first moment of the new version. If somebody was looking, it comes back by itself, to the screen where they were, and says so in any case. Android lets an app open itself from here if
+     * the owner allows it to lie over other apps (Phone.returns); otherwise nothing opens, nobody hears why, and what was said is the way back.
+     */
     private static void renewed(Context c) {
         SharedPreferences kept = c.getSharedPreferences("legion", Context.MODE_PRIVATE);
-        if (!kept.getString(BACK, "").equals("1")) return;
+        String back = kept.getString(BACK, "");         // "on" and the number of the screen, or 1: that's what the versions up to 1.1.5 wrote
+        if (back.isEmpty()) return;
         kept.edit().remove(BACK).apply();
         News.tell(c, "renewed", "Legion is new", "Open it.");
+        int at = back.matches("on \\d{1,9}") ? Integer.parseInt(back.substring(3)) : Display.DEFAULT_DISPLAY;
+        if (c.getSystemService(DisplayManager.class).getDisplay(at) == null) at = Display.DEFAULT_DISPLAY;
         try {
-            c.startActivity(new Intent(c, Main.class).setAction(Intent.ACTION_MAIN).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            c.startActivity(new Intent(c, Main.class).setAction(Intent.ACTION_MAIN).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), ActivityOptions.makeBasic().setLaunchDisplayId(at).toBundle());
         } catch (RuntimeException e) {
             // then they open it themselves
         }

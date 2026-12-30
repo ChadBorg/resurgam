@@ -128,7 +128,22 @@ public final class Desk {
             else if (what.equals("share")) shell.on(() -> shell.shared(o.optJSONArray("files")));
             else if (what.equals("began")) got = Text.object("clock", began).toString();
             else if (what.equals("dump")) got = Text.object("dump", shell.dump()).toString();
-            else if (what.equals("asked")) {
+            else if (what.equals("phone")) {            // what the device allows, and what Android says to a new version
+                if (o.has("may")) fake.may = o.optBoolean("may");
+                if (o.has("allows")) fake.allows = o.optBoolean("allows");
+                if (o.has("returns")) fake.returns = o.optBoolean("returns");
+                if (o.has("lent")) fake.lent = o.optBoolean("lent");
+                if (o.has("said")) shell.fresh.said(o.optString("said"));
+                if (!fake.lent) shell.fresh.idle();
+            } else if (what.equals("anew")) {           // the app is over, and Android starts it again, maybe with another number. The pages have to be loaded anew then
+                fake = fake.killed();
+                fake.number = o.optInt("number", fake.number);
+                if (o.has("news")) {
+                    fake.news = new java.util.ArrayList<>();
+                    for (int i = 0; i < Text.list(o, "news").length(); i++) fake.news.add(Text.list(o, "news").optString(i));
+                }
+                shell = fake.shell = new Shell(fake, fake, fake);
+            } else if (what.equals("asked")) {
                 got = Text.object("asked", new JSONArray(new java.util.ArrayList<>(fake.asked))).toString();
                 fake.asked.clear();
             }

@@ -107,6 +107,9 @@ interface Phone {
     /** Opens the page of Android's settings where they can. */
     void permit(Later then);
 
+    /** Whether Android lets this app open itself again once it is renewed. If not, a notification has to do. */
+    boolean returns();
+
     /** Puts it in. That ends the app. seen: somebody is looking, so it's to come back. If it doesn't work out, Fresh hears about it. */
     void put(File apk, boolean seen) throws IOException;
 

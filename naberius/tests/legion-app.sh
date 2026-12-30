@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# The app for the Thor, as far as it can be proved without one: legion-app.sh [check|web|screen|ear|android|sun|monitors|desk SCRIPT [words]]. Without a word: check, web, screen, ear, android.
+# The app for the Thor, as far as it can be proved without one: legion-app.sh [check|web|screen|version|ear|android|sun|monitors|desk SCRIPT [words]]. Without a word: check, web, screen, version, ear, android.
 # Needs podman and the pieces that app/build.sh fetches, so it isn't part of run.sh.
 #   check   the parts without Android as plain Java against the real legion.py on 127.0.0.1
 #   web     the line to the page in a real browser, with a small page
 #   screen  "See its screen" as the owner presses it: the real page with the real shell, and a pretend Go
+#   version the page "Version" the same way: check for a new one, apply it, come back on it. $OUT: pictures of it
 #   ear     whether the cave can be heard: the real page with the real shell, about two minutes in real time
 #   android the whole app on Robolectric's pretend Android 13 with two screens, and whether it only calls what Android promises. With $OUT: what holding Home looks like
 #   rare [step]  what he does once in a long while: each of them played to its end, taken away, and broken off at every 24th moment (or every STEP), about half an hour
@@ -37,6 +38,8 @@ case "${1:-all}" in
     web|all) PAGE=/tests/page run web -v "${work}:/out" legion-app-desk bash /tests/inside.sh desk /tests/web.js || bad=1 ;;&
     screen|all) run screen -v "${work}:/out" legion-app-desk bash /tests/inside.sh desk /tests/screen.js || bad=1
         [[ -z ${OUT:-} ]] || { mkdir -p "${OUT}"; cp "${work}"/{hands,asleep}.png "${OUT}/" || bad=1; } ;;&
+    version|all) run version -v "${work}:/out" legion-app-desk bash /tests/inside.sh desk /tests/version.js || bad=1
+        [[ -z ${OUT:-} ]] || { mkdir -p "${OUT}"; cp "${work}"/[1-7]-*.png "${OUT}/" || bad=1; } ;;&
     ear|all) run ear -v "${work}:/out" legion-app-desk bash /tests/inside.sh desk /tests/ear.js || bad=1 ;;
     rare) run rare legion-app-desk bash /tests/inside.sh rare "${2:-24}" || bad=1 ;;
     desk) out="$(realpath -m "${OUT:-legion-app-pictures}")"; mkdir -p "${out}"; script="$(realpath "${2:-${here}/legion-app.d/look.js}")"

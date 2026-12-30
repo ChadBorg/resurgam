@@ -37,7 +37,7 @@ final class Fake implements Phone, org.resurgam.legion.Files.Shelf, Pictures {
     // as a device that gets new versions
     volatile int number = 1;
     List<String> news = new ArrayList<>();
-    volatile boolean may = true, allows;                // allows: the owner says yes when they are asked
+    volatile boolean may = true, allows, returns;       // allows: the owner says yes when they are asked. returns: Android lets the app open itself again
     volatile String fits = "";
     volatile File put;
 
@@ -59,6 +59,7 @@ final class Fake implements Phone, org.resurgam.legion.Files.Shelf, Pictures {
         next.news = news;
         next.may = may;
         next.allows = allows;
+        next.returns = returns;
         dead = true;
         return next;
     }
@@ -362,6 +363,10 @@ final class Fake implements Phone, org.resurgam.legion.Files.Shelf, Pictures {
 
     @Override public boolean may() {
         return may;
+    }
+
+    @Override public boolean returns() {
+        return returns;
     }
 
     volatile boolean lent;

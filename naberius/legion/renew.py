@@ -195,7 +195,7 @@ class Renew:
         if who == "box":
             self.wanted = self.ready()
         self.nudge.set()
-        return {"words": self.words(), **self.about()}
+        return {"words": self.words(), "looked": self.looked is not None, **self.about()}
 
     def wish(self, on):
         """The switch was turned."""
