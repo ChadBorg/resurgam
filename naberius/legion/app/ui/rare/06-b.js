@@ -112,12 +112,13 @@ export function surge({k = 1, mid: both_ = false, soak = 0} = {}) {
   }
   return s
 }
-// It comes up out of all that, so its neck is wet: threads that run down the feathers and catch the light, thick below and few above. Near the candles it would glow like fire, so it's darker there. k: 0 to 1, it dries. from: where they begin
+// It comes up out of all that, so it's covered in it, as a bird is that comes out of oil: no fluff any more, the feathers stuck together in long heavy strands that lie the way feathers lie, one dark skin over neck and back, and below it ends in a few thick tongues.
+// Then it runs off, the head first. Near the candles it would glow like fire, so it's darker there. k: 0 to 1, it dries. from: where it begins
 export function wets(s, k = 1, from = -176) {
-  const d = s.data; if (k > 0) for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) {
-    const i = (y * s.w + x) * 4, v = y - s.oy, u = x - s.ox; if (!d[i + 3] || v < from || d[i] !== M.pelt && d[i] !== M.rim && d[i] !== M.muzzle && d[i] !== M.fur) continue
-    const down = clamp((v - from) / 60), low = clamp((v + 124) / 50), lane = Math.floor(u + 1.6 * Math.sin(v * .16)), h = Math.abs(Math.sin(lane * 12.9 + 4.1) * 43.7) % 1, run = Math.abs(Math.sin(lane * 3.7 + Math.floor((v + 17 * h) / 13) * 7.1) * 19.3) % 1; if (run > (.16 + .5 * down * (1 - .5 * low)) * k) continue
-    const end = (v + 17 * h) % 13 > 11; d[i + 3] = Math.max(1, Math.min(255, d[i + 3] + (d[i] === M.rim ? 6 : end ? 40 : -4) - 62 * low)); d[i] = M.throat
+  const d = s.data, rnd = n => Math.abs(Math.sin(n * 12.9 + 4.1) * 43.7) % 1, W = 6, top = from + 150 * (1 - k); if (k > 0) for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) {
+    const i = (y * s.w + x) * 4, v = y - s.oy, u = x - s.ox; if (!d[i + 3] || d[i] !== M.pelt && d[i] !== M.rim && d[i] !== M.muzzle && d[i] !== M.fur) continue
+    const l0 = u + .42 * Math.max(0, v + 128) + 1.8 * Math.sin(v * .07 + 1), lie = l0 + 4.6 * Math.sin(l0 * .31 + 2) + 2 * Math.sin(l0 * .83), n = Math.floor(lie / W), g = lie / W - n - .5, r = rnd(n), end = from + 84 + 62 * r + 60 * (1 - k), begin = top - 9 + (20 + 30 * (1 - k)) * rnd(n + 7), half = .5, tail = end - v; if (v < begin || tail < 0 || Math.abs(g) > half * Math.min(1, Math.sqrt((tail + 1) / 9) + (tail > 9 ? 1 : 0)) || v - begin < 7 && Math.abs(g) > .5 * Math.sqrt((v - begin + 1) / 8)) continue
+    const low = clamp((v + 124) / 50), rim = d[i] === M.rim, at = (v + 31 * r) % 17, gloss = g < -.12 && g > -.36 && at < 3.4 + 2 * r && !rim, seam = g > .33 && !rim && (v + 40 * r) % 37 < 12 + 20 * rnd(n + 3); d[i + 3] = Math.max(1, Math.min(255, rim ? d[i + 3] - 10 - 40 * low : 58 + .55 * (d[i + 3] - 128) + (gloss ? 62 : seam ? -24 : tail < 3 ? 34 : 0) - 46 * low)); d[i] = M.throat
   }
   return s
 }
