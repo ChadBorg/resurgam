@@ -5,7 +5,7 @@
 import {MAT as M, Sheet, grain, smooth} from "./paint.js"
 import {staff, crystal, visage, wood, TWIGS, SLIPS, SIGN, ORB, STANDS, END, LEG} from "./staff.js"
 import {grander, stone, scream} from "./grander.js"
-import {hides, HIDES} from "./hides.js"
+import {hides, HIDES, REST as STILL, beat} from "./hides.js"
 import {ash, rests} from "./great.js"
 const mix = (a, b, k) => a + (b - a) * k, two = (a, b, k) => a.map((v, i) => mix(v, b[i], k)), clamp = k => Math.max(0, Math.min(1, k)), ease = k => { k = clamp(k); return k * k * (3 - 2 * k) }, R = Math.PI / 180
 const keys = (l, t) => { let i = 0; while (i < l.length - 1 && l[i + 1][0] <= t) i++; if (t <= l[0][0]) return l[0][1]; if (i === l.length - 1) return l[i][1]; const [a, x] = l[i], [b, y] = l[i + 1], k = (t - a) / (b - a); return Array.isArray(x) ? two(x, y, k) : mix(x, y, k) }
@@ -50,19 +50,20 @@ const poseOf = (f, n) => { const c = CRAMPS[f], b = SNAPS[f]; if (n < c) return 
   const k = n === b ? .6 : n === b + 1 ? 1.12 : n === b + 2 ? .94 : 1; return (f === "L" ? CLASP : CRAMP[f]).map((p, i) => two(p, SNAP[f][i], k)) }
 // ---- the papers, and what they become. They're sewn to its hide: when they're torn away, the hide comes with them in long strips, written on as hides.js draws them. t: when. from: which paper. side: to which side it flies
 const RIPS = {broad: {t: 27, from: [0], side: -1}, short: {t: 31, from: [1, 2], side: 1}, low: {t: 33, from: [3], side: -1}, long: {t: 28, from: [], side: -1}}
-const flat = {}, texture = h => flat[h.key] ||= (() => { const s = new Sheet(24, h.long + 4, 12, 0), was = {...h}; s.m = [1, 0, 0, 1, -(h.x + h.fall[0]), -(h.y + h.fall[1]) + 1]; hides(s, {only: [h.key], back: !h.front, still: true}); return s })()
+// each of them flat, laid along its way below: with its writing and still blank, in the pose in which grander.js takes it over
+const sways = n => beat(STILL + (n - LONG) / 24), flat = {}, texture = (h, blank) => flat[h.key + blank] ||= (() => { const s = new Sheet(36, h.long + 4, 18, 0); s.m = [1, 0, 0, 1, -(h.x + h.fall[0]), -(h.y + h.fall[1]) + 1]; hides(s, {only: [h.key], back: !h.front, t: sways(RESTS), upto: blank ? {[h.key]: -1} : {}}); return s })()
 // First it's bent off the shaft like a bow, its lower end still fast; in the fourth picture that tears too, and it flies: how far it stands off from hanging, in degrees, u pictures after it began. It goes out, over the top and down, and swings out
 const FAR = {broad: .4, long: .34, low: .6, short: .8, narrow: .9}          // the long ones don't fly as far, the room ends there
 const FLUNG = [[4, 24], [5, 86], [6, 118], [8, 112], [10, 80], [13, 34], [16, -10], [19, -20], [23, 9], [27, -5], [32, 2], [37, 0]], FAST = {broad: -34, short: -34, low: -12, long: -34}
 // the blows under his fist throw them out again, and so does the last one
 const BLOWN = [[40, 0], [41, 14], [43, 9], [44, 24], [46, 20], [47, 32], [49, 28], [50, 34], [53, 30], [57, 12], [61, -6], [64, 2], [66, 16], [70, 6], [75, -5], [80, 2], [85, 0]]
 export function strip(s, h, u, side, n, {X = h.x + h.fall[0], Y = h.y + h.fall[1], tied = true, signs = 99} = {}) {          // tied: whether its tendon holds it, signs: down to which row they have burnt into it
-  const tex = texture(h), path = [], bow = u < 4; let x = X, y = Y
+  const full = texture(h, false), bare = texture(h, true), path = [], bow = u < 4; let x = X, y = Y
   if (bow) { const [bx] = wood(FAST[h.key]), end = [bx + side * 3, Math.min(FAST[h.key], Y + h.long - 6)], out = side * [9, 19, 27, 31][Math.floor(u)], a = [X - side * 5, Y]; let at = 0, was = a; for (let k = 0; k <= 1; k += .004) { const p = [(1 - k) ** 2 * a[0] + 2 * k * (1 - k) * (a[0] + out) + k * k * end[0], (1 - k) ** 2 * a[1] + 2 * k * (1 - k) * ((a[1] + end[1]) / 2 - 6) + k * k * end[1]], d = Math.hypot(p[0] - was[0], p[1] - was[1]); at += d; path.push([p[0], p[1], at, (p[0] - was[0]) / (d || 1), (p[1] - was[1]) / (d || 1)]); was = p } }
   else for (let j = 0; j < h.long + 1; j += .25) { const q = j / h.long, a = side * (keys(FLUNG, Math.max(4, u - 3.6 * q)) * FAR[h.key] + keys(BLOWN, n - 2.6 * q) * (.4 + .6 * q) * (h.long > 40 ? .6 : 1)) * R, dx = Math.sin(a), dy = Math.cos(a); x += dx * .25; y += dy * .25; path.push([x, y, j, dx, dy]) }
   const [X0, Y0] = path[0]; if (tied) s.line([[h.x, h.y], [(h.x + X0) / 2 - side, (h.y + Y0) / 2 + 1], [X0, Y0 + 1]], [2.6, 1.8, 1.6], M.lining, {lift: 2.4})
-  const best = new Map(); for (const [px, py, j, dx, dy] of path) for (let c = -7; c <= 7; c += .25) { const i = ((Math.floor(j) + 1) * tex.w + Math.floor(c + 12.5)) * 4; if (!tex.data[i + 3]) continue; const [A, B] = s.map([px + c * dy, py - c * dx]), a = Math.floor(A), b = Math.floor(B), far = Math.abs(A - a - .5) + Math.abs(B - b - .5), id = a + b * 1024, was = best.get(id); if (!was || far < was[0]) best.set(id, [far, i]) }
-  for (const [id, [, i]] of best) { const m = tex.data[i], blank = (m === M.ember || m === M.eye) && Math.floor(i / 4 / tex.w) > signs; s.put(id & 1023, id >> 10, blank ? M.pelt : m, 0, 0, blank ? 0 : (tex.data[i + 3] - 128) / 16) }
+  const best = new Map(); for (const [px, py, j, dx, dy] of path) for (let c = -12; c <= 12; c += .25) { const i = ((Math.floor(j) + 1) * full.w + Math.floor(c + 18.5)) * 4; if (!full.data[i + 3]) continue; const [A, B] = s.map([px + c * dy, py - c * dx]), a = Math.floor(A), b = Math.floor(B), far = Math.abs(A - a - .5) + Math.abs(B - b - .5), id = a + b * 1024, was = best.get(id); if (!was || far < was[0]) best.set(id, [far, i]) }
+  for (const [id, [, i]] of best) { const from = Math.floor(i / 4 / full.w) - 1 > signs ? bare : full; s.put(id & 1023, id >> 10, from.data[i], 0, 0, (from.data[i + 3] - 128) / 16) }
   if (u < 6) for (let k = 0; k < 4; k++) { const [a, b, , dx, dy] = path[Math.floor(path.length * (.2 + k * .2))], yy = Y + 4 + k * 9, [wx] = wood(yy), from = [wx + side * 1.6, yy], to = [a + dy * side * -2.6, b - dx * side * -2.6]; if (u > 1.4 + (k * 3) % 4 * .9) { s.line([from, [from[0] + side * 3, yy + 3.4]], 1, M.eye, {lift: -.4}); continue } s.line([from, [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2 + (bow ? 0 : 2)], to], [2, 1, 1.6], M.lining, {lift: k % 2 ? 2 : .6}) }          // threads that still hold it, one after the other they snap
 }
 const slips = (s, n) => { const P = paper(); for (const [i, p] of SLIPS.entries()) { const t = Object.values(RIPS).find(r => r.from.includes(i)).t; if (n >= t) continue; const j = n > t - 8 ? Math.round(1.4 * Math.sin(n * 2.4 + i)) : 0; lay(s, P, (x, y) => { const X = p.x + 4.4 - .045 * y; return Math.abs(x + .5 - (p.x - y * .045 - (y - p.y - p.thread) * -Math.tan(p.off * R) * 1)) < 5.4 && y > p.y - 1 && y < p.y + p.thread + p.long + 3 && isPaper(P, x, y) }, j, 0) } }
@@ -132,14 +133,14 @@ const remains = (s, n) => {
   for (const f of ["B", "F", "R", "L"]) { const l = fallen(f, n); if (l) s.group(() => { s.line(l.slice(0, 2), [3.4, 3], M.pelt, {lift: 1}); s.line(l.slice(1), [3.2, 2.4, 1.6, .7], M.claw, {tone: (x, y, t) => -1.6 + t}) }, M.batRim, -.7) }
 }
 export function bursting({n = 0, lit = 1, a = .5, b = .5} = {}) {
-  const s = new Sheet(W, H, 40, 194); if (n >= LONG) { s.lay(grander({lit, ...rests(0)}), 0, 0); remains(s, n); return s }
+  const s = new Sheet(W, H, 40, 194); if (n >= LONG) { s.lay(grander({lit, ...rests(0), t: STILL}), 0, 0); remains(s, n); return s }
   const lean = keys([[56, LEAN], [64, 0]], n), old = draw => { s.turn(0, 0, lean); draw(); s.straight() }, front = keys(FRONT, n), burst = n >= TEARS, up = keys([[1, 0], [6, 40], [12, 40]], n), down = keys([[2, 0], [8, 26], [32, 26], [39, 60]], n)
   const size = keys(STONE, n), torn = f => (n < SNAPS[f] ? 0 : f === "B" ? 4 : 3), claw = f => { if (n >= DROPS[f]) return; finger(s, poseOf(f, n), {thin: f === "B" || f === "F" ? .4 : 0, torn: torn(f)}) }
   const new_ = (only, o = {}) => grander({lit, a, b, only, skins: false, ...o}), chin = keys(CHIN, n), back = keys(BACK, n), big = keys(BIG, n), spine = new_(["wood"]), hang = k => { const h = HIDES.find(o => o.key === k), u = n - RIPS[k].t; if (u >= 0) strip(s, h, u, RIPS[k].side, n, {signs: 2.4 * (u - 12)}) }
   const kc = big * Math.cos(back * R), kq = big * Math.sin(back * R), slid = keys(SLIDES, n), cheek = [kc * 15.6 - kq * (39 - 43.5) + chin[0], kq * 15.6 + kc * (39 - 43.5) + chin[1]]          // where the skin is held: at the corner of its jaw
   const top = ([x, y], up, k = 1) => [x + up * k * Math.sin(back * R), y - up * k * Math.cos(back * R)]
-  if (n >= RESTS) { s.lay(grander({lit, ...rests((n - LONG) / 24), rock: keys(SETTLES, n), more: {upto: {narrow: Math.round(keys(BURNS, n))}}}), 0, 0); remains(s, n); return s }
-  if (n >= 57) hides(s, {back: true, only: []}); if (n >= 80) strip(s, NARROW, 40, 1, n, {X: mix(cheek[0], HOME[0], clamp(slid * 1.2)), Y: mix(cheek[1], HOME[1], slid), tied: n >= 85, signs: Math.round(keys(BURNS, n))})
+  if (n >= RESTS) { s.lay(grander({lit, ...rests((n - LONG) / 24), rock: keys(SETTLES, n), t: sways(n), more: {upto: {narrow: Math.round(keys(BURNS, n))}}}), 0, 0); remains(s, n); return s }
+  if (n >= 57) hides(s, {back: true, only: ["cord"], t: sways(RESTS)}); if (n >= 80) strip(s, NARROW, 40, 1, n, {X: mix(cheek[0], HOME[0], clamp(slid * 1.2)), Y: mix(cheek[1], HOME[1], slid), tied: n >= 85, signs: Math.round(keys(BURNS, n))})
   if (n >= 73) s.lay(new_(["wing"], {wings: keys(WING, n)}), 0, 0)
   for (const k of ["long", "low"]) hang(k)
   if (!burst) old(() => claw("B"))
@@ -160,7 +161,7 @@ export function bursting({n = 0, lit = 1, a = .5, b = .5} = {}) {
   else if (!burst) stone(s, 40 + 4, 194 + Math.round(-105 - 20 * size), {a: 1, b: 1, open: 2.2, red: RED, big: size})
   if (!burst) old(() => {
     if (n >= 14) claw("L")          // the stone has grown in its grip: it lies over its edge now
-    if (n < SWELLS) { const q = keys([[4, 1], [6, .55], [12, .3], [30, .1], [49, 0]], n), wide = keys([[4, .76], [12, .84], [49, 1]], n), c = Math.cos(lean * R), v = Math.sin(lean * R); s.turn(0, 0, lean, wide, -.5 * c + 92 * v, -.5 * v - 92 * c); visage(s, q, {mouth: n < 7 ? 0 : 1, blink: n < 5 ? 1 : 0, nick: 0, wide: n < 5 ? 0 : 1, beat: 1, red: RED}); s.turn(0, 0, lean) }
+    if (n < SWELLS) { const q = keys([[4, 1], [6, .55], [12, .3], [30, .1], [49, 0]], n), wide = keys([[4, .76], [12, .84], [49, 1]], n), c = Math.cos(lean * R), v = Math.sin(lean * R); s.turn(0, 0, lean, wide, -.5 * c + 92 * v, -.5 * v - 92 * c); visage(s, q, {mouth: n < 7 ? 0 : 1, blink: n < 5 || n > 42 ? 1 : 0, nick: 0, wide: n < 5 ? 0 : 1, beat: 1, red: RED}); s.turn(0, 0, lean) }
     else veiled(s, -.5, -92, keys([[SWELLS, .38], [50, .6], [54, .78], [56, .74], [60, .93], [62, .95], [63, 1.04]], n), clamp((n - 57) / 6))
     claw("F")
   })
