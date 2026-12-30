@@ -1762,6 +1762,18 @@ public final class Check {
         until(() -> false, .5);
         want("and nothing comes of it", way("note") + way("asks") + way("changes"), "false");
         world.ask("ways");
+        world.ask("place", "how", Text.object("beats", true));
+        until(() -> false, .5);
+        want("the Go has heard that a sign of life comes often, and how its numbers are meant", pressed().contains("23 " + Text.hex(Text.bytes("{\"quality\":\"even\",\"sound\":true,\"beats\":1000000}"))));
+        int signs = count("19\n");
+        until(() -> false, 3);
+        int rests = count("19\n") - signs;
+        shell.sight.pad(1, 0, 0, 0, 0, 0, 0);
+        signs = count("19\n");
+        until(() -> false, 3);
+        int holds = count("19\n") - signs;
+        shell.sight.pad(0, 0, 0, 0, 0, 0, 0);
+        want("while something is held four a second, else one: " + holds + " and " + rests + " in 3 s", holds >= 10 && holds <= 13 && rests >= 2 && rests <= 4);
         world.ask("place", "how", new JSONObject());
         world.ask("blink");
         want("a line that simply breaks is still one", until(() -> way("words").equals("The line broke. Trying once more."), 5) && until(() -> sight().equals("on"), 10));

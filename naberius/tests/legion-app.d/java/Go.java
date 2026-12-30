@@ -60,6 +60,22 @@ public final class Go {
                 w.ask("game", "on", false);
                 Check.want("it's over: a mouse", Check.until(() -> Both.hand().equals("mouse"), 6));
             }
+            Check.top.tell("unsee");
+            is("none", 5);
+            Path silent = Path.of("/shared/beats.log");
+            Files.createFile(Path.of("/shared/beats"));
+            Check.want("the line falls silent while something is held", Check.until(() -> {
+                try {
+                    return Files.exists(silent) && Files.readString(silent).endsWith("over\n");
+                } catch (java.io.IOException e) {
+                    return false;
+                }
+            }, 180));
+            for (String l : Files.readAllLines(silent)) {
+                if (!l.equals("over")) System.out.println(l);
+                if (l.startsWith("WRONG")) Check.bad++;
+            }
+            Check.want("the Go once more", Check.top.ask("see", "head", "go").optBoolean("ok") && is("on", 15));
             w.ask("ways", "to", "/shared/to");
             for (boolean to = !game, back = false; ; to = !to, back = true) {       // to: Game Mode. There, and back again
                 String where = to ? "game" : "desktop", says = "Your Go is changing to " + (to ? "Game Mode" : "the desktop") + " ...";

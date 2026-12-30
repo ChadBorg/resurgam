@@ -2,6 +2,7 @@
 """What arrives on the device that is seen. Runs beside its screen, in a container, never on the real one.
 there.py window FOLDER    a black window over everything that writes down what the mouse and the keys do in it: FOLDER/now.json and FOLDER/log
 there.py plug HANDS WORLD what legion-eye would press with the kernel's help (LEGION_EYE_HANDS) goes into this world's own door for such things: gamescope or kwin
+there.py beats FOLDER TESTS EYE  the real legion-eye on a line that falls silent while something is held: what it lets go of, and what it presses again
 there.py programs FOLDER FILE  what our own legion_sight.py (FILE) hears of the real KDE about the programs on its desktop: FOLDER/programs
 there.py eyes FOLDER EYE  the real legion-eye for a legion.py that runs in another container: over FOLDER/eye.sock"""
 import ctypes as c, json, os, select, socket, subprocess, sys, threading, time
@@ -105,6 +106,80 @@ def programs(at, file):
     os.replace(at + "/programs.new", at + "/programs")
 
 
+def beats(at, tests, eye):
+    import importlib.util, random, secrets, struct
+    made = importlib.util.spec_from_file_location("sight_rig", tests + "/sight_rig.py"); R = importlib.util.module_from_spec(made); made.loader.exec_module(R); S = R.S
+    out = open(at + "/beats.log", "w", buffering=1); game = json.loads(subprocess.run([eye], input='{"world": "?"}\n', capture_output=True, text=True, timeout=9).stdout)["game"]
+    A, B, NAMES = 1, 2, {304: "A", 305: "B", 17: "W", 30: "a", 272: "left"}
+    def want(what, got, right): out.write(f"ok    {what}\n" if got == right else f"WRONG {what}\n        got {got}\n        not {right}\n")
+    class Look(R.Glass):
+        """The one who looks. gap(): its line is stuck for so long, then everything comes at once, in order."""
+        def __init__(self, beats=True):
+            super().__init__(key=secrets.token_bytes(32)); self.stuck, self.held, self.over = None, False, False; self.hands = f"{at}/beats.hands"; open(self.hands, "w").close(); self.words_ = threading.Lock()
+            self.p = subprocess.Popen([eye], env={**os.environ, "LEGION_EYE_HANDS": self.hands}, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=open(at + "/beats.eye", "a"), text=True)
+            self.p.stdin.write(json.dumps({"id": self.id, "key": self.key.hex(), "host": "127.0.0.1", "port": self.port, "door": "", "by": "your Thor", "w": 1280, "h": 800, "fps": 60, "codecs": "h264"}) + "\n"); self.p.stdin.flush(); self.let_in()
+            if beats: self.say(S.WISH, b'{"beats": 1000}')
+            threading.Thread(target=self.look_, daemon=True).start(); threading.Thread(target=self.beat, daemon=True).start(); time.sleep(1.5)
+        def say(self, kind, data=b""):
+            with self.words_:
+                if self.stuck is not None: self.stuck.append(S.record(kind, data)); return
+                self.sock.sendall(S.record(kind, data))
+        def look_(self):
+            try: self.watch(time.monotonic() + 900, 0, None)
+            except (OSError, ValueError): self.over = True
+        def beat(self):
+            n = 0
+            while not self.over:
+                n += 1
+                if self.held or n % 4 == 0:
+                    try: self.say(S.PING, struct.pack(">Q", R.now()))
+                    except OSError: return
+                time.sleep(.25)
+        def pad(self, buttons, lx=0, rt=0): self.held = bool(buttons or lx or rt); self.say(S.PAD, struct.pack(">IhhhhBB", buttons, lx, 0, 0, 0, 0, rt))
+        def key(self, code, on): self.held = on; self.say(S.KEY, struct.pack(">HB", code, on))
+        def mouse(self, on): self.held = on; self.say(S.ROLL, struct.pack(">BBhh", 2 if on else 3, 0, 0, 0))
+        def gap(self, seconds, *meanwhile):
+            with self.words_: self.stuck = []
+            for do in meanwhile: time.sleep(seconds / (len(meanwhile) + 1)); do()
+            time.sleep(seconds / (len(meanwhile) + 1))
+            with self.words_:
+                self.sock.sendall(b"".join(self.stuck)); self.stuck = None
+        def now(self):
+            """What is pressed over there, and in which order it was."""
+            down, all_, axes = set(), [], {}
+            for l in open(self.hands):
+                w = l.split()
+                if len(w) != 3 or not w[0].isdigit(): continue
+                kind, code, value = map(int, w)
+                if kind == 1 and code in NAMES and (NAMES[code] in down) != bool(value): (down.add if value else down.discard)(NAMES[code]); all_.append(("+" if value else "-") + NAMES[code])
+                elif kind == 3 and code in (0, 5) and axes.get(code, 0) != value: axes[code] = value; all_.append(f"{'stick' if code == 0 else 'R2'} {value}")
+            return " ".join(all_)
+        def since(self, was): time.sleep(.4); return self.now()[len(was):].strip()
+        def close(self): self.say(S.BYE); self.p.wait(5); self.sock.close()
+    try:
+        g = Look(); g.pad(A, 20000, 255); time.sleep(.7); was = g.now(); want("held: a button, a stick and R2", was, "+A stick 20000 R2 255")
+        for _ in range(8): g.gap(.9); time.sleep(.12)
+        want("a line that hiccups again and again for 0.9 s: nothing is let go of", g.since(was), "")
+        begun = time.monotonic(); t = threading.Thread(target=g.gap, args=(1.5,)); t.start()
+        while not (went := g.now()[len(was):].strip()) and time.monotonic() - begun < 1.5: time.sleep(.01)
+        gone = time.monotonic() - begun; time.sleep(.05); want(f"silent for longer: all of it is let go of, after {gone:.2f} s", (g.now()[len(was):].strip(), .9 < gone < 1.45), ("-A stick 0 R2 0", True)); t.join()
+        want("the line is back with the stick still held: it goes on", g.since(was), "-A stick 0 R2 0 +A stick 20000 R2 255")
+        was = g.now(); g.gap(1.6, lambda: g.pad(0)); want("the finger was lifted meanwhile: not pressed again", g.since(was), "-A stick 0 R2 0"); time.sleep(1); want("also not later", g.since(was), "-A stick 0 R2 0")
+        was = g.now(); g.pad(A, 20000); time.sleep(.3); g.gap(1.6, lambda: g.pad(A | B, -9000)); g.since(was); want("another button and the stick to the other side meanwhile: as it is now", g.now().split("stick ")[-1].split()[0], "-9000"); want("both buttons are down", {x for x in ("A", "B") if g.now().rfind("+" + x) > g.now().rfind("-" + x)}, {"A", "B"}); g.pad(0); time.sleep(.3)
+        was = g.now(); g.key(17, True); g.gap(1.6); want("a key", g.since(was), "+W -W +W"); g.gap(1.6, lambda: g.key(17, False)); want("let go of meanwhile", g.since(was), "+W -W +W -W")
+        was = g.now(); g.gap(1.6, lambda: g.key(30, True), lambda: g.key(30, False)); want("nothing was held, and a letter was typed meanwhile: it isn't lost", g.since(was), "+a -a")
+        was = g.now(); g.mouse(True); g.gap(1.6); want("the mouse's button: let go of in a game, but on a desktop nothing that is being dragged falls", g.since(was), "+left -left +left" if game else "+left"); g.mouse(False); want("and it's let go of when the finger goes", g.since(was).endswith("-left"), True)
+        g.pad(A); time.sleep(.3); was = g.now(); time.sleep(2); want("no silence, however long it's held", g.since(was), ""); g.pad(0); time.sleep(.3)
+        r = random.Random(7); wrong = 0
+        for n in range(25):
+            now = r.choice((0, A, B, A | B)); g.pad(now, r.choice((0, 15000)), 0); time.sleep(r.random() * .4); then = [r.choice((0, A, B, A | B)) for _ in range(r.randrange(3))]; g.gap(r.choice((.3, .9, 1.4, 1.8)), *(lambda x=x: g.pad(x) for x in then)); end = then[-1] if then else now; time.sleep(.5)
+            down = {x for x in ("A", "B") if g.now().rfind("+" + x) > g.now().rfind("-" + x)}; wrong += down != {x for x, b in (("A", A), ("B", B)) if end & b}
+        want("25 times anything in any order: in the end what is held here is held there, and nothing else", wrong, 0); g.close()
+        g = Look(beats=False); g.pad(A, 20000); time.sleep(.7); was = g.now(); g.gap(1.8); want("an app that doesn't say how often it gives a sign: as it always was", g.since(was), ""); g.close()
+    except Exception as e: out.write(f"WRONG it broke off: {type(e).__name__} {e} in line {e.__traceback__.tb_lineno}\n")
+    out.write("over\n")
+
+
 def relay(at):
     """As if this were legion-eye itself."""
     k = socket.socket(socket.AF_UNIX); k.connect(at + "/eye.sock")
@@ -116,4 +191,4 @@ def relay(at):
     os._exit(0)
 
 
-{"window": window, "plug": plug, "eyes": eyes, "programs": programs, "relay": relay}[sys.argv[1]](*sys.argv[2:])
+{"window": window, "plug": plug, "eyes": eyes, "programs": programs, "beats": beats, "relay": relay}[sys.argv[1]](*sys.argv[2:])

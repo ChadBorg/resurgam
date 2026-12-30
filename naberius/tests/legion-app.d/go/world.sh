@@ -30,6 +30,7 @@ changes() {
 begin "$1"
 "${there[@]}" eyes /shared /eye/legion-eye >/shared/eyes.log 2>&1 &
 while [[ ! -e /shared/over ]]; do
+    [[ -e /shared/beats ]] && { rm /shared/beats; "${there[@]}" beats /shared /nab/tests /eye/legion-eye 2>/shared/beats.err & }
     sleep .2; to=$(cat /shared/to 2>/dev/null); rm -f /shared/to
     case $to in *switch-to-game-mode) changes gamescope ;; *switch-to-desktop-mode) changes kwin ;; esac
 done

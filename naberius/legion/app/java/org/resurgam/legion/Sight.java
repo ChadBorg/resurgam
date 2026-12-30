@@ -302,6 +302,11 @@ final class Sight {
         clicked = 0;
     }
 
+    /** Whether anything is held here just now, a stick as well. */
+    private synchronized boolean holds() {
+        return buttons != 0 || clicked != 0 || !held.isEmpty() || Math.max(lt, rt) > 20 || Math.max(Math.max(Math.abs(lx), Math.abs(ly)), Math.max(Math.abs(rx), Math.abs(ry))) > 4000;
+    }
+
     /** Shift, Ctrl, Alt and Windows, as far as they're held. */
     private int with() {
         int all = 0;
@@ -715,17 +720,19 @@ final class Sight {
             });
         }
 
-        /** Every second: an echo, the numbers, and now and then a word to the PC that we still look. */
+        /** Every second: an echo, the numbers, and now and then a word to the PC that we still look. While something is held, a sign of life four times as often: when it stays away, the Go lets go of it. */
         private void clock() {
-            for (long n = 1; !halt.on(); n++) {
-                halt.sleep(1000);
+            for (long beat = 1, n; !halt.on(); beat++) {
+                halt.sleep(250);
                 if (halt.on()) return;
                 Ray r = ray;
-                if (r != null) try {
+                if (r != null && (beat % 4 == 0 || holds())) try {
                     r.say(Ray.PING, System.nanoTime());
                 } catch (IOException e) {
                     r.close();
                 }
+                if (beat % 4 != 0) continue;
+                n = beat / 4;
                 numbers();
                 if (on) hand(this);                     // what was still open in the first moments
                 synchronized (this) {
@@ -1250,7 +1257,7 @@ final class Sight {
             ray = r;
             fresh = true;
             settle();
-            r.say(Ray.WISH, Text.object("quality", quality(), "sound", home.kept("mute").isEmpty()));
+            r.say(Ray.WISH, Text.object("quality", quality(), "sound", home.kept("mute").isEmpty(), "beats", 1000000));
             try {
                 r.hear(this);
             } finally {

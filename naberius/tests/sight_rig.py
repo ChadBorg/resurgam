@@ -7,7 +7,7 @@
 
 NABERIUS_RIG=film: the made picture is a real H.264 film (ffmpeg) with a running clock in it; a file: that film; else only numbers. NABERIUS_RIG_LOG: a file for what the eye was told to press.
 NABERIUS_RIG_PLACE: a file with what is different about the shape. When it changes in the middle of a look, the eye says its shape again.
-                   {"where": "gone"}: no screen at all, as between Game Mode and the desktop. {"deaf": true}: it hears no wish for the other one.
+                   {"where": "gone"}: no screen at all, as between Game Mode and the desktop. {"deaf": true}: it hears no wish for the other one. {"beats": true}: each sign of life goes into the log, too.
 """
 import contextlib
 import importlib.util
@@ -114,6 +114,9 @@ def seen(sock, id_, key, tell=lambda **_: None, by="", pictures=None, lag=None, 
                 kind, _, _, data = S.hear(sock, S.WANTED)
                 if kind == S.PING:
                     say(S.ECHO, data)
+                    if place().get("beats") and os.environ.get("NABERIUS_RIG_LOG"):
+                        with open(os.environ["NABERIUS_RIG_LOG"], "a") as f:
+                            f.write("19\n")
                 elif kind == S.SEEN:
                     acked[0] = struct.unpack(">Q", data)[0]
                     if lag is not None:

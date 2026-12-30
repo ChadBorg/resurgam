@@ -142,6 +142,7 @@ function come(e) {
     } else if (kind === SHAPE) {
         const s = JSON.parse(new TextDecoder().decode(data)); if (!NAMES[s.codec]) return;
         const other = s.codec !== shape.codec || !decoder || decoder.state === "closed"; if (s.where !== shape.where) asks = ""; shape = {...s, turn: [90, 180, 270].includes(s.turn) ? s.turn : 0, steer: Array.isArray(s.steer) ? s.steer : []}; if (other) decode(s.codec); else waiting = true;
+        tell(WISH, new TextEncoder().encode('{"beats": 1000}'));        // we give a sign of life four times a second while something is held, counted in thousandths of a ms. When it stays away, the Go lets go
         if (shape.where !== "game" && document.pointerLockElement) document.exitPointerLock();
     } else if (kind === SOUND) hear(data);
     else if (kind === WORD) {
@@ -259,7 +260,7 @@ addEventListener("pagehide", () => tell(BYE));
     line = new WebSocket(`ws://${location.host}/sight/page`); line.binaryType = "arraybuffer"; line.onmessage = come; line.onclose = () => leave("Legion on this PC has ended. Start it again and ask once more.");
     line.onopen = () => {
         line.send(JSON.stringify({page: secret, can: {codecs, w: Math.round(screen.width * devicePixelRatio), h: Math.round(screen.height * devicePixelRatio), fps: 60}}));
-        setInterval(() => { const d = new DataView(new ArrayBuffer(8)); d.setBigUint64(0, BigInt(Math.round(now() * 1000))); tell(PING, d); const p = new DataView(new ArrayBuffer(8)); p.setBigUint64(0, BigInt(Math.round(played))); tell(TOLD, p); }, 500); setInterval(buttons, 4);
+        let beat = 0; setInterval(() => { if (++beat % 2 && !held && !down.size && !/[1-9]/.test(pads)) return; const d = new DataView(new ArrayBuffer(8)); d.setBigUint64(0, BigInt(Math.round(now() * 1000))); tell(PING, d); const p = new DataView(new ArrayBuffer(8)); p.setBigUint64(0, BigInt(Math.round(played))); tell(TOLD, p); }, 250); setInterval(buttons, 4);
     };
 })();
 </script>
