@@ -53,7 +53,7 @@ function skull(s, {jaw, eye, torn, fur}) {
     if (torn) { s.poly([[1, -9.6], [6, -8.4], [9, -2], [7, 4], [3, 4.6], [4, -1], [1.6, -4]], M.bat, {puff: 3, bump: fur}); s.line([[1, -9], [3.6, -4], [3, 1], [4.4, 4.6]], 1.2, M.tongue, {lift: -.6}) }
     s.poly([[-13.4, -1.4], [-16, -7], [-10.6, -3]], torn ? M.dark : M.snout, {puff: 1.6, lift: torn ? 0 : .6}) }, M.dark, -1)
   for (const [x, l] of [[-12, 5.4], [-8.4, 2.2], [-5.6, 1.6]]) s.line([[x, 3], [x - .3, 3 + l]], [1.8, .8], M.white, {lift: .8})
-  if (torn || !eye) { s.poly([[-5.4, -4.4], [-1.6, -5], [-.6, -1.6], [-3.4, 0], [-5.8, -1.4]], M.dark, {flat: true, lift: -2}) } else { s.dot(-5.8, -4, M.dark, -2, 6, 4); s.dot(-5.4, -4, M.eye, 1.6, 4, 2); s.dot(-4, -3, M.eye, .4, 2, 1) }
+  if (torn || !eye) { s.poly([[-5.4, -4.4], [-1.6, -5], [-.6, -1.6], [-3.4, 0], [-5.8, -1.4]], M.dark, {flat: true, lift: -2}) } else { s.dot(-5.8, -4, M.dark, -2, 6, 4); s.dot(-5.4, -4, M.eye, .4, 4, 2); s.dot(-4, -3, M.eye, -.8, 2, 1) }
 }
 // Its chest, open like a gate: the ribs broken outwards, dark behind them, and in the dark the one thing that hasn't understood yet
 function opened(s, beat, sway) {
