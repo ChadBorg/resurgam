@@ -3,11 +3,12 @@
 "use strict";
 module.exports = async t => {
     const {want, until, wait} = t, m = t.main, low = t.cave, words = p => p.evaluate(() => document.getElementById("says")?.innerText || ""), size = side => side === "first" ? t.TOP : t.LOW, screen = (side, seen) => t.desk("screen", {side, ...size(side), density: t.SCALE, seen});
-    const heard = p => p.evaluate(() => window.heard || []), hears = p => p.evaluate(() => { window.heard = []; const hear = () => { const w = document.getElementById("says")?.innerText; if (w && heard.at(-1) !== w) heard.push(w) }; hear(); new MutationObserver(hear).observe(document.body, {childList: true, subtree: true, characterData: true}); });
+    const heard = p => p.evaluate(() => window.heard || []), hears = p => p.addInitScript(() => { window.heard = []; const hear = () => { const w = document.getElementById("says")?.innerText; if (w && heard.at(-1) !== w) heard.push(w) }; new MutationObserver(hear).observe(document, {childList: true, subtree: true, characterData: true}); });
     const lot = () => m.evaluate(() => { const j = Shell.copies().filter(x => /\/lot\//.test(x.from)); return [j.length, new Set(j.map(x => x.from)).size, j.filter(x => x.state === "done").length]; }), send = (p, n, to = "app:") => p.evaluate(([n, to]) => { main.copy(Array.from({length: n}, (_, i) => ({at: `go:/Downloads/lot/${i}.bin`, size: 20000, kind: "other", name: i + ".bin"})), to); }, [n, to]);
     const waiting = () => m.evaluate(() => window.main?.behind ?? -1), begun = p => until(() => p.evaluate(() => document.documentElement.dataset.ready === "1").catch(() => false), 15), bend = how => t.world("bend", {how});
+    await hears(m); // From the page's first moment on: a line said while the other screen still begins isn't missed
     // The app is over, as when Android needs the room or the owner wipes it away, and is opened again: a new shell with what the old one had written down, and new pages
-    const ends = async () => { await t.desk("anew", {}); await screen("first", true); await screen("second", true); await m.reload(); await low.reload(); await begun(m); await begun(low); await hears(m); };
+    const ends = async () => { await t.desk("anew", {}); await screen("first", true); await screen("second", true); await m.reload(); await low.reload(); await begun(m); await begun(low); };
     // The first hundred is ordered, and the page has heard it
     const asked = () => until(async () => { const n = await waiting(); return (await lot())[0] >= 100 && n > 0 && n <= 130; }, 10);
     const clean = async () => { await until(() => m.evaluate(() => !main.open_().length && !main.behind), 30); await m.evaluate(() => Shell.forget()); await until(async () => (await lot())[0] === 0, 5); };
