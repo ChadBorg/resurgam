@@ -142,7 +142,7 @@ function sinks(s, bare, [X, Y], aim) {
 // His other hand on it, the same fist turned over: its back to us, the thumb towards the point. In its own space, that's the room's turned over. thumb: only what lies behind the thing he holds
 function across({elbow, wrist, aim, lamp = 0}, thumb) {
   const s = new Sheet(330, 330, 165, 210), F = fist(wrist, aim, "cut"), way = [wrist[0] - elbow[0], wrist[1] - elbow[1]]; if (thumb) return holds(s, wrist, F, "cut", 0, aim, way, true, lamp) || s
-  s.lay(arm({elbow, wrist, what: "fist", way, tail: 0}), 0, 0); holds(s, wrist, F, "cut", 0, aim, way, false, lamp); return s
+  const far = 60; s.lay(arm({elbow: [elbow[0] + far, elbow[1]], wrist: [wrist[0] + far, wrist[1]], what: "fist", way, tail: 0}), -far, 0); holds(s, wrist, F, "cut", 0, aim, way, false, lamp); return s          // far: an arm's own sheet doesn't reach across to the other side
 }
 // His whole arm with it. way: which way the sleeve comes to the wrist
 export function sworn({elbow, wrist, aim = 90, view = "palm", bend = 0, tail = 0, lamp = 0, way = [wrist[0] - elbow[0], wrist[1] - elbow[1]], other = null, ...o} = {}) {          // other: his second hand, that comes across to it

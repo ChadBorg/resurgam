@@ -10,10 +10,10 @@ export function poses(me, n) {
   for (const [h, v] of [[s.left, left], [s.mid, mid], [s.right, right]]) Object.assign(h, v, {lid: 0})
   s.mid.read = 0; Object.assign(s, o, {stands: 0, tails: 0, breath: 0, sag: 0, chest: 0}); s.armL = armL; s.armR = armR; s.book = {...s.book, turning: 0, glow: 0, edge: false, lies: false, none: false, ...book}
 }
-// One of the flock, away: it lets go, falls a little, catches itself and is out of the picture in half a second
+// One of the flock, away: it lets go, falls a little, catches itself and is out over the upper edge before the sting gets up there
 export function* flees(me, b, late) {
   yield late; b.wake = 1; b.push = 2; yield 2; b.push = -1; yield 1; let x = b.r.x, y = b.r.y + 14 - GY, vx = 0, vy = 1.6; Object.assign(b, {mode: "fly", x, y, phase: 0, fold: .6, flip: true, big: b.r.kind === "tiny" ? .4 : .62, tilt: 0, mouth: 1, near: 0, back: true})
-  while (x > -150 && y > -230) { yield 1; vx -= .85; vy -= .42; x += vx; y += vy; b.x = x; b.y = y; b.phase += 1.7; b.fold = Math.max(0, b.fold - .3); b.tilt = Math.min(14, b.tilt + 3) }
+  while (x > -150 && y > -226) { yield 1; vx -= .4; vy -= 1.2; x += vx; y += vy; b.x = x; b.y = y; b.phase += 1.7; b.fold = Math.max(0, b.fold - .3); b.tilt = Math.min(14, b.tilt + 3) }
   b.mode = "given"
 }
 // The candles at the right, where the blade ends: it goes through three of them, and for a breath nothing has happened. Then the tops slip along the cut, one after the other, short, short, long. They stand there upright and shifted, till one sees
@@ -38,7 +38,7 @@ function* topples(me, {k, late, stands, slip, to, turn}) {
   yield 1; p.y -= 1; p.turn = turn + 8; yield 2; p.y += 1; p.turn = turn
 }
 // The near ones at the canopy are off as soon as it screams, the nearest first: when he raises it, nothing is behind the blade
-export function scares(me) { me.flock.filter(b => b.r.x < 0 && b.mode === "hang").sort((a, b) => b.r.x - a.r.x).forEach((b, i) => me.run(flees(me, b, 1 + 2 * i))) }
+export function scares(me) { me.flock.filter(b => b.r.x < 0 && b.mode === "hang").sort((a, b) => b.r.x - a.r.x).forEach((b, i) => me.run(flees(me, b, i))) }
 export function* cuts(me, {hold = 66} = {}) {
   const {s} = me; me.hush("left", "mid", "right", "armR"); s.wicks = {...s.wicks}
   me.flock.filter(b => b.r.x > 0 && b.mode === "hang").forEach((b, i) => me.run((function* () { yield 5 + 2 * i; b.wake = 1 })()))
