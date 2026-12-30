@@ -17,7 +17,7 @@ export const SHOULDER = [41, -75.6], REST = -46            // where the arm of t
 function corners([ex, ey], [wx, wy], b, towards, long) {
   const S = [SHOULDER[0], SHOULDER[1] - b], norm = (x, y) => { const l = Math.hypot(x, y) || 1; return [x / l, y / l, l] }, u = norm(ex - S[0], ey - S[1]), n = [u[1], -u[0]], f = norm(wx - ex, wy - ey), a = [-u[0], -u[1]]
   const c = towards ? [n[0] * .75 + u[0] * .66, n[1] * .75 + u[1] * .66] : norm(-(a[0] + f[0]), -(a[1] + f[1])), half = Math.sqrt(Math.max(.02, (1 - a[0] * f[0] - a[1] * f[1]) / 2)), m = -f[1] * c[0] + f[0] * c[1] > 0 ? [-f[1], f[0]] : [f[1], -f[0]], t = [-c[1], c[0]]
-  const at = (p, d, k, e = [0, 0], j = 0) => [p[0] + d[0] * k + e[0] * j, p[1] + d[1] * k + e[1] * j], down = ([x, y]) => [x, x > 45 ? Math.min(y, REST) : y], E = [ex, ey], W = [wx, wy]
+  const at = (p, d, k, e = [0, 0], j = 0) => [p[0] + d[0] * k + e[0] * j, p[1] + d[1] * k + e[1] * j], beside = long && ex > 60, down = ([x, y]) => [x, x > 45 && !beside ? Math.min(y, REST) : y], E = [ex, ey], W = [wx, wy]
   const crease = at(E, c, -Math.min(f[2] * .7, 6.9 / half)), top = [[25, -87.4 - b], [31, -88 - b], [38, -87.2 - b], [45, -85 - b], [50, -81 - b]], arm = [30, -65 - b], out = c[0] * n[0] + c[1] * n[1] >= 0, tight = out && 7.2 / half > u[2] * .86
   const knob = [at(E, c, 8.6, t, out ? -2.6 : 2.6), at(E, c, 8.6, t, out ? 2.6 : -2.6)], under = long ? [at(E, m, 8.4, f, 2), at(E, m, 10, f, 9), at(E, m, 9.2, f, f[2] * .5)] : [at(E, m, 6.8, f, 3), at(E, m, 8, f, 9)], outer = at(S, n, 10.8, u, 3), inner = at(S, n, -8.6, u, 9), hand = [at(W, m, 6), at(W, m, -6)]
   const all = towards ? [...top, outer, at(E, n, 7.6, u, -4), at(E, n, 7.6, u, 3), at(E, n, 4, u, 7.6), at(E, n, -2, u, 8.6), at(E, n, -8, u, 5), at(E, n, -8.4, u, -2), inner, arm, [25, -74 - b]]
@@ -45,7 +45,7 @@ export function sleeve(s, elbow, wrist, {b = 0, front = false, towards = false, 
   }, 0)
   return k
 }
-export function back({elbow, wrist, b = 0, towards = false, long = false}) { const s = new Sheet(84, 84, -14, 102); sleeve(s, elbow, wrist, {b, towards, long}); return s }
+export function back({elbow, wrist, b = 0, towards = false, long = false}) { const s = new Sheet(84, long ? 116 : 84, -14, 102); sleeve(s, elbow, wrist, {b, towards, long}); return s }
 
 // The trunk: the coat's sides, and between its lapels a black chest
 export function trunk({breath: b = 0, bare = false} = {}) {          // bare: without the belt, it belongs to his lap then
