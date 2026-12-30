@@ -729,6 +729,49 @@ def joined(*many):
     return sorted(all_.values(), key=lambda n: (n["by"] == "owner", n["time"], n["id"]))[-OLD:]
 
 
+def shot(r):
+    """What he has (legion/app/ui/has.js), if this is such a record, else nothing. A word for what he has that isn't known here is passed on as well: it comes from a newer version."""
+    count = lambda k, low, high: type(r.get(k)) is int and low <= r[k] <= high
+    if not isinstance(r, dict) or not all(count(*c) for c in (("n", 1, 10**9), ("run", 1, 10**9), ("bat", 0, 63), ("at", 0, 10**14))):
+        return None
+    if not all(isinstance(r.get(k), str) and re.fullmatch(like, r[k]) for k, like in (("what", "[a-z]{1,16}"), ("id", "[0-9a-f]{16}"))):
+        return None
+    return {k: r[k] for k in ("n", "what", "run", "bat", "at", "id")}
+
+
+class Has:
+    """What he has: the old staff (None), or what the last shot has given him, and which one of the flock is missing for it. Only the app has that scene. The PC keeps the record for all devices, and the Go what the PC says.
+    Of two the later one counts, by the same rule as in has.js: so it doesn't matter who hears of which one first."""
+    def __init__(self, at, say=None):
+        self.path, self.turn = os.path.join(at, "has.json"), 0
+        there = os.path.exists(self.path); self.now = shot(read(self.path))
+        if there and not self.now:
+            self.now = self.worn(say or complain)
+
+    def worn(self, say):
+        """There was a note, and it's empty or damaged: he has his old staff until another device says it again. It's said once, for then it's put aside."""
+        with contextlib.suppress(OSError):          # it can't be read right now: that says nothing about what's in it
+            if os.path.exists(self.path):           # else read() has put it aside already
+                with open(self.path, encoding="utf-8", errors="replace") as f:
+                    text = f.read()
+                with contextlib.suppress(ValueError):       # somebody has just written it anew
+                    if r := shot(json.loads(text)):
+                        return r
+                os.replace(self.path, self.path + ".broken")
+            say("what he has: the note about it was damaged, so he has his old staff until the app says it again")
+        return None
+
+    def take(self, r):
+        """Another one's record. True if it's the later one."""
+        r = shot(r)
+        if not r or self.now and (r["n"], r["at"], r["id"]) <= (self.now["n"], self.now["at"], self.now["id"]):
+            return False
+        with contextlib.suppress(OSError):          # the disk is full: then it holds until the next start, and the app tells it again
+            keep(self.path, r)
+        self.now = r
+        return True
+
+
 class Vessel:
     """The notes on this device's disk."""
     def __init__(self, at):
@@ -3846,7 +3889,7 @@ class One:
 
     def due(self, who, after):
         self.left()
-        return self.turn > after or any(t["turn"] > after for t in self.mine(who))
+        return max(self.turn, self.box.has.turn) > after or any(t["turn"] > after for t in self.mine(who))
 
     def mine(self, who):
         now = self.box.clock()
@@ -3858,7 +3901,15 @@ class One:
         return {"he": at, **({"in": "window"} if at == who == "go" and self.place[1] else {})}
 
     def give(self, who, after):
-        return {"clock": self.box.clock(), "tears": [{k: t[k] for k in ("id", "from", "to", "at_ms")} for t in self.mine(who) if t["turn"] > after], **self.where(who)}
+        return {"clock": self.box.clock(), "tears": [{k: t[k] for k in ("id", "from", "to", "at_ms")} for t in self.mine(who) if t["turn"] > after], **self.where(who), "has": self.box.has.now}
+
+    def holds(self, r):
+        """The app says what he has. Whoever hears of him hears the later one."""
+        with self.lock:
+            if self.box.has.take(r):
+                self.box.turn += 1; self.box.has.turn = self.box.turn
+                self.lock.notify_all()
+            return {"has": self.box.has.now}
 
     def went(self, source, goal):
         """Something has just gone from here to there. A long row of files is one tear every few seconds, not one each."""
@@ -3928,7 +3979,7 @@ class Box:
         for e in self.errands.values():
             e["to"] = e["to"] or [e["from"]]
         self.failed = Failed(self)
-        self.one, self.desk = One(self), Desk(self)
+        self.one, self.desk, self.has = One(self), Desk(self), Has(at, self.log)
         for n in listed(os.path.join(at, "files"), ".land"):        # it went off in the middle of that
             with contextlib.suppress(OSError, KeyError, TypeError, AttributeError):
                 if n[:-5] not in self.files:
@@ -5099,6 +5150,8 @@ class Ear(http.server.BaseHTTPRequestHandler):
                 return {"notes": box.vessel.notes()}
             if part == ["he"]:
                 return box.one.call(self.who, body)
+            if part == ["has"] and self.who == "app":
+                return box.one.holds(body.get("has"))
             if part == ["phone"] and head != "phone":
                 return box.link()
             if part == ["unpair"] and (head == "box" or body.get("head") == self.who != "phone"):
@@ -5341,7 +5394,7 @@ class Head:
             os.makedirs(os.path.join(at, d), mode=0o700, exist_ok=True)
         self.load()
         self.downloads = os.path.expanduser(self.settings.get("downloads") or ("/sdcard/Download/Legion" if self.head == "thor" else "~/Downloads/Legion"))
-        self.vessel, self.skew, self.tell = Vessel(at), 0, tell
+        self.vessel, self.has, self.skew, self.tell = Vessel(at), Has(at), 0, tell
         self.lock, self.bye, self.work = threading.RLock(), threading.Event(), threading.Event()
         self.known = {"of": "", "now": 0, "online": False, "why": "", "heads": [], "errands": {}, "files": [], "wake": {}, "last": "", "said": [], **read(self.path("known"), {})}
         self.first, self.full, self.broken, self.held_back, self.pokes, self.open, self.brought = {}, {}, {}, 0, None, 0, 0
@@ -5739,6 +5792,7 @@ class Head:
         if r["vessel"]:
             with contextlib.suppress(OSError):
                 self.vessel.join(r["vessel"])
+        self.has.take(r.get("has"))
         if any(f["id"] not in self.full for f in r["files"]):
             self.work.set()
 

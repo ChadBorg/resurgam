@@ -521,7 +521,9 @@ public class Robo {
             drives(p);
 
             ask(p, "set", "sparing", false);
+            want("what he has is on the disk", ask(p, "has", "has", "{\"n\":1}").optBoolean("ok"));
             r = ask(p, "unlink");
+            want("and stays his when the app is unlinked", ask(p, "hello").optString("has"), "{\"n\":1}");
             want("no drives any more", drive.queryRoots(null).getCount(), 0);
             want("what the owner has set stays: \"Save data on a hotspot\" is still off", droid.shell.state().optJSONObject("set").optBoolean("sparing", true), false);
             ask(p, "set", "sparing", true);
