@@ -1,6 +1,7 @@
 // The beginning. The same page runs on both screens; the shell says which part this one has.
 import {hears, says} from "./pages.js"
 import "./screen.js"
+import "./failed.js"
 import {Main, PLACE} from "./main.js"
 import {row} from "./row.js"
 import {Upper} from "./rare/upper.js"

@@ -3624,7 +3624,7 @@ class Failed:
             did = f"{cap(way)}. {did}" if way else did
             do = do if "start it again" not in do.lower() or self.again(l) else "Copy them once more." if many else ""
         elif l["kind"] == "errand" and l["name"]:
-            did = f"You asked: “{l['name']}”. {did}".rstrip()
+            did = f"You asked: “{l['name']}”{'' if l['name'][-1] in '?!' else '.'} {did}".rstrip()
         return what, did, do
 
     def again(self, l):

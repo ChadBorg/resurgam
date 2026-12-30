@@ -17,14 +17,14 @@ Object.assign(globalThis, {devicePixelRatio: 2.5, innerWidth: 768, innerHeight: 
 const due = new Map(); let nth = 0; globalThis.setTimeout = (f, ms = 0, ...a) => { due.set(++nth, [T.now + ms, () => f(...a)]); return nth }; globalThis.clearTimeout = n => due.delete(n); globalThis.setInterval = () => 0; globalThis.clearInterval = () => {}
 const wait = ms => { const end = T.now + ms; for (;;) { const next = [...due].filter(([, [t]]) => t <= end).sort((a, b) => a[1][0] - b[1][0])[0]; if (!next) break; due.delete(next[0]); T.now = Math.max(T.now, next[1][0]); next[1][1]() } T.now = end }
 Object.defineProperty(E.prototype, "isConnected", {get: () => true}); globalThis.ImageData = class { constructor(d, w, h) { Object.assign(this, {data: d, width: w, height: h}) } }
-const {Main} = await import(U + "/main.js"); await import(U + "/pages.js"); await import(U + "/fresh.js"); const {List} = await import(U + "/list.js"), {ROW} = await import(U + "/wall.js"), {HIS} = await import(U + "/his.js"), set = {}, frames = []; globalThis.requestAnimationFrame = f => frames.push(f); const next = () => { for (const f of frames.splice(0)) f(T.now) }
+const {Main} = await import(U + "/main.js"); await import(U + "/pages.js"); await import(U + "/fresh.js"); await import(U + "/failed.js"); const {List} = await import(U + "/list.js"), {ROW} = await import(U + "/wall.js"), {HIS} = await import(U + "/his.js"), set = {}, frames = []; globalThis.requestAnimationFrame = f => frames.push(f); const next = () => { for (const f of frames.splice(0)) f(T.now) }
 globalThis.Shell = {set: o => Object.assign(set, o), allow: async () => ({ok: true, words: ""}), assistant: async () => ({ok: true, words: ""}), echo: async () => ({ok: true, ms: 9}), update: () => {}, sounds: async () => {}, sound: () => 1, hush() {}, swap() {}, call: async () => ({status: 404})}
 const M = {__proto__: Main.prototype, u: 2.168, geo: {W: 384, H: 216, up: false, slim: false, low: 0, n: 8, head: 22, foot: 18, rail: 76, side: 107}, st: {app: "1.3.0", can: {hold: true}, set: {sparing: true}, version: {number: 3, date: "2026-12-30", may: true}}, pages: [], badges() {}, refresh() {}, say() {}, back() {}, layers: {choose: async () => null}}
 const P = M.settingsPage(), L = new List((r, i) => P.draw(r, i), {}); L.box = new E("div"); L.box.scrollTop = 0; M.list = L; L.size(300, 8 * ROW); L.set(P.count(), 0)
 
 // --- every line, on, off, and with the candle on it
 const seen = new Map(), at = i => { L.go(i); next(); return L.rows.get(i) }, pic = r => r.sign.dataset.sign, says = r => r.all("end")[0]?.text || ""
-want("all the lines are there", P.count() === 14, String(P.count()))
+want("all the lines are there", P.count() === 15, String(P.count()))
 for (let i = 0; i < P.count(); i++) { const r = at(i), n = r.all("name")[0].text.trim(), k = pic(r).replace(/-$/, ""); want(`"${n}" has a picture`, k !== "other", k); want(`"${n}" has one of its own`, !seen.has(k), `, "${seen.get(k)}" has it, too: ${k}`); want(`"${n}": the candle's light is on it`, r.sign.lit === 2); seen.set(k, n) }
 for (const [k, rows] of Object.entries(HIS)) want(`${k}: 19 rows of at most 22 points, and only colours there are`, rows.length === 19 && rows.every(r => r.length <= 22 && /^[.k1-7a-eorRQqgGHwxy]*$/.test(r)), rows.map(r => r.length).join())
 // What a press turns on or off, by itself

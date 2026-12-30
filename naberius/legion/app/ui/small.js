@@ -25,6 +25,8 @@ function carve(c, r, key, {lit = 0, head = "", name = ""} = {}) {
   keep(name, c); return c
 }
 const cut = (w, h, cls) => { const c = canvas(w + 2, h + 2, cls); c.style.margin = `${-unit()}px`; return c }
+// What broke: the same sign, cracked right through, and its right half has slipped by one point. No point of it is lost, so it can still be told what it was
+for (const [k, r] of Object.entries(SIGN)) { const w = r[0].length, out = Array.from({length: r.length + 1}, () => Array(w + 1).fill(".")); r.forEach((q, y) => { const at = (w >> 1) + [1, 0, -1, 0, 1, 1, 0, -1][y % 8]; [...q].forEach((c, x) => { const s = +(x > at); if (c !== ".") out[y + s][x + s] = c }) }); SIGN[k + "/"] = out.map(q => q.join("")) }
 // The buttons of the controller, laid of bones as in the lowest row. letters: A and B past each other, B in front where they're the other way round. house: Home, and it's lit while it's held for him
 // The same house line for line, but lit: its lines glow, and what's alight stands in its door. While it catches fire, as in the lowest row, one can't tell for a moment that it's a house
 const hearth = () => { const p = paint("home"), d = new Uint8ClampedArray(p.d.buffer.slice(0)); for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) { const i = 4 * (y * p.w + x), v = d[i], door = (x === 10 || x === 11) && (y === 14 || y === 15); if (!d[i + 3] || Math.hypot(x - 11, y - 12) > 6.3) continue; const c = door ? [255, 201, 128] : v > 0x90 ? [236, 88, 50] : v > 0x40 ? [122, 28, 20] : v > 0x18 ? [44, 14, 8] : [18, 6, 4]; for (let k = 0; k < 3; k++) d[i + k] = c[k] } return {...p, d: new Uint32Array(d.buffer)} }
