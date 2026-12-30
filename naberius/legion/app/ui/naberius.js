@@ -5,7 +5,7 @@ import {MAT as M, Sheet, soft} from "./paint.js"
 import {sleeve} from "./body.js"
 import {winds} from "./winds.js"
 import {iron, rimmed, gap as black, cuffed, shaded, sleeved, weighs, maiden, pierced} from "./gauntlet.js"
-import {HANDS, comes, ends, drawn, gape, mouth, square} from "./wrist.js"
+import {HANDS, comes, ends, drawn, gape, atUs, hemmed, hoop, mouth, square} from "./wrist.js"
 
 const K = .8
 const flip = p => p.map(([x, y]) => [-x, y])
@@ -158,9 +158,9 @@ const COMES = new Set(["lie", "hang", "press", "case"]), THUMB = {pinch: -1, swi
 //   the mouth of a cuff out of which an arm comes: half its depth and half its height
 export const MOUTH = [2.8, 8.2]
 // From the elbow on: the sleeve once more, this time in front of the book, and its cuff, a ring round the wrist
-export function cuff(s, elbow, wrist, what, way, free, soft, hand = {}) {          // way: on his feet. The sleeve is a drawing of its own then, and only the cuff comes here, pointing that way. hand.worn: there's iron on it, then no wrist shows
-  const bare = !steel && !hand.worn && comes(what, elbow, wrist), end = bare && what === "lie" ? drawn(elbow, wrist) : bare ? ends(way && !square(what) ? [wrist[0] - way[0], wrist[1] - way[1]] : elbow, wrist, HANDS[what][4]) : wrist          // bare: his arm comes out of the cuff, see wrist.js
-  const k = way ? null : sleeve(s, elbow, end, {front: true, towards: what === "lie", long: what === "gun", free, soft})
+export function cuff(s, elbow, wrist, what, way, free, soft, hand = {}) {          // way: on his feet. The sleeve is a drawing of its own then, and only the cuff comes here, pointing that way
+  const wears = hand.worn, bare = !wears && comes(what, elbow, wrist), end = bare && what === "lie" ? drawn(elbow, wrist) : bare ? ends(way && !square(what) ? [wrist[0] - way[0], wrist[1] - way[1]] : elbow, wrist, HANDS[what][4]) : wrist          // bare: his arm comes out of the cuff, see wrist.js. Not while he wears the gauntlet: that has a cuff of its own
+  const k = way ? null : sleeve(s, elbow, end, {front: true, towards: what === "lie", long: what === "gun", free, soft}); if (!way && !wears && atUs(what, elbow, wrist)) hemmed(s, wrist)
   const v = way || [wrist[0] - elbow[0], wrist[1] - elbow[1]], l = Math.hypot(...v), a = [v[0] / l, v[1] / l], n = [-a[1], a[0]], at = (u, w) => [wrist[0] + a[0] * u + n[0] * w, wrist[1] + a[1] * u + n[1] * w]
   if (steel) { if (!way && what !== "lie") sleeved(s, elbow, wrist, steel, null, false, k.u); if (what === "under" || what === "grasp") shaded(s, elbow, wrist); else cuffed(s, elbow, wrist, steel, {thumb: THUMB[what] || 1, comes: COMES.has(what)}); return at }
   if (what === "grasps") {                                 // the arm comes out of it (grasp.js draws the wrist): a mouth 16 wide, its far edge behind the arm, dark all round it. The near edge is where the wrist begins
@@ -191,6 +191,16 @@ export function cuff(s, elbow, wrist, what, way, free, soft, hand = {}) {       
     s.group(() => { s.poly([on(-8, -7.4), on(1, -gape(what)), on(1, gape(what)), on(-8, 7.8)], M.coat, {puff: 5, lift: .4}); mouth(s, what, on(1, 0), a, n, wrist, gape(what), 2.2, hand); s.line([on(-7.6, -7.4), on(-7.6, 7.4)], 1, M.gold, {lift: -.8}); for (const w of [-4, 0, 4]) s.dot(...on(-5, w), M.gold, .8, 2, 2) })
     if (what === "case" || what === "hang") for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) { if (s.data[(y * s.w + x) * 4] !== M.rim) continue; const p = (x - s.ox + .5) / s.z - end[0], q = (y - s.oy + .5) / s.z - end[1]; if (p * a[0] + q * a[1] < -7.4 && Math.abs(p * n[0] + q * n[1]) < 7) s.put(x, y, M.coat, 0, 0, -3) }          // the end of his sleeve and no bracelet: red before red has a dark line
   }
+  if (!wears && atUs(what, elbow, wrist)) {                    // lifted off the arm of his chair, straight at us: the cuff is a flat ring that has stayed behind on the sleeve, and out of its dark comes the wrist, as wide as it goes into the back of the hand
+    const [wx, wy] = wrist, {c, a, n} = hoop(wrist), arc = (r, u, d = 2.6) => Array.from({length: 13}, (_, i) => { const t = (i / 12 - .5) * Math.PI, p = u - d * Math.cos(t), q = r * Math.sin(t); return [c[0] + a[0] * p + n[0] * q, c[1] + a[1] * p + n[1] * q] })
+    s.line(arc(5.4, -6.4), 2, M.coat, {lift: -4}); s.group(() => { s.poly([...arc(7.6, -5), ...arc(8.8, 0).reverse()], M.coat, {puff: 5, lift: .4}); s.poly([...arc(8.4, 0), ...arc(8.4, 0, -3).reverse()], M.dark, {flat: true, lift: -1}); s.line(arc(8.2, 0), 1.2, M.gold); const b = arc(8.2, -3); for (const i of [3, 6, 9]) s.dot(b[i][0] - 1, b[i][1] - .5, M.gold, .6, 2, 1) })
+    const e = (u, w) => [c[0] + a[0] * u + n[0] * w, c[1] + a[1] * u + n[1] * w], top = [wx + 6, wy - 5], low = [wx - .4, wy + 5.6]
+    s.stem = {
+      draw() { s.poly([e(-.6, -6), e(-1.6, 0), e(-.6, 6.6), low, [wx + 4, wy + 6], [wx + 8, wy], top], M.pelt, {flat: true, lift: 0}); s.poly([e(1, -4.6), e(.6, 0), [wx + 3, wy], [wx + 6, wy - 3.4]], M.pelt, {flat: true, lift: 2}); s.poly([e(0, 4), e(-.6, 6.6), low, [wx + 1, wy + 3.4]], M.pelt, {flat: true, lift: -1.4}); s.line([e(.4, -5.6), e(-.4, 0), e(.4, 6)], 1.6, M.pelt, {lift: -5}) },
+      after() { for (const [q, v] of [[-2, [wx + 5.4, wy - 1.6]], [1.4, [wx + 2.8, wy + 1.4]]]) s.line([e(1.4, q), v], 1, M.snout, {lift: -.6}); s.dot(...e(4.6, -4.4), M.snout, .6, 2, 2) }
+    }
+    return at
+  }
   s.group(() => {                                        // the lace first, then the cuff turned back over it
     if (what !== "fist") s.poly([at(0, -6), at(4.6, -7), at(4, -4.4), at(6.6, -3.4), at(4.6, -1), at(7, 1), at(4.6, 2.6), at(5.6, 5), at(3, 5), at(0, 6)], M.lace, {flat: true, lift: 0})
     s.poly([at(-8, -7.4), at(1, -7), at(1.4, 7), at(-8, 7.8)], M.coat, {puff: 5, lift: .4})
@@ -203,7 +213,7 @@ export function cuff(s, elbow, wrist, what, way, free, soft, hand = {}) {       
 // The hand on the arm of his chair: the arm comes towards us out of the ring of his cuff, so its lower edge lies under the wrist
 function emerges(s, [x, y], [wx, wy]) {
   s.stem = {
-    draw() { s.poly([[x - 5, y - 2.4], [x + 5, y - 2.4], [x + 5.4, y], [wx + 6.4, wy - 2.6], [wx + 6.4, wy - 1], [wx + 5.6, wy + 1], [wx - 5.4, wy + 1], [x - 5.4, y]], M.pelt, {flat: true, lift: 0}); s.poly([[x - 3.6, y - 1], [x + .6, y - 1], [wx + 1, wy + 1], [wx - 3.6, wy + 1]], M.pelt, {flat: true, lift: 2}); s.poly([[x + 3.4, y - 1], [x + 5, y - 1], [wx + 6, wy], [wx + 4, wy + 1]], M.pelt, {flat: true, lift: -1.4}); s.line([[x - 5, y - 2.4], [x, y - 3], [x + 5, y - 2.4]], 1.6, M.pelt, {lift: -5}) },
+    draw() { s.poly([[x - 6, y - 2.4], [x + 6, y - 2.4], [x + 6.6, y], [wx + 7.6, wy - 2.6], [wx + 7.6, wy - 1], [wx + 6.8, wy + 1], [wx - 6.6, wy + 1], [x - 6.6, y]], M.pelt, {flat: true, lift: 0}); s.poly([[x - 4.8, y - 1], [x + .6, y - 1], [wx + 1, wy + 1], [wx - 4.8, wy + 1]], M.pelt, {flat: true, lift: 2}); s.poly([[x + 4.4, y - 1], [x + 6, y - 1], [wx + 7.2, wy], [wx + 5, wy + 1]], M.pelt, {flat: true, lift: -1.4}); s.line([[x - 6, y - 2.4], [x, y - 3], [x + 6, y - 2.4]], 1.6, M.pelt, {lift: -5}) },
     after() { for (const [a, b] of [[-1.8, -2.4], [1.4, 1.8]]) s.line([[x + a, y], [wx + b, wy + 2]], 1, M.snout, {lift: -.6}); s.dot(wx + 4, wy - 2.4, M.snout, .6, 2, 2) }
   }
 }
@@ -431,7 +441,7 @@ function pushes(s, [x, y], press = 0) {
 }
 // A hand in one piece, with a thin light line around it. Between two fingers there's no such line, only the deepest black, as far down as the knuckles. up: also between fingers that lie one over the other
 export function solid(s, right, draw, {rim = -1.8, floor = 1e9, up = false, hard = false, open = false, gap = 8} = {}) {          // gap: how near two fingers have to be for it
-  const was = s.mask, mine = s.mask = new Uint8Array(s.w * s.h), W = s.w, stem = s.stem; s.stem = null; stem?.draw(); const root = stem && mine.slice(), own = stem && (s.mask = new Uint8Array(s.w * s.h)); draw(); s.mask = null; if (stem) for (let i = 0; i < own.length; i++) if (own[i]) mine[i] = 1; const metal = steel, nail = k => (metal ? s.nails?.[k] : s.data[k * 4] === M.claw), deep = (x, y) => (metal ? black(s, x, y) : s.put(x, y, M.pelt, 0, 0, -5))
+  const was = s.mask, mine = s.mask = new Uint8Array(s.w * s.h), W = s.w, stem = s.stem; s.stem = null; stem?.draw(); const root = stem && mine.slice(), own = stem && (s.mask = new Uint8Array(s.w * s.h)); draw(); s.mask = null; const metal = steel, nail = k => (metal ? s.nails?.[k] : s.data[k * 4] === M.claw), deep = (x, y) => (metal ? black(s, x, y) : s.put(x, y, M.pelt, 0, 0, -5)); if (stem) for (let i = 0; i < own.length; i++) if (own[i]) mine[i] = 1
   for (let y = 4; y < s.h - 4; y++) for (let x = 2; x < W - 2; x++) { const k = y * W + x, near = mine[k - 1] || mine[k + 1] || mine[k - W] || mine[k + W]; if (mine[k] || y <= floor && !near) continue
     if (root && near && (root[k - 1] || root[k + 1] || root[k - W] || root[k + W])) { s.put(x, y, M.rim, (mine[k - 1] ? 1 : 0) - (mine[k + 1] ? 1 : 0), (mine[k - W] ? 1 : 0) - (mine[k + W] ? 1 : 0), rim); if (was) was[k] = 1; continue }          // the wrist keeps its edge, also where it's near the hand
     let l = 0, r = 0; for (let i = 1; i < gap; i++) { l = l || mine[k - i]; r = r || mine[k + i] } const over = up && (mine[k - W] || mine[k - 2 * W]) && (mine[k + W] || mine[k + 2 * W])
@@ -617,7 +627,7 @@ function stuck(s, [x, y], up, grow, top, turned = [0, 0, 0]) {          // top: 
 export function arm({elbow, wrist, what = "hold", tap = -1, wide = 0, half = 0, loose = 0, way = null, holds = 0, roll = 0, how = 0, out = 0, glow = 0, tail = 0, lit = 0, far = 0, worn = null, leaf = 0, free = false, soft = false} = {}) {          // tail: how many turns of the ring's creature lie on his arm (winds.js). worn: the gauntlet is on it. holds: a corner of a page between two claws: 1 whole, 2 half torn, 3 torn off, up to 8 as it goes into his mouth. roll: how far the hand is turned at the wrist
   if (worn?.wash !== undefined) {          // the last step from the case to the glove: down from the claws it settles into its real shape. wash: how far, in dots from the wrist
     const {wash, trap, ...rest} = worn, o = arguments[0], S = arm({...o, worn: {trap, ...rest}}), G = arm({...o, worn: {flip: worn.flip, lit: worn.lit, lit2: worn.lit2, slide: worn.slide}}); for (let y = 0; y < S.h; y++) for (let x = 0; x < S.w; x++) { const X = x - S.ox, Y = y - S.oy; if (Y >= wrist[1] + wash + ((X % 4) + 4) % 4 - 2) continue; const gx = X + G.ox, gy = Y + G.oy, k = (y * S.w + x) * 4, i = (gy * G.w + gx) * 4, in_ = gx >= 0 && gy >= 0 && gx < G.w && gy < G.h; for (let c = 0; c < 4; c++) S.data[k + c] = in_ ? G.data[i + c] : 0 } return S }
-  const broad = worn?.trap === undefined ? 150 : 172, high = worn?.trap === undefined ? 0 : 20, s = what === "gun" || free ? new Sheet(170 + far, 220, 30 + far, 190) : new Sheet(broad, 150 + high, 30, 135 + high), front = new Sheet(broad, 150, 30, 135); steel = worn && worn.trap === undefined ? {...worn, what} : null; const at = cuff(s, elbow, wrist, what, way, free, soft, {worn: !!worn, roll: /^(swing|turn|cramp)$/.test(what) ? roll : 0, ...(/^(under|grasp|take|grip)$/.test(what) && {to: front})}); const rear = worn?.trap === undefined ? null : new Sheet(broad, 150 + high, 30, 135 + high); if (rear) maiden(rear, wrist, {...worn, door: worn.trap})
+  const broad = worn?.trap === undefined ? 150 : 172, high = worn?.trap === undefined ? 0 : 20, s = what === "gun" || free ? new Sheet(170 + far, 220, 30 + far, 190) : new Sheet(broad, 150 + high, 30, 135 + high), front = new Sheet(broad, 150, 30, 135); steel = worn && worn.trap === undefined ? {...worn, what} : null; const at = cuff(s, elbow, wrist, what, way, free, soft, {...(worn && {worn}), roll: /^(swing|turn|cramp)$/.test(what) ? roll : 0, ...(/^(under|grasp|take|grip)$/.test(what) && {to: front})}); const rear = worn?.trap === undefined ? null : new Sheet(broad, 150 + high, 30, 135 + high); if (rear) maiden(rear, wrist, {...worn, door: worn.trap})
   const F = (...p) => p.map(([u, w]) => at(u, w))
   if (what === "hold") {                                     // the book lies in his hand: the thumb with its claw on the page, the fingers come round the cover from below
     const H = p => p.map(([x, y]) => [wrist[0] + x, wrist[1] + y])
