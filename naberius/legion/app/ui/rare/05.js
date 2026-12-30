@@ -13,7 +13,7 @@ import {carried} from "../tome.js"
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), lerp = (a, b, k) => a + (b - a) * k, R = Math.round, q = (v, n) => Math.round(v * n) / n, both = k => (k = clamp(k), k * k * (3 - 2 * k)), out = k => 1 - (1 - clamp(k)) ** 2, into = k => clamp(k) ** 2, dice = a => () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 }
 // first flame stops, the frost sets out, the page breaks, snow, the wall goes, he shuts the book and gets up, it goes onto the seat behind him while the staff becomes his ring, he turns, pushes off; the bat; back; the two claws; the ring is a staff again; the end
 const D = 122          // so much later than he stands: the staff has become the ring
-export const TIMES = {stops: 22, frost: 62, page: 124, snow: 148, wall: 164, shuts: 184, tucks: 390, turns: 412 + D, off: 421 + D, back: 479 + D, front: 590 + D, sees: 634 + D, goes: 688 + D, sits: 722 + D, snaps: 794 + D, unwinds: 812 + D, end: 932 + D}
+export const TIMES = {stops: 22, frost: 54, page: 114, snow: 132, wall: 148, shuts: 168, tucks: 374, turns: 412 + D, off: 421 + D, back: 479 + D, front: 590 + D, sees: 634 + D, goes: 688 + D, sits: 722 + D, snaps: 794 + D, unwinds: 812 + D, end: 932 + D}
 const T = TIMES, PAD = 12, TAU = 2 * Math.PI
 // When which group of flames stops, and when it burns again: the first to stop is the last to come back
 const STOPS = [84, 122, 98, 132, 74, 114, 92, 106, T.stops], BURNS = [60, 20, 72, 36, 52, 6, 44, 28, 82].map(v => T.snaps + v)
@@ -103,16 +103,16 @@ export class Below {
     // He wants to turn the page
     yield* wait(T.page - 14); l.stop("mid"); l.busy.mid = true; Object.assign(m, {read: 1, down: 1, lid: .4, look: 1}); for (const [e, w, what, n, wide] of [[[61, -56], [54, -47.6], "lie", 2, 1], [[61, -58], [52, -53], "lie", 2, 1], [[60, -56], [47, -58], "swing", 2], [[59, -55], [40, -62], "swing", 2], [[58, -54], [35, -63], "pinch", 3]]) { set(a, e, w, what, {wide: wide || 0}); yield n }
     const tome = s.book; for (const [t, e, w, n] of [[.12, [58, -54], [34, -64], 5], [.2, [58, -54], [33, -65], 4]]) { tome.turning = t; set(a, e, w, "pinch"); yield n } tome.turning = 0; this.says("crack", .6); l.onFeel?.("tap"); this.leaf = {x: 21, y: -76, k: 0}; m.look = 0; for (let i = 0; i < 7; i++) l.puff(16 + 9 * l.rand(), -62 - 12 * l.rand(), {vx: .8 * (l.rand() - .5), vy: -.4, g: .1, slow: .96, life: 14, m: M.sheet, lift: 1})
-    set(a, [58, -55], [37, -67], "pinch"); this.leaf = {x: 24, y: -78}; yield 2; set(a, [59, -56], [42, -68], "pinch"); this.leaf = {x: 29, y: -79}; yield 5; m.read = 0; m.down = .5; m.look = 1; yield 5; m.lid = 0; y.look = -1; y.tip = 6; yield 12; m.lid = 1; yield 3; m.lid = .4; yield 3
+    set(a, [58, -55], [37, -67], "pinch"); this.leaf = {x: 24, y: -78}; yield 2; set(a, [59, -56], [42, -68], "pinch"); this.leaf = {x: 29, y: -79}; yield 5; m.read = 0; m.down = .5; m.look = 1; yield 4; m.lid = 0; y.look = -1; y.tip = 6; yield 8; m.lid = 1; yield 3; m.lid = .4; yield 3
     // and lets it go
     set(a, [59, -56], [42, -70], "swing"); const f = this.leaf; f.v = 0; l.run((function* () { while (f.y < 6) { f.v += .55; f.y += f.v; f.k += .2; yield 1 } me.leaf = null; me.says("set", .5); const r = l.rand; for (let i = 0; i < 16; i++) l.puff(f.x + 8 * (r() - .5), 5, {vx: 2.4 * (r() - .5), vy: -.6 - .9 * r(), g: .12, slow: .95, floor: GY + 6 + 8 * r(), life: 30 + Math.floor(30 * r()), m: r() < .5 ? M.sheet : C.snow[2], lift: 0, w: r() < .4 ? 2 : 1, h: 1}) })()); yield 3
-    for (const [e, w, what, n] of [[[60, -56], [47, -58], "swing", 2], [[61, -58], [52, -53], "lie", 2]]) { set(a, e, w, what); yield n } set(a, LIE.elbow, LIE.wrist, "lie"); m.look = 0; m.down = 0; m.lid = .4; yield 8; y.look = 1; y.tip = 0; yield 6; x.tip = -14; x.look = 1; yield 10; m.lid = 0
+    for (const [e, w, what, n] of [[[60, -56], [47, -58], "swing", 2], [[61, -58], [52, -53], "lie", 2]]) { set(a, e, w, what); yield n } set(a, LIE.elbow, LIE.wrist, "lie"); m.look = 0; m.down = 0; m.lid = .4; yield 5; y.look = 1; y.tip = 0; yield 4; x.tip = -14; x.look = 1; yield 5; m.lid = 0
     // It's snowing, and there's no wall any more. He shuts the book, lays it down and gets up as he always does, only without thinking so long about it
     yield* wait(T.shuts); yield* brisk(rises(l)); yield* wait(T.tucks); const L = s.armL, b = s.book, hides = [[[48, -51], [44, -38], 40, -31], [[50, -51], [40, -38], 34, -32], [[51, -52], [36, -39], 25, -34], [[52, -53], [33, -39], 14, -35]]
     // Where to with it? Onto the seat behind him, without looking. A gust comes across, and when it's past he stands turned to the side, his hands on his back
     b.none = true; l.run((function* () { for (const [i, [e, w, x, y]] of hides.entries()) { me.tome = {x, y, lean: -2 - i}; set(a, e, w, "hang"); yield 3 } yield 3; b.one = false; for (const [e, w] of [[[54, -51], [51, -31]], [[55, -51], [55, -30]], [[55, -51], [56, -29]]]) { set(a, e, w, "hang"); yield 2 } })())
     // What goes with him is no staff: it breaks out of the ice, and out of itself, and round his finger. The same as ever, only it's too cold to take long over it
-    yield* quick(grasps(l), 1.5); this.frees(); const H = yield* quick(becomes(l), at => (at > 104 && at < 146 ? 1.3 : 2.2)); m.look = 0; m.down = 0; Object.assign(x, {jaw: 0, lid: 0, ear: 0, look: 0, tip: -4, x: 5}); void H; for (const [e, w, what, n] of [[[60, -59], [71, -79], "cramp", 2], [[60, -58], [71, -69], "cramp", 2], [[58, -55], [66, -56], "lift", 2], [[56, -52], [61, -40], "hang", 2], [[55, -51], [56, -29], "hang", 1]]) { set(L, e, w, what, {how: 0, out: 0, roll: 0}); yield n }
+    yield* quick(grasps(l), 1.5); this.frees(); const H = yield* quick(becomes(l), at => (at > 77 && at <= 101 ? 1 : at > 104 && at < 146 ? 1.3 : 2.2)); m.look = 0; m.down = 0; Object.assign(x, {jaw: 0, lid: 0, ear: 0, look: 0, tip: -4, x: 5}); void H; for (const [e, w, what, n, roll = 0] of [[[60, -59], [71, -79], "cramp", 2], [[60, -58], [72, -69], "cramp", 2], [[60, -57], [72, -61], "cramp", 2, 76], [[58, -55], [66, -56], "lift", 2], [[56, -52], [61, -40], "hang", 2], [[55, -51], [56, -29], "hang", 1]]) { set(L, e, w, what, {how: 0, out: 0, roll}); yield n }
     yield* wait(T.turns); this.tome = null; Object.assign(s, {away: true, seat: {}, stands: null, up: 0}); this.skates = true
     // One of them isn't asleep
     yield* wait(T.sees - 14); const o = l.flock[3]; l.stop("bat3"); Object.assign(o, {sway: 0, push: 0, nod: 0, turn: 0, yawn: 0, ear: 0, shiver: 0}); o.wake = .5; yield 5; o.wake = 1; yield* wait(T.sees + 22); o.wake = 0; yield 3; o.wake = 1; yield 14; o.nod = 1; yield 6; o.nod = 0
@@ -135,7 +135,7 @@ export class Below {
     const {part, sprite, finish, start} = st, had = ["part", "sprite", "finish", "start"].map(j => [j, Object.hasOwn(st, j), st[j]]), me = this, makes = new Map(), snow = R(3 * lies(n)); let g = -1, front = false, own = false; const later = []
     const flames = s.flames, glow = s.glow, F = s.flames.map((f, i) => this.held[i]?.f || f), G = s.glow.map((f, i) => this.held[i]?.g || f)
     const last = () => { if (front) return; front = true; own = true; if (!away(n)) me.him(st, n); own = false; for (const a of later) sprite.call(st, ...a) }
-    st.part = function (key, make) { const p = part.call(this, key, make); p.key = key; makes.set(key, make); return p }
+    const thick = lies(n) > .1; st.part = function (key, make, once) { const line = thick && !own && /^(beast|ring)/.test(key), p = line ? part.call(this, "own5o" + key, () => lined(make()), once) : part.call(this, key, make, once); p.key = key; makes.set(key, make); return p }
     st.start = function () { start.call(this); if (n >= T.snow) { me.falls(st, true); own = true; if (away(n) && me.skates) me.him(st, n); own = false } }
     st.sprite = function (p, x, y, o) {
       const key = p.key || ""; if (own) return sprite.call(this, p, x, y, o)
@@ -171,6 +171,8 @@ export class Below {
   leaves() { return {paint: (st, s) => { const {start} = st, own = Object.hasOwn(st, "start"); st.start = function () { start.call(this); this.sprite(this.part("own5line", line), CX, GY) }; try { draw(st, s) } finally { if (own) st.start = start; else delete st.start } }, drops() {}} }
   drops() { const st = this.c.stage; if (!this.gl || !st) return; for (const t of [this.layer, this.ramp]) if (t) st.g.deleteTexture(t); this.layer = this.ramp = null; this.now = null }
 }
+// The same drawing with the black of the cave round it: before snow and sky his bones would be lost
+function lined(s) { const d = s.data, e = new Sheet(s.w + 4, s.h + 4, s.ox + 2, s.oy + 2), at = (x, y) => x >= 0 && y >= 0 && x < s.w && y < s.h && d[(y * s.w + x) * 4 + 3]; for (let y = -1; y <= s.h; y++) for (let x = -1; x <= s.w; x++) { if (at(x, y)) { const i = (y * s.w + x) * 4; e.data.set(d.subarray(i, i + 4), ((y + 2) * e.w + x + 2) * 4) } else if (at(x - 1, y) || at(x + 1, y) || at(x, y - 1) || at(x, y + 1)) e.put(x + 2, y + 2, M.dark, 0, 0, -3) } e.more = s.more; return e }
 // Heights in steps of about two blocks
 const size = z => Math.max(.14, R(z * 60) / 60)
 // Row by row from his feet upwards: from where to where there's something of him
