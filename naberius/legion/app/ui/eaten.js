@@ -48,6 +48,8 @@ export class Eaten {
   // from: the whole picture as it was when it opened, to: what is laid over what's behind it
   paint(n, from, to) {
     if (n <= 0) { this.moment(0); to.set(from); return this.cut(this.stood ?? OPENS, to) }
+    // it's only a picture of candles from here on: their flames lose their strength as the halves come down, so nothing flashes where they pass
+    if (this.full !== from) { this.full = from; this.dull = from.map(c => light(c) < 100 ? c : (0xff000000 | (c >> 16 & 255) * .4 << 16 | (c >> 8 & 255) * .5 << 8 | (c & 255) * .78) >>> 0) } if (n >= 2) from = this.dull
     const {when: T, line} = this, L = new Int16Array(W), R = new Int16Array(W); for (let X = 0; X < W; X++) { L[X] = this.drops(n, -1, X); R[X] = this.drops(n, 1, X) }
     for (let y = 0, o = 0; y < H; y++) {
       const gap = this.apart(n, y), a = floor(gap / 2), b = Math.ceil(gap / 2), wide = min(1, gap / 14)
