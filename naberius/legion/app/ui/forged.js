@@ -177,7 +177,9 @@ const FAR_OUT = {S: [33, 8], E: [-15, 14], W: [-36, -5], F: [[[-36, -5], [-43, -
 //   his right arm: from the shoulder to the elbow and from there to the wrist always the same two lengths
 const S = [41, -75.6], U = 36, L = 30, joint = ([x, y]) => { const d = Math.hypot(x - S[0], y - S[1]) || 1, D = clamp(d, U - L + 1, U + L - .5), k = (U * U - L * L + D * D) / (2 * D), h = Math.sqrt(Math.max(0, U * U - k * k)), u = [(x - S[0]) / d, (y - S[1]) / d]; return [S[0] + u[0] * k + u[1] * h, S[1] + u[1] * k - u[0] * h] }
 //   where the ring is, where he catches it, where he holds the gun
-const RING = [-61, -34], CAUGHT = [8, -48], HELD = [27, -33], OUT = 6
+const RING = [-61, -34], CAUGHT = [8, -48], HELD = [27, -33]
+//   OUT: pictures until he has it. LONG: all of them together; the blows fall at OUT + each of BLOWS
+export const OUT = 6, LONG = OUT + DONE + 1
 export function* forges(me, g) {
   const {s} = me, {left: l, right: r, mid: m} = s, seg = (t, a, b) => clamp((t - a) / (b - a)), soft = k => k * k * (3 - 2 * k)
   for (let t = -OUT; t <= DONE; t++) {
