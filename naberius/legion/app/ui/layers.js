@@ -53,10 +53,10 @@ export class Layers {
   }
   // A file seen large. get(step): the next one of its kind
   view(first, {next, send, mark, marked}) {
-    const l = el("div", {class: "layer viewer"}); let f = first, media = null, timer = 0
+    const l = el("div", {class: "layer viewer"}); let f = first, media = null, timer = 0, nth = 0
     const bar = el("div", {class: "bar"}), draw = () => {
       media?.pause?.(); media = null; clearInterval(timer); const at = f.at, big = el("div", {class: "big"}, relief(f.kind, at.split(":")[0])); fill(bar, label(nameOf(f)), el("span", {}, [size(f.size), f.time && long(f.time)].filter(Boolean).join("   ")), marked(f) && drop(line(at.split(":")[0])))
-      const wrong = () => fill(l, big, el("p", {class: "cannot"}, "It can't be shown here."), bar)
+      const me = ++nth, wrong = () => { if (me === nth) fill(l, big, el("p", {class: "cannot"}, "It can't be shown here."), bar) }          // what fails late must not cover the next one, which may be fine
       if (f.kind === "picture") { fill(l, el("img", {src: Shell.picture(at, f), alt: "", onerror: wrong, draggable: "false"}), bar) }
       else if (f.kind === "video" || f.kind === "sound") { const line2 = el("i"), t = el("div", {class: "time", onclick: e => { const r = t.getBoundingClientRect(); if (media.duration) media.currentTime = media.duration * (e.clientX - r.left) / r.width }}, line2); media = el(f.kind === "video" ? "video" : "audio", {src: Shell.at(at, f), autoplay: true, onerror: wrong, ontimeupdate: () => { line2.style.width = 100 * media.currentTime / (media.duration || 1) + "%" }}); fill(l, f.kind === "sound" && big, media, t, bar) }
       else if (f.kind === "text") { const pre = el("pre", {}, "..."); fill(l, pre, bar); const u = Shell.text(at, f); fetch(u).then(async r => { const w = await r.text(); if (!r.ok) throw 0; pre.textContent = w || "(empty)" }).catch(wrong) } else wrong()
