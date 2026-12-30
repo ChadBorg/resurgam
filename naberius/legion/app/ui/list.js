@@ -27,7 +27,7 @@ export class List {
   // Where one stands, in points from the beginning of the list
   spot(i = this.i) { return [i % this.cols * this.cell, Math.floor(i / this.cols) * this.tall] }
   // A row that's no longer seen is used again, also by other pages: nothing of what it was may stick to it, and no name that was a spell
-  off(r) { r.remove(); r.classList.remove("day"); if (r.word) { r.word.light(false); r.word = null; r.key = "" } if (r.matches?.(".plain")) { r.classList.remove("plain"); r.key = "" } this.spare.push(r) }
+  off(r) { r.remove(); r.classList.remove("day", "sub", "last", "drops"); if (r.casts) { for (const s of r.casts) { s.lit = false; s.settles() } r.casts = null; r.key = "" } if (r.word) { r.word.light(false); r.word = null; r.key = "" } if (r.matches?.(".plain")) { r.classList.remove("plain"); r.key = "" } this.spare.push(r) }
   clear() { for (const r of this.rows.values()) this.off(r); this.rows.clear() }
   set(n, i = 0, top = null, wall = false) { cancelAnimationFrame(this.soon); this.soon = 0; this.was = null; this.n = n; this.i = Math.max(0, Math.min(n - 1, i)); this.clear(); if (wall !== !!this.wall) { this.wall = wall; this.spare = []; this.size() } this.long(); if (top != null) this.goal = top; this.jump(this.near()); this.fill(true) }
   grow(n) { this.n = n; this.long(); for (const [i, r] of this.rows) if (i >= n) { this.off(r); this.rows.delete(i) } this.fill(true) }
@@ -36,7 +36,7 @@ export class List {
     for (const [i, r] of this.rows) if (i < first || i >= end) { this.off(r); this.rows.delete(i) }
     for (let i = first; i < end; i++) { let r = this.rows.get(i); if (r && !again) continue; if (!r) { r = this.spare.pop() || el("div", {class: "row", role: "option"}); r.dataset.i = i; this.lay(r, i); this.rows.set(i, r); this.all.append(r) } this.draw(r, i, i === this.i); this.shade(r, i) }
   }
-  shade(r, i) { const c = this.cols, d = Math.min(3, c > 1 ? Math.max(Math.abs(Math.floor(i / c) - Math.floor(this.i / c)), Math.abs(i % c - this.i % c)) : Math.abs(i - this.i)), far = this.quiet && !d ? 1 : d; if (r.far !== far) { r.far = far; r.dataset.far = far; r.setAttribute("aria-selected", String(!d)) } r.word?.light(!far, this.hurry, Math.min(2, far)); if (r.sign) shine(r.sign, far ? far === 1 ? 1 : 0 : 2); if (r.nail) hold(r.nail, !far) }
+  shade(r, i) { const c = this.cols, d = Math.min(3, c > 1 ? Math.max(Math.abs(Math.floor(i / c) - Math.floor(this.i / c)), Math.abs(i % c - this.i % c)) : Math.abs(i - this.i)), far = this.quiet && !d ? 1 : d; if (r.far !== far) { r.far = far; r.dataset.far = far; r.setAttribute("aria-selected", String(!d)) } r.word?.light(!far, this.hurry, Math.min(2, far)); if (r.casts) for (const s of r.casts) s.light(!far, this.hurry, Math.min(2, far)); if (r.sign) shine(r.sign, far ? far === 1 ? 1 : 0 : 2); if (r.nail) hold(r.nail, !far) }
   // What one has just left stays warm for a breath, then it's as dark as the rest
   left(r) { if (!r) return; r.classList.add("warm"); clearTimeout(r.warmT); r.warmT = setTimeout(() => r.classList.remove("warm"), 260) }
   redraw(i) { const r = this.rows.get(i); if (r) { r.key = ""; this.draw(r, i, i === this.i); this.shade(r, i) } }
