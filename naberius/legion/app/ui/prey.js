@@ -76,7 +76,7 @@ function bared(s, jaw, fur) {
   for (const [x, l] of [[-11.8, 9.4], [-8, 4.6], [-5.4, 1.8], [-3, 1.6]]) s.line([[x, 3], [x - .3, 3 + l]], [2.2, .8], M.white, {lift: 1.6})
 }
 // The ribs that lie before the barrel: it's stuck in there, among them, and its mouth isn't seen any more
-const BARS = [[[-8.4, 1], [-3, -1.6], [5, -.6], [11, 4.4], [12.4, 10]], [[-7.6, 13], [-1, 9.6], [5.6, 10.6], [9.4, 15.4], [9, 19]], [[-7, -7], [-1, -9.6], [6, -8.6], [10.6, -3.6]], [[-9.4, 6], [-6.6, 4], [-4.4, 4.4]]], THIN = [3.4, 3.4, 3.2, 3, 2.8, 2.6, 2.4, 2.1, 1.8, 1.5, 1.2, 1, .8]
+const BARS = [[[-8.4, 1], [-3, -1.6], [5, -.6], [11, 4.4], [12.4, 10]], [[-7.6, 16], [-1.6, 12.8], [4.6, 13.6], [8.4, 17.6], [8, 21]], [[-7, -7], [-1, -9.6], [6, -8.6], [10.6, -3.6]], [[-9.4, -2.6], [-6, -5.4], [-2.6, -5.6]]], THIN = [3.4, 3.4, 3.2, 3, 2.8, 2.6, 2.4, 2.1, 1.8, 1.5, 1.2, 1, .8]
 export function cage({sag = 0} = {}) {
   const s = new Sheet(140, 124, 46, 56); s.turn(0, 0, 14 * sag, 1, -2 * sag, 3 * sag); for (const p of BARS.slice(0, 2)) s.group(() => s.line(smooth(p, 3, false).slice(1), THIN.slice(1), SILVER, {lift: .3}), M.dark, -3); return s.straight()
 }
@@ -85,8 +85,8 @@ function opened(s, beat, sway, sag) {
   s.group(() => s.poly([[-9, -9], [-3, -12], [5, -11], [11, -4], [12, 7], [8, 17], [1, 18], [-6, 11], [-10, 0]], M.eye, {puff: 3, lift: -1.8, bump: (x, y) => .5 * (grain(x >> 1, y >> 1) - .5)}), M.tongue, -1.6)
   s.poly([[-7.4, -8], [-1, -10.4], [6, -9.4], [10, -1], [10.4, 8], [6.6, 16], [.6, 16.6], [-5, 10], [-8.4, 1]], M.dark, {flat: true, lift: -3})
   // no heart as on a playing card: a fist of meat that leans to one side, two thick pipes out of it, and the fire only in its seams
-  { const g = beat, w = 1.08 + .2 * g, h = p => p.map(([x, y]) => [x * w * (1 - .1 * sag) + 1.4 - 3.4 * sag, 7.4 - .6 * sag + (y + 2) * w * (1 - .1 * sag)]); s.group(() => { s.line(h([[1.4, -7], [2, -11], [1, -15]]), [3.2, 2.6, 2.4], M.tongue, {lift: -1.8}); s.poly(smooth(h([[-4, -6.4], [-.6, -8], [3.6, -7], [5.4, -2.6], [4.2, 1.8], [1, 5], [-2.6, 4.4], [-5, .8], [-5.6, -3.4]]), 3), M.tongue, {puff: 6, lift: -.4 + 1.3 * g}); s.line(smooth(h([[-4.6, 1], [-5, -3], [-3.4, -5.8], [-.6, -7], [2.4, -6.4]]), 3, false), 1, M.tongue, {lift: 2 + g}) }, M.dark, -3)
-    for (const [way, l, n] of [[[[-3.6, -4.6], [-1, -3.4], [.2, -.6], [-1, 2.6]], 2, 1.2], [[[.2, -.6], [2.8, .4], [3.6, 2]], 1, .9], [[[-1, -3.4], [1.8, -5]], 0, .8]]) s.line(h(way), n, M.ember, {lift: l - 1.8 + 3 * g}) }
+  { const g = beat, w = 1.08 + .2 * g, h = p => p.map(([x, y]) => [x * w * (1 - .26 * sag) + 1.4 - 5.4 * sag, 7.4 + 15.6 * sag + (y + 2) * w * (1 - .26 * sag)]); s.group(() => { s.line(h([[1.4, -7], [2.4, -11], [1.4, -16]]), [3.2, 2.6, 2.4], M.tongue, {lift: -1.8}); s.poly(smooth(h([[-4, -6.4], [-.6, -8], [3.6, -7], [5.4, -2.6], [4.2, 1.8], [1, 5], [-2.6, 4.4], [-5, .8], [-5.6, -3.4]]), 3), M.tongue, {puff: 6, lift: -1.5 + 1.6 * g}); s.line(smooth(h([[-4.6, 1], [-5, -3], [-3.4, -5.8], [-.6, -7], [2.4, -6.4]]), 3, false), 1, M.tongue, {lift: 2 + g}) }, M.dark, -3)
+    for (const [way, l, n] of [[[[-3.6, -4.6], [-1, -3.4], [.2, -.6], [-1, 2.6]], 2, 1.2], [[[.2, -.6], [2.8, .4], [3.6, 2]], 1, .9], [[[-1, -3.4], [1.8, -5]], 0, .8]]) s.line(h(way), n, M.ember, {lift: l - 2.6 + 3.4 * g}) }
   // the ribs before it: thick, each its own way, with black between them. On the other side they're broken off and stand out
   for (let i = 0; i < 6; i++) { const u = i / 5, x = -5.6 - 4 * Math.sin(Math.PI * (.15 + .7 * u)), y = -9 + 23 * u; s.group(() => s.line([[x - 1.8, y], [x + 1.8, y + .6]], 3.2, SILVER, {lift: -.6}), M.dark, -2) }          // its spine, down the side of its back
   for (const p of BARS) s.group(() => s.line(smooth(p, 3, false), THIN, SILVER, {lift: .3}), M.dark, -2)
