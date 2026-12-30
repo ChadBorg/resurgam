@@ -56,11 +56,14 @@ const shank = (s, x0, x1, y, toes) => { bones(s, x0, x1, y, toes); for (const [d
 const BEHIND = [[-7, 1], [-1.4, 3.2], [5, 3.2], [10, .2]]          // the foot he pushes off with: it stands at the same place from the first moment to the last
 const LUNGE = s => { shank(s, 27, 30, -2, BEHIND); shank(s, -24, -24, 8, [[-11, 1], [-4.6, 4], [3, 4.6], [10, 1.4]])
   leg(s, [[-2, -52, 9], [9, -40, 8.4], [18, -30, 7], [21, -23, 6], [26, -13, 6]], -.4, -1); leg(s, [[-15, -50, 10.4], [-23, -40, 11.6], [-28, -28, 10.8], [-26, -18, 8.4], [-24, -8, 7.8]], 3.4) }
+// After it he comes up a little, the leg behind him gets straight
+const RISEN = s => { shank(s, 27, 30, -2, BEHIND); shank(s, -24, -24, 8, [[-11, 1], [-4.6, 4], [3, 4.6], [10, 1.4]])
+  leg(s, [[-3, -57, 9], [8, -44, 8.8], [16, -32, 7.6], [20, -24, 6.2], [26, -13, 6]], .4, -.4); leg(s, [[-17, -56, 10.4], [-23, -44, 11], [-27, -31, 10.4], [-25.6, -21, 8.2], [-24, -8, 7.6]], 3.4) }
 export const STANCES = {
   loaded: {chest: [9, 5], hips: [13, 7], roll: 8, twist: [.5, .1], wide: [-4, 4], dip: [-1, 0], tilt: [-3, 3], out: [4, -5], open: [15, 0], knee: [-1, 6], legs: s => { shank(s, 31, 30, -2, BEHIND); shank(s, -7, -7, 3, [[-5, 0], [-1.6, 2.6], [2.4, 2.8], [5.6, .4]])
     leg(s, [[18, -57, 9.8], [28, -45, 10], [34, -33, 9], [33, -25, 7], [31, -16, 7]], 1.6); leg(s, [[5, -57, 9.8], [-5, -52, 10.8], [-14, -43, 10.4], [-12, -32, 7.8], [-8.6, -20, 7]], 3.6) }},
   struck: {chest: [-10, 14], hips: [-12, 14], roll: -12, twist: [-.55, -.3], wide: [-14, 22], dip: [-2, -12], tilt: [2, -2], out: [8, 1], open: [15, 4], knee: [-1, 7], legs: LUNGE},
-  spent: {chest: [-9, 15], hips: [-12, 14], roll: -8, twist: [-.6, -.35], wide: [-6, 6], dip: [5, -3], tilt: [4, -2], out: [7, 1], open: [15, 14], knee: [-1, 7], legs: LUNGE}}
+  spent: {chest: [-10, 10], hips: [-14, 8], roll: -8, twist: [-.6, -.35], wide: [-6, 6], dip: [5, -3], tilt: [4, -2], out: [7, 1], open: [15, 14], knee: [-1, 7], legs: RISEN}}
 // Everything above the belt leans round one point just under it: where something comes to that was at x, y (from the ground)
 export const rolls = (deg = 0) => { const a = deg * Math.PI / 180, c = Math.cos(a), n = Math.sin(a); return (x, y) => { const k = Math.max(0, Math.min(1, (-60 - y) / 16)), v = y + 66; return [x + k * (x * c - v * n - x), y + k * (x * n + v * c - v)] } }
 const loads = (s, {chest, hips, twist, wide, dip, knee, open, roll}) => {
@@ -173,7 +176,7 @@ export function sleeved({kind, elbow, wrist, b = 0, front = false, deg = 0}) {
     for (const [q, w] of [[[43, -80 - b], 1.1], [[46, -73 - b], 1.1], [[45, -66 - b], 1]]) wedge([31, -69 - b], q, w)          // it hangs from the shoulder and pulls under the arm
         if (kind === "reach") { for (const [dx, dy] of [[-9.6, 1], [-7.4, 6.6], [-1.6, 9.4]]) wedge(k.bend, [k.bend[0] + dx, k.bend[1] + dy], 1.1); wedge(k.at(k.W, k.low, 3, k.f, -7), k.at(k.E, k.low, 7, k.f, 2), 1.2); s.line([k.at(k.E, k.low, 8.6, k.f, 9), k.at(k.E, k.low, 8.8, k.f, 2), k.at(k.E, k.u, 7, k.n, -3)], 1, M.coat, {lift: -2.4}) }
     else if (kind === "leans") { for (const [dx, dy] of [[8, -4], [9, 1], [7, 5]]) wedge(k.bend, [k.bend[0] + dx, k.bend[1] + dy], 1.1); wedge(k.at(k.W, k.o, -6, k.f, -8), k.at(k.W, k.o, 3, k.f, -11), 1); s.line([k.at(k.E, k.n, 6.6, k.u, -6), k.at(k.E, k.o, 7), k.at(k.E, k.o, 6.4, k.f, 7)], 1, M.coat, {lift: 1.4}) }
-    else if (kind === "comes") { for (const [i, j] of [[-7, -2], [-3, 3], [2, 6]]) wedge(k.at(k.W, k.o, i * .7, k.f, -1), k.at(k.E, k.o, j, k.f, -3), 1.2, -1.9); s.line([k.at(k.E, k.o, 7.4, k.f, -4), k.at(k.E, k.o, 7.6, k.f, 3), k.at(k.W, k.o, 5.4, k.f, -5)], 1, M.coat, {lift: 1.4}); wedge(k.bend, [k.bend[0] + 7, k.bend[1] - 3], 1.1) }
+    else if (kind === "comes") { for (const [i, j] of [[-7, .6], [-3, 3], [2, 6]]) wedge(k.at(k.W, k.o, i * .7, k.f, -1), k.at(k.E, k.o, j, k.f, -3), 1.2, -1.9); s.line([k.at(k.E, k.o, 7.4, k.f, -4), k.at(k.E, k.o, 7.6, k.f, 3), k.at(k.W, k.o, 5.4, k.f, -5)], 1, M.coat, {lift: 1.4}); wedge(k.bend, [k.bend[0] + 7, k.bend[1] - 3], 1.1) }
     else {
       const {g, w} = k; for (const [p, q, z] of [[g(8, 0), g(-3, -3.4), 1.3], [g(-9, 1), g(3, 3), 1.2], [g(7, -5), g(-1, -8), 1], [w(7, -5.6), w(-4, -7.6), 1], [w(-7, -5), w(1, -5.8), .9]]) wedge(p, q, z)          // pushed together above the cuff
       s.line([[50, -70 - b], g(5, -11), g(6.6, -4)], 1, M.coat, {lift: 1.2}); s.line([g(6.4, 3), g(1, 2.6), g(-5, 0)], 1, M.coat, {lift: 1.2})
