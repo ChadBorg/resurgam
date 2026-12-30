@@ -2314,7 +2314,7 @@ class Desk:
             return ("closed", "The mother box is closed to looking. On the PC, \"legion look on\" opens it.", 403) if self.closed() else ("on", "", 200)
         if head not in self.box.keys:
             return "unlinked", f"{your} isn't linked with the mother box yet." if "app" not in self.box.keys or head != "thor" else "The Thor's own files show up here when Legion is linked in Termux there, too.", 503
-        if not self.there(head):
+        if not self.there(head) or head not in self.sight:      # it may have called, but it hasn't said yet whether it can be looked into
             return "off", f"{your} is off or out of reach.", 503
         can = self.sight.get(head)
         return ("on", "", 200) if can == "1" else ("closed", f"{your} is closed to looking. On it, \"legion look on\" opens it.", 403) if can == "0" else ("old", f"{your} needs an update of Legion before anybody can look into it.", 505)
@@ -3361,6 +3361,9 @@ class Box:
             if number in known:
                 raise No(401, "repeated", proof=(key, number))
             known[number] = int(when)
+            if not self.polls[head] and time.monotonic() - self.last.get(head, -1e9) >= 20:         # it was away: what it said of itself before that is no longer its word
+                for said in (self.desk.sight, *((self.sights.able, self.sights.sees, self.sights.shown) if self.sights else ())):
+                    said.pop(head, None)
             self.last[head] = self.heard[head] = time.monotonic()
         return head, key, number, body
 

@@ -305,7 +305,7 @@ class Sights:
         who = self.shows(see)
         if not self.box.linked(see):
             return "unlinked", f"{your} isn't linked with the mother box yet.", 503
-        if not self.on(who):
+        if not self.on(who) or who not in self.able:            # it may have called, but it hasn't said yet what it can: it's just waking, or this service is
             return "off", f"{your} is off or out of reach." + (" Or open the Legion app on it." if see == "thor" else ""), 503
         can = self.able.get(who) if not claude or self.able.get(who) == "0" or self.sees.get(who) == "1" else None
         if claude and who == "thor":
@@ -393,7 +393,7 @@ class Sights:
         if status != 200:
             raise L.No(status, what, words, head="thor")
         if on == "go":
-            what, words, status = ("unlinked", f"{your} isn't linked with the mother box yet.", 503) if not self.box.linked("go") else ("off", f"{your} is off or out of reach.", 503) if not self.on("go") else ("", "", 200) if self.shown.get("go") == "1" else ("old", f"{your} needs an update of Legion before it can show your Thor.", 505)
+            what, words, status = ("unlinked", f"{your} isn't linked with the mother box yet.", 503) if not self.box.linked("go") else ("off", f"{your} is off or out of reach.", 503) if not self.on("go") or "go" not in self.shown else ("", "", 200) if self.shown.get("go") == "1" else ("old", f"{your} needs an update of Legion before it can show your Thor.", 505)
         else:
             what, words, status = ("", "", 200) if self.shows_it("box") else ("nowhere", "There is no window for that on your PC.", 503)
         if status != 200:

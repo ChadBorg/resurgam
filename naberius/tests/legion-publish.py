@@ -92,6 +92,9 @@ ok, said = publish("--push", "Something.", "AS=7"); want("the wish behind the co
 ok, said = publish("--push", "Skips two.", AS="7"); want("asked for 1.0.7 after 1.0.4: that's the one", (ok, "Version 1.0.7," in said, out()), (True, True, (7, True))); ok or print(said)
 ok, said = publish("--push", "The one after."); want("and the next one goes on from there", (ok, out()), (True, (8, True)))
 ok, said = publish("--push", "A greater step.", AS="15"); want("number 15 is read as 1.1.5", (ok, "Version 1.1.5," in said, "Legion-1.1.5.apk" in said, out()), (True, True, True, (15, True))); ok or print(said)
+ok, said = publish("--push", "A bundle.", AS="20"); want("number 20 is read as 1.2.0", (ok, "Version 1.2.0," in said, out()), (True, True, (20, True))); ok or print(said)
+ok, said = publish("--push", "Too far.", AS="101"); want("past the next round hundred: no", (ok, "AS=" in said, out()), (False, True, (20, True)))
+ok, said = publish("--push", "A big one.", AS="100"); want("the next round hundred is the big step: 2.0.0", (ok, "Version 2.0.0," in said, "Legion-2.0.0.apk" in said, out()), (True, True, True, (100, True))); ok or print(said)
 want("the key stays where it is", [p for p in run("git", "log", "--all", "--name-only", "--format=", cwd=f"{top}/there").split() if "p12" in p or "word" in p], [])
 
 shutil.rmtree(top, ignore_errors=True)
