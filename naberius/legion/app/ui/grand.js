@@ -1,5 +1,6 @@
 // The grand staff: his old one, whole as it was, and what the shot bat has added to it. 0,0 is where its foot stands, as in staff.js
 import {MAT as M, Sheet, grain, smooth} from "./paint.js"
+import {beast, KEY as POSE} from "./beast.js"
 import {STANDS, staff, wood} from "./staff.js"
 const R = Math.PI / 180, mix = (a, b, k) => a + (b - a) * k, two = (a, b, k) => a.map((v, i) => mix(v, b[i], k)), clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 const lean = ([x, y]) => { const c = Math.cos(STANDS * R), n = Math.sin(STANDS * R); return [x * c - y * n, x * n + y * c] }
@@ -69,6 +70,8 @@ export function stone(s, X, Y, {size = 1, open = .5, a = .5, b = .5, lit = 0} = 
     for (const [p, z] of CRACK) { const e = near(p, u, v); if (z < 0 && e < .55) m = red(Math.max(t, -2.6)); if (z === 0 && e < .5) m = red(Math.min(2.4, -.6 + 2.6 * glow)); if (z > 0) { if (e < .6) m = [M.dark, 0]; else if (near(p.map(([i, j]) => [i, j + 1.1]), u, v) < .5) m = red(Math.min(1.5, t + 1.5)) } }
     put(x, y, ...m) }
 }
+// One dot of dark round the stone, so that it stays round before the claw
+function halo(s, X, Y, size) { const out = [...LEFT.slice(1), ...RIGHT.slice(1, -1).reverse()].map(([x, y]) => [X + (x + Math.sign(x) * 1.9) * size, Y + (y + Math.sign(y) * .9) * size]); for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) { const i = (y * s.w + x) * 4; if (s.data[i] && inside(out, x - s.ox + .5, y - s.oy + .5)) s.data.fill(0, i, i + 4) } }
 // ---- what all three stand on: the old staff as he knows it, silver above and below his hand, the red thread between
 const cut = (from, to, keep) => { for (let y = 0; y < from.h; y++) for (let x = 0; x < from.w; x++) { const i = (y * from.w + x) * 4; if (from.data[i + 3] && keep(x - from.ox, y - from.oy)) { const X = x - from.ox + to.ox, Y = y - from.oy + to.oy, o = (Y * to.w + X) * 4; if (X >= 0 && Y >= 0 && X < to.w && Y < to.h) to.data.set(from.data.subarray(i, i + 4), o) } } }
 const collar = (s, y, w) => { const [x] = at(y); s.group(() => { s.poly([[x - w, y - 1.4], [x + w, y - 1.4], [x + w, y + 1.4], [x - w, y + 1.4]], M.iron, {flat: true, lift: .6, tone: (a, b) => (b < y - .4 ? 1 : -1.2) + (a < x - w * .3 ? .6 : a > x + w * .4 ? -1.6 : 0)}) }, M.dark, 0); s.dot(x - 1, y - .9, M.batRim, 3, 2, 1) }
@@ -192,8 +195,9 @@ const TORN = [
   "......WW..dddd..WW.....",
   ".......W........W......",
   ".......W........W......"]
+const CALM = FACE.map((r, i) => i === 11 ? "..#o##ooo##LLL#ooo#r..." : i === 12 ? "..####mmm###LL#mmm#r..." : r), WIDE = FACE.map((r, i) => i === 10 ? "..#o##eee##LLL#eee#r..." : i === 11 ? "..#o##eEE##LLL#eEE#r..." : i === 12 ? "..####eee###LL#eee#r..." : r)
 const HURT = FACE.map((r, i) => i === 10 ? "..#o##oo###LLL#oo##r..." : i === 11 ? "..#o##ee###LLL##ee#r..." : i === 12 ? "..######e###LL#e###r..." : r)
-const LOOK = {R: [M.eye, -2], T: [M.dark, 0], s: [M.eye, 1],  w: [M.white, .4], L: [M.batEar, .4], "#": [M.pelt, .4], o: [M.pelt, 2.4], r: [M.batRim, .4], p: [M.batEar, .4], P: [M.batEar, -1.4], e: [M.eye, 1], E: [M.eye, 3], n: [M.dark, 0], d: [M.dark, 0], W: [M.white, 1.6]}
+const LOOK = {m: [M.eye, -.5], R: [M.eye, -2], T: [M.dark, 0], s: [M.eye, 1],  w: [M.white, .4], L: [M.batEar, .4], "#": [M.pelt, .4], o: [M.pelt, 2.4], r: [M.batRim, .4], p: [M.batEar, .4], P: [M.batEar, -1.4], e: [M.eye, 1], E: [M.eye, 3], n: [M.dark, 0], d: [M.dark, 0], W: [M.white, 1.6]}
 // Its wing, hung up in the bend by the claw of its thumb, the lit stone behind it. As with a real one before a lamp: the light sits in the skin where the lamp is nearest and dies away to the edge, the finger bones
 // come out of one point, thin and dark, and between their tips the edge hangs in. The digits are how much light comes through (glow moves them all), k and K its bones, c the claws. It never covers a dot of the old claw
 const WING = [
@@ -237,18 +241,52 @@ function folds(s, k, phase, C) {
 }
 // The stone's light on the bone around it: the edges that face it turn red, nearest first
 function cast(s, k, C, size) { if (k < .05) return; for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) { const i = (y * s.w + x) * 4; if (s.data[i] !== M.batRim) continue; const u = x - s.ox + .5 - C[0], v = y - s.oy + .5 - C[1], d = Math.hypot(u / (11 * size), v / (15 * size)); if (d > 1 + 1.1 * k) continue; const ex = Math.sign(Math.round(u / 6)), ey = Math.sign(Math.round(v / 6)), j = ((y - ey) * s.w + x - ex) * 4, m = s.data[j]; if (m && m !== M.eye && m !== M.lining) continue; s.put(x, y, M.eye, 0, 0, d < 1 + .45 * k ? -.5 : -2) } }
-// How the neck lies: at rest, when it pulls to get away, and when it has been torn back
-const REST = [[-2.6, -90.6], [-11, -91.4], [-18.4, -95.6], [-23.2, -105], [-24.6, -117], [-21.6, -129], [-14, -137], [-4.6, -138]], AWAY = [[-2.6, -90.6], [-11, -91.6], [-18.6, -96.4], [-23.8, -106.6], [-25.6, -121], [-24.4, -135], [-17, -146.4], [-1.6, -149.6]], BACK = [[-2.6, -90.6], [-11.6, -90.8], [-20, -93.8], [-24.4, -102], [-24.8, -113], [-24.6, -124], [-16.4, -131.4], [-4.6, -134.6]]
+// Its wing, put round the stone. As a vampire props itself up, and as a flying fox holds its wing when it hangs asleep: the shoulder right behind the ear, a short upper arm, the elbow as a corner high up and outside, the long forearm a little bowed, and the wrist
+// against the wood, where the claw of the thumb has hooked itself in. All the fingers come out of the wrist and run back up inside the arm, the skin is stretched between them, and where one ends its edge has a point. At rest, when it pushes itself off, and torn back
+const ARM = {rest: [[0, -137.4], [-21, -134.4], [-27, -118], [-24, -102.6], [-7.4, -91.4]], away: [[1, -147], [-18.8, -148.6], [-27, -129], [-24.4, -107.2], [-7.4, -91.4]], back: [[-1, -133.6], [-23.4, -126.6], [-27, -113], [-24, -100.2], [-7.4, -91]]}
+const TIPS = {rest: [[-14, -125.4], [-17.8, -110.8], [-17, -98.4]], away: [[-14, -132], [-17.6, -114.6], [-17, -100]], back: [[-14, -119.6], [-18, -107], [-17, -97.6]]}
+const lies = (P, pull, torn) => P.rest.map((p, i) => two(two(p, P.away[i], pull), P.back[i], torn))
+function wingskin(s, arm, tips, C, glow) {
+  const [S, E, m1, m2, H] = arm, fore = smooth([E, m1, m2, H], 10, false), dip = (a, b, k) => { const m = two(a, b, .5); return two(m, fore.reduce((q, p) => (Math.hypot(p[0] - m[0], p[1] - m[1]) < Math.hypot(q[0] - m[0], q[1] - m[1]) ? p : q)), k) }, bow = (a, b, k) => { const m = dip(a, b, k), c = m.map((v, i) => 2 * v - (a[i] + b[i]) / 2); return Array.from({length: 9}, (_, j) => { const t = j / 8; return [0, 1].map(i => (1 - t) ** 2 * a[i] + 2 * t * (1 - t) * c[i] + t * t * b[i]) }) }
+  const [t3, t4, t5] = tips, edge = [...fore, ...bow(H, t5, .06), ...bow(t5, t4, .36), ...bow(t4, t3, .4), two(S, E, .5), E], fan = [[fore[Math.floor(fore.length * .45)], t3, 3.4], [fore[Math.floor(fore.length * .7)], t4, 2.6]].map(([via, t, off]) => smooth([H, two(via, C, off / Math.hypot(via[0] - C[0], via[1] - C[1])), t], 10, false))
+  for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) { const i = (y * s.w + x) * 4; if (s.data[i]) continue; const X = x - s.ox + .5, Y = y - s.oy + .5; if (!inside(edge, X, Y)) continue; const d = Math.hypot((X - C[0] + 11) * 1.1, (Y - C[1]) * .62), v = clamp(Math.round((d < 4 ? 5 : d < 8 ? 4 : d < 12.4 ? 3 : 2) + (glow - .5) * 5), 0, 6)
+    if (fan.some(f => near(f, X, Y) < .56)) s.put(x, y, M.pelt, 0, 0, v > 2 ? -.4 : 3); else s.put(x, y, SKIN[v][0], 0, 0, SKIN[v][1]) }
+  for (const t of [t4, t5]) s.dot(t[0] - .5, t[1] - .5, M.batRim, -.4, 1, 1)
+}
+function wingarm(s, [S, E, m1, m2, H], {hot = 0, slip = 0} = {}) {
+  const fore = smooth([E, m1, m2, H], 10, false), shade = (x, y, k) => (k > .3 && k < .7 ? 1.4 : .4)
+  s.group(() => { s.line([S, two(S, E, .5).map((v, i) => v - (i ? .8 : 0)), E], [5, 2.8, 1.8], M.pelt, {lift: .6}); s.line(fore, [2.4, 1.7, 1.2, 1.1, 1.4, 2.2], M.pelt, {lift: .8, tone: shade})
+    s.poly([[E[0] - 2.8, E[1] + .4], [E[0] - 2.6, E[1] - 3.4], [E[0] + .6, E[1] - 2.4], [E[0] + 2, E[1] + 1], [E[0] - .6, E[1] + 2.2]], M.pelt, {puff: 2, lift: 1.4}); s.poly([[H[0] - 2.6, H[1]], [H[0] - .6, H[1] - 2.8], [H[0] + 2.2, H[1] - 1.8], [H[0] + 2.4, H[1] + 1.6], [H[0] - 1, H[1] + 2.4]], M.pelt, {puff: 2, lift: 1.4}) }, M.batRim, -.4)
+  if (hot > .05) for (let i = 2; i < fore.length - 2; i++) if (grain(i, 41) < hot) s.dot(fore[i][0] - .5, fore[i][1] - .5, M.eye, grain(i, 43) > .5 ? -.5 : -2, 1, 1)
+  for (const [x, y, l] of [[2, -1.4, .6], [3, -2.2, 1.4], [4, -2.4, 2], [5, -2, 2.4], [6, -1, 1.6], [6.4, 0, .4]]) s.dot(H[0] + x, H[1] + y - slip, M.white, l, 1, 1)          // the thumb, hooked into the wood
+}
+const REST = [[-1.6, -138]], AWAY = [[1, -149.6]], BACK = [[-1.6, -134.6]]
 // pull: how far it has got away, torn: how hard it has been torn back, fold and phase: how much it wrinkles and where, pulse: the light on what is around the stone, beat: the heart in the ribs
 export function crook2({a = .5, b = .45, open = .5, lit = 0, far = 1.7, size = .9, C = [1.4, -116.4], glow = .5, head = [-6.6, -146], skin = 1, foot = 0, cage = 1, pull = 0, torn = 0, fold = 0, phase = 0, pulse = 0, beat = .4} = {}) {
-  const s = sheet(), grip = (y, x) => { const k = torn * clamp((-100 - y) / 26, 0, 1); return [Math.round((x < 1 ? 3 : x < 13 ? -2 : -1) * k), Math.round(4 * k)] }, way = REST.map((p, i) => two(two(p, AWAY[i], pull), BACK[i], torn)), end = way[7], H = [Math.round(end[0] + head[0] + 4.6), Math.round(end[1] + head[1] + 138 + 3 * torn)]; behind(old(), s, -94, far, torn > .1 ? grip : fold > .1 && (y => { if (y > -10 || y < -80 && y > -94 || y >= -80 && y < -50) return [0, 0]; const j = Math.floor(y / (4 + 3 * grain(Math.floor(y / 11), 23))); return [Math.round(fold * 1.5 * Math.sin(j * 2.1 + phase * 1.7)), 0] }), torn > .5 ? -150 : -136)
-  if (skin) pane(s, -27 - pull, -135 - 2 * pull, glow)
-  stone(s, ...C, {a, b, open, lit, size})
+  const s = sheet(), grip = (y, x) => { const k = torn * clamp((-100 - y) / 26, 0, 1); return [Math.round((x < 1 ? 3 : x < 13 ? -2 : -1) * k), Math.round(4 * k)] }, arm = lies(ARM, pull, torn), end = two(two(REST[0], AWAY[0], pull), BACK[0], torn), H = [Math.round(end[0] + head[0] + 1.6), Math.round(end[1] + head[1] + 138 + 3 * torn)]; behind(old(), s, -94, far, torn > .1 ? grip : fold > .1 && (y => { if (y > -10 || y < -80 && y > -94 || y >= -80 && y < -50) return [0, 0]; const j = Math.floor(y / (4 + 3 * grain(Math.floor(y / 11), 23))); return [Math.round(fold * 1.5 * Math.sin(j * 2.1 + phase * 1.7)), 0] }), torn > .5 ? -150 : -136)
+  if (skin) wingskin(s, arm, lies(TIPS, pull, torn), C, glow)
+  halo(s, ...C, size); stone(s, ...C, {a, b, open, lit, size})
   if (pull > .3) for (const [x, y, u, v, w] of [[7, 15, -3.6, -11, 1.6], [11.6, 18, 1, -13.4, 2], [16, 15, 5.4, -12.4, 1.4]]) { const p = [H[0] + x, H[1] + y], q = [C[0] + u, C[1] + v]; s.line([q, two(q, p, .35), two(q, p, .7), p], [w + .9, w * .6, .8, .8], M.eye, {lift: -2}); s.line([two(q, p, .3), p], .7, M.eye, {lift: -.5}) }          // what still holds it: thick where it grows out of the stone, thin at the end
-  neck(s, way, {gap: 1.2 + 1.1 * pull - .6 * torn, twist: fold + .2 * torn, phase, hot: -.8 + pull})
-  s.rows(torn > .5 ? TORN : pull > .5 ? CRY : fold > .4 ? HURT : FACE, ...H, LOOK); if (cage) slats(s, -86, {beat, tight: Math.max(fold * .8, torn)}); else basket(s, -86); if (pull + torn < .3) sinews(s); if (torn > .5) { const o = old(); for (let y = 0; y < o.h; y++) for (let x = 0; x < o.w; x++) { const i = (y * o.w + x) * 4, X = x - o.ox, Y = y - o.oy; if (!o.data[i + 3] || Y > (X < 2 ? -139 : -136) || X < -3 || X > 9) continue; const [u, v] = grip(Y, X); s.data.set(o.data.subarray(i, i + 4), ((Y + v + s.oy) * s.w + X + u + s.ox) * 4) } }          // the old claw reaches over its skull and presses it down
+  wingarm(s, fold > .1 ? arm.map(([x, y], i) => [x + (i && i < 4 ? 1.6 * fold * Math.sin(i * 2.3 + phase) : 0), y + (i && i < 4 ? 1.4 * fold * Math.cos(i * 1.7 + phase) : 0)]) : arm, {hot: fold * .5, slip: pull * 2})
+  s.rows(torn > .5 ? TORN : pull > .5 ? CRY : fold > .4 ? HURT : pulse > .7 ? WIDE : pulse > .25 ? FACE : CALM, ...H, LOOK); if (cage) slats(s, -86, {beat, tight: Math.max(fold * .8, torn)}); else basket(s, -86); if (torn > .5) { const o = old(); for (let y = 0; y < o.h; y++) for (let x = 0; x < o.w; x++) { const i = (y * o.w + x) * 4, X = x - o.ox, Y = y - o.oy; if (!o.data[i + 3] || Y > (X < 2 ? -139 : -136) || X < -3 || X > 9) continue; const [u, v] = grip(Y, X); s.data.set(o.data.subarray(i, i + 4), ((Y + v + s.oy) * s.w + X + u + s.ox) * 4) } }          // the old claw reaches over its skull and presses it down
   hold(s); if (foot) splinted(s)
   if (fold) folds(s, fold, phase, C); cast(s, pulse, C, size)
   if (torn > .5) for (const [x, y, l, h] of [[-14, -21, -.5, 2], [-17, -25, -2, 1], [15, -22, -.5, 2], [19, -27, -.5, 1], [-9, -29, -.5, 2], [6, -31, -2, 1], [13, -32, -.5, 1], [22, -20, -2, 2], [-3, -34, -2, 1]]) s.dot(C[0] + x, C[1] + y, M.eye, l, 1, h)
   s.more = {heart: C}; return s
+}
+// ---- the bat it turns into on its way to his finger: the two of them in one skin. The body, the wings and the head that looks to the side are the old one's, as he knows them (beast.js). The other one's head sits beside it on a bare neck and pulls the other
+// way, about forty degrees apart and behind, as with everything that's born with two heads. Between the ribs lies the burst stone. at: where its head is, from the palm, cry: it screams
+export function twin({pose = "flies", at: to = [19, -31], a = .6, b = .6, open = .5, lit = 0, face = -1, t = 0, cry = 1} = {}) {
+  const o = typeof pose === "string" ? POSE[pose] : pose, one = beast(o, {face, t, seeps: [0, 0, 0, 0, 0]}), s = new Sheet(one.w, one.h, one.ox, one.oy), [px, py] = one.more.palm, d = -face, H = [Math.round(px + d * to[0]), Math.round(py + to[1])]
+  neck(s, [[px + d * 2, py + 3], [px + d * mix(3, to[0], .3), py + to[1] * .3], [px + d * mix(3, to[0], .8), py + to[1] * .55], [H[0], H[1] + 6]], {n: 5, w: [6.4, 4], knob: 1.4, gap: 1.1})
+  s.rows(cry ? CRY : FACE, H[0] - 11, H[1] - 11, LOOK, {flip: d < 0}); s.lay(one, 0, 0)
+  const [hx, hy] = one.more.heart; stone(s, hx, hy, {size: .62 * o.gem / .68 * (o.size || 1), a, b, open, lit}); s.more = one.more; return s
+}
+// ---- the ring, when there are two in it: the same band and the same points that hold the stone (beast.js), but the stone is half as large again and burst from top to bottom, and the two upper points have become fangs that bite into it on both sides of the scar, as on the staff.
+// lit: how much light comes out of the scar, 0 to 4, crack: how far it's open, 0 to 3
+const GEM = ["..pp...pp..", ".pplllrrpp.", ".lplO1drpr.", "llpl1odrprr", "lOl1lorrdrr", "pllo1rdrrop", "plllo2rrdrp", ".lrrrr2rdr.", ".prrr3rddp.", "bBprr3drpBb", ".bBBpdpBBb.", "...bBBBb..."]
+export function band({deg = 0, lit = 0, crack = 3} = {}) {
+  const s = new Sheet(32, 32, 16, 16), slope = Math.tan(deg * R), side = Math.abs(slope) > 2.4, tones = [[M.eye, -2.4], [M.eye, -1], [M.eye, 1], [M.eye, 3], [M.eye, 4]], flip = Math.abs(((deg % 360) + 360) % 360 - 180) < 90 ? -1 : 1
+  GEM.forEach((row, j) => { for (let i = 0; i < 11; i++) { const c = row[i]; if (c === ".") continue; const y = (j - 6) * flip, x = i - 5 + (side ? 0 : Math.round(-slope * y)), n = +c, v = n ? (n > crack ? [M.eye, -.4] : tones[Math.min(4, lit + 1)]) : {p: [M.claw, 2.4], P: [M.batEar, .4], b: [M.claw, -1], B: [M.claw, 1.6], r: [M.eye, lit > 3 ? -.4 : -2], l: [M.eye, lit > 0 ? -.4 : -2], d: lit > 2 ? [M.eye, -2] : [M.lining, -.6], o: [M.eye, lit > 1 ? .7 : -.6], O: [M.eye, 1.4]}[c]; s.put(16 + x, 16 + y, v[0], 0, 0, v[1]) } })
+  return s
 }
