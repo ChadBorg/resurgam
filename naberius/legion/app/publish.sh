@@ -40,6 +40,11 @@ if [ -n "${AS:-}" ]; then
     [[ $AS =~ ^[1-9][0-9]{0,8}$ ]] && [ "$AS" -ge "$number" ] && { [ "$AS" -le $((number + 9)) ] || [ "$AS" -eq $(((number + 99) / 100 * 100)) ]; } || { echo "AS=$AS can't be: the next one is $number, and it goes up to $((number + 9)), or to $(((number + 99) / 100 * 100)) for a big one. Nothing was made." >&2; exit 1; }
     number=$AS
 fi
+# Legion on the Go reads its own number from a committed file, and that has to be the same one. The PC's own version.json is made further down
+says="$({ g show HEAD:naberius/tools/version.json 2>/dev/null || :; } | python3 -I -c 'import json, sys
+try: print(json.dumps(json.load(sys.stdin)["number"]))
+except (ValueError, LookupError, TypeError): pass')"
+[ "$says" = "$number" ] || { echo "This is going to be $(called "$number"), number $number, but naberius/tools/version.json, as it is committed, says ${says:-none}. Its only line has to be {\"number\": $number}: change it, commit it and start again. Nothing was made." >&2; exit 1; }
 new="$(python3 -I -c 'import json, sys; print(json.dumps(sys.argv[1:], ensure_ascii=False))' "$@")" date="$(date +%F)"
 echo "Version $(called "$number"), from $(g log -1 --format='%h %s' HEAD)"
 # whoever has the key signs what others have written, too: so these want to be looked at

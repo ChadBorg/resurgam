@@ -1,10 +1,13 @@
 """A small Legion on 127.0.0.1 for the app's tests: the real legion.py as the PC, a Go and a Thor, each with a home of its own, and a line to the PC
 that can be slowed down, cut, bent or gone. Orders come as lines of JSON, each gets one line back. world.py LEGION.PY FOLDER"""
-import contextlib, hashlib, json, os, random, re, shutil, signal, socket, subprocess, sys, threading, time, urllib.request
+import contextlib, hashlib, importlib.util, json, os, random, re, shutil, signal, socket, subprocess, sys, threading, time, urllib.request
 
 CODE, TOP = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2])
 CLOCK = "import runpy, sys, time\nreal, off = time.time, float(sys.argv[1])\ntime.time = lambda: real() + off\ntime.time_ns = lambda: int((real() + off) * 1e9)\nsys.argv = sys.argv[2:]\nsys.path.insert(0, sys.argv[0].rpartition('/')[0])\nrunpy.run_path(sys.argv[0], run_name='__main__')"
 BRAIN = "def may_send(path, folder): return ''\ndef check_claude(): return ''\nclass Errand:\n    def __init__(self, job, folder, hooks): self.job, self.hooks = job, hooks\n    def run(self): return {'ok': True, 'words': 'Answer was ' + self.hooks.ask('Delete the 3 old videos?', 'a.mp4') if 'ask me' in self.job['words'] else 'Did it.', 'files': [], 'to': [], 'session': self.job.get('session', ''), 'problem': ''}\n    def stop(self): pass\n"
+
+
+made = importlib.util.spec_from_file_location("sight_rig", os.path.dirname(os.path.dirname(CODE)) + "/tests/sight_rig.py"); RIG = importlib.util.module_from_spec(made); made.loader.exec_module(RIG)
 
 
 def port():
@@ -31,8 +34,8 @@ class Dev:
         os.makedirs(self.state, exist_ok=True)
 
     def env(self):
-        keep = {k: os.environ[k] for k in ("PATH", "TZ") if k in os.environ}
-        return {**keep, "LANG": "C.UTF-8", "NABERIUS_EYE": TOP + "/eye", "NABERIUS_GLASS": TOP + "/window", "NABERIUS_RIG_LOG": TOP + "/pressed", "NABERIUS_RIG_PLACE": TOP + "/place", "NABERIUS_APOLLO": os.environ.get("APOLLO", "1"), "NABERIUS_MONITORS": os.environ.get("MONITORS", "/nowhere"), "HOME": self.home, "NABERIUS_LEGION": self.state, "NABERIUS_LEGION_ALONE": "1", "NABERIUS_LEGION_BRAIN": TOP + "/brain.py", "NABERIUS_TAILSCALE": "/nowhere",
+        keep = {k: os.environ[k] for k in ("PATH", "TZ") if k in os.environ}; keep["PATH"] = f"{TOP}/ways:{keep.get('PATH', '/usr/bin')}"
+        return {**keep, "LANG": "C.UTF-8", "NABERIUS_EYE": TOP + "/eye", "NABERIUS_GLASS": TOP + "/window", "NABERIUS_RIG_LOG": TOP + "/pressed", "NABERIUS_RIG_PLACE": TOP + "/place", "NABERIUS_CHANGER": TOP + "/ways/changer", "NABERIUS_APOLLO": os.environ.get("APOLLO", "1"), "NABERIUS_MONITORS": os.environ.get("MONITORS", "/nowhere"), "HOME": self.home, "NABERIUS_LEGION": self.state, "NABERIUS_LEGION_ALONE": "1", "NABERIUS_LEGION_BRAIN": TOP + "/brain.py", "NABERIUS_TAILSCALE": "/nowhere",
                 **{f"XDG_{n}": f"{self.top}/{n.lower()}" for n in ("STATE_HOME", "CONFIG_HOME", "DATA_HOME", "CACHE_HOME", "RUNTIME_DIR")}}
 
     def line(self, *args):
@@ -150,6 +153,7 @@ class World:
         with open(TOP + "/window", "w") as f:
             f.write(f"#!/bin/sh\nexec {sys.executable} -I '{os.path.dirname(os.path.abspath(__file__))}/glass.py' '{TOP}' '{os.path.dirname(os.path.dirname(CODE))}/tests/sight_rig.py'\n")
         os.chmod(TOP + "/eye", 0o700); os.chmod(TOP + "/window", 0o700)
+        self.ways({})
         self.box, self.go, self.thor = Dev("box"), Dev("go"), Dev("thor"); self.box.code = self.pc()
         self.port = port()
         self.box.do("setup", "box", "--folder", self.box.home + "/Documents/Legion"); self.box.set(port=self.port); self.box.on()
@@ -224,9 +228,11 @@ class World:
             open(TOP + "/pc/alone", "w").close()
 
     def old(self, o):
-        """The PC as it was before it could renew anything, or as it is now."""
+        """The PC as it was before it could renew anything, and before it had a list of what didn't work, or as it is now."""
         self.box.off(); os.makedirs(TOP + "/old/tools", exist_ok=True)
-        self.box.code = shutil.copy(CODE, TOP + "/old/tools/legion.py") if o["yes"] else TOP + "/pc/tools/legion.py"
+        self.box.code = TOP + "/old/tools/legion.py" if o["yes"] else TOP + "/pc/tools/legion.py"
+        with open(CODE, encoding="utf-8") as f, open(TOP + "/old/tools/legion.py", "w", encoding="utf-8") as g:
+            g.write(f.read().replace('part == ["failed"', 'part == ["unknown"'))
         self.box.on()
         return bool(until(self.hello))
 
@@ -253,6 +259,10 @@ class World:
         with open(TOP + "/place.new", "w") as f:
             json.dump(o["how"], f)
         os.replace(TOP + "/place.new", TOP + "/place")
+
+    def ways(self, o):
+        """The Go between Game Mode and the desktop: see ways() in sight_rig.py. Says what was asked of it since the last time."""
+        return RIG.ways(TOP, TOP + "/place", **{k: v for k, v in o.items() if k != "do"})
 
     def game(self, o):
         """One from Steam begins on the Go's desktop, or it's over: as legion.py finds them."""
@@ -318,7 +328,7 @@ class World:
 
     def send(self, o):
         """From the Go to the Thor, as the owner sends something. Not one of the copies: the PC keeps it until somebody fetches it."""
-        return self.go.do("send", self.path(o["at"]), "to", "my", "thor")
+        return self.go.do("send", self.path(o["at"]), "to", "my", "thor", *["--workshop"] * bool(o.get("work")))
 
     def kept(self, o):
         at = self.box.state + "/files"

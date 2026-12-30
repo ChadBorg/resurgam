@@ -1,12 +1,17 @@
 #include "hold.h"
+#include <QCoreApplication>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QRegularExpression>
 #include <algorithm>
+#include <cstring>
 #include <fcntl.h>
 #include <linux/input.h>
+#include <spawn.h>
 #include <sys/ioctl.h>
+#include <sys/socket.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 Hold::Hold(QObject *parent) : QObject(parent) {
@@ -18,7 +23,7 @@ Hold::Hold(QObject *parent) : QObject(parent) {
     clock.start();
     poll.start(100);                        // the reports wait in a queue, so looking ten times a second misses nothing
 }
-Hold::~Hold() { if (fd >= 0) ::close(fd); for (const Keys &k : std::as_const(keyboards)) { delete k.bell; ::close(k.fd); } }
+Hold::~Hold() { if (fd >= 0) ::close(fd); if (line >= 0) ::close(line); for (const Keys &k : std::as_const(keyboards)) { delete k.bell; ::close(k.fd); } }
 
 // Tells the system what to pass on from this keyboard.
 static bool filter(int f, bool all) {
@@ -59,29 +64,31 @@ void Hold::typed(const QString &path) {
 }
 
 constexpr int eliteY1 = BTN_TRIGGER_HAPPY7;
+// Asks the small program beside him for the controller (pad.cpp), and looks for its answer the next time. Nothing in here ever waits.
 void Hold::connectPad() {
-    if (tried.isValid() && tried.elapsed() < 2000) return;
-    tried.start();
-    const QDir d("/sys/class/hidraw");
-    for (const QString &n : d.entryList({"hidraw*"}, QDir::Dirs | QDir::System | QDir::NoDotAndDotDot)) {
-        QFile about(d.filePath(n) + "/device/uevent");
-        if (!about.open(QIODevice::ReadOnly)) continue;
-        const QByteArray what = about.readAll(); if (!what.contains("HID_ID=0003:000028DE:")) continue;
-        if (what.contains("HID_PHYS=usb-") && !what.contains("/input2")) continue;      // a whole Deck also shows a mouse and a keyboard
-        fd = ::open(qPrintable("/dev/" + n), O_RDONLY | O_NONBLOCK | O_CLOEXEC);
-        if (fd >= 0) { xbox = false; return; }
+    if (line < 0 || !asked) {
+        if (tried.isValid() && tried.elapsed() < 2000) return;
+        tried.start();
+        auto ask = [this] { return line >= 0 && ::send(line, "?", 1, MSG_DONTWAIT | MSG_NOSIGNAL) == 1; };
+        if (asked = ask(); !asked) { if (line >= 0) { ::close(line); line = -1; } startHelper(); asked = ask(); }       // somebody ended it
+        return;
     }
-    // With both arms off the Go shows them as an Xbox Elite controller instead. Only its Y1 is passed on.
-    const QDir e("/sys/devices/virtual/input");
-    for (const QString &n : e.entryList({"input*"}, QDir::Dirs | QDir::NoDotAndDotDot)) {
-        QFile name(e.filePath(n) + "/name"); if (!name.open(QIODevice::ReadOnly) || !name.readAll().contains("Elite")) continue;
-        for (const QString &ev : QDir(e.filePath(n)).entryList({"event*"}, QDir::Dirs)) {
-            fd = ::open(qPrintable("/dev/input/" + ev), O_RDONLY | O_NONBLOCK | O_CLOEXEC); if (fd < 0) continue;
-            unsigned char keys[KEY_MAX / 8 + 1] = {}, none[KEY_MAX / 8 + 1] = {}; keys[eliteY1 / 8] |= 1 << eliteY1 % 8;
-            for (int type : {EV_KEY, EV_ABS, EV_REL, EV_MSC}) { input_mask m{}; m.type = type; m.codes_size = sizeof keys; m.codes_ptr = reinterpret_cast<quintptr>(type == EV_KEY ? keys : none); ::ioctl(fd, EVIOCSMASK, &m); }
-            xbox = true; return;
-        }
-    }
+    char what = 0; iovec v{&what, 1}; alignas(cmsghdr) char room[CMSG_SPACE(sizeof fd)];
+    msghdr m{}; m.msg_iov = &v; m.msg_iovlen = 1; m.msg_control = room; m.msg_controllen = sizeof room;
+    const ssize_t n = ::recvmsg(line, &m, MSG_DONTWAIT | MSG_CMSG_CLOEXEC);
+    if (n < 0 && (errno == EAGAIN || errno == EINTR)) return;       // it's still opening it
+    asked = false;
+    if (n != 1) { ::close(line); line = -1; return; }               // it's gone, so the next look starts a new one
+    if (const cmsghdr *c = CMSG_FIRSTHDR(&m); c && c->cmsg_type == SCM_RIGHTS) { memcpy(&fd, CMSG_DATA(c), sizeof fd); xbox = what == 'x'; }
+}
+void Hold::startHelper() {
+    if (helper > 0 && ::waitpid(helper, nullptr, WNOHANG) != 0) helper = -1;
+    const QString here = QCoreApplication::applicationDirPath(); QByteArray program;
+    for (const QString &d : {here, here + "/../libexec/naberius"}) if (program.isEmpty() && QFileInfo(d + "/naberius-pad").isExecutable()) program = QFile::encodeName(d + "/naberius-pad");
+    int s[2]; if (program.isEmpty() || ::socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0, s)) return;
+    posix_spawn_file_actions_t way; posix_spawn_file_actions_init(&way); posix_spawn_file_actions_adddup2(&way, s[1], 0);
+    char *const with[] = {program.data(), nullptr}; const bool ok = ::posix_spawn(&helper, program, &way, nullptr, with, environ) == 0;
+    posix_spawn_file_actions_destroy(&way); ::close(s[1]); if (ok) line = s[0]; else ::close(s[0]);
 }
 // Every change of Y1, also the ones between two looks, so quick presses aren't missed.
 void Hold::edge(bool now) {

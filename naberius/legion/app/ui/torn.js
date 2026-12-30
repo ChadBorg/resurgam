@@ -7,7 +7,7 @@ const {round, hypot, min, max, abs, floor, PI, sin, cos, atan2} = Math, BONE = M
 const ARMS = [{S: [83, 90], E: [100, 124], F: [50, 92], z: 1.25, aim: 90, kind: "folds"}, {S: [165, 92], E: [168, 160], F: [108, 141], z: 1.4, aim: 90, view: "cut", kind: "folds", left: false, lamp: 0}]
 const BOTH = {made: [{S: [83, 90], E: [90, 160], F: [49, 146], z: 1.3, aim: 90, kind: "folds", lamp: .5}], whole: [ARMS[0]], torn: ARMS, strikes: [{S: [83, 90], E: [78, 124], F: [31, 107], z: 1.3, aim: 90, kind: "folds", lamp: .7}],
   breaks: [{S: [83, 90], E: [66, 160], F: [50, 119], z: 1.3, aim: 10, view: "grips", kind: "folds", lamp: -2.4}, {S: [165, 92], E: [192, 142], F: [167, 104], z: 1.3, aim: -16, view: "grips", kind: "folds", left: false, lamp: 0}]}
-export function drags(view) { const s = new Sheet(248, 216, 0, 0); for (const l of BOTH[view] || BOTH.strikes) limb(l).sleeve(s); return s }
+export function hauls(view) { const s = new Sheet(248, 216, 0, 0); for (const l of BOTH[view] || BOTH.strikes) limb(l).sleeve(s); return s }
 // Along a way: points at equal distances, each with the direction it goes on in
 const beads = (way, step) => { const p = open(way, 16), at = []; let left = 0; for (let i = 1; i < p.length; i++) { const [ax, ay] = p[i - 1], [bx, by] = p[i], l = hypot(bx - ax, by - ay) || 1e-6; let t = left; while (t < l) { at.push([ax + (bx - ax) * t / l, ay + (by - ay) * t / l, (bx - ax) / l, (by - ay) / l]); t += step } left = t - l } return at }
 // A piece of its spine: blunt blocks, broader than one would think, each with a thorn on the outer side of the bow and wet red between them. side: on which side the thorns are

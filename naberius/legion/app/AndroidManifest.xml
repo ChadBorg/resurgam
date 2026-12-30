@@ -25,6 +25,8 @@
         <intent>
             <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
         </intent>
+        <!-- It colours the rings round the sticks as well, and only one can: so Legion asks before it does (Fire.java) -->
+        <package android:name="com.moonbench.bifrost" />
     </queries>
 
     <!-- No backup, or what is known here would go to Google. No unencrypted lines: the one to the PC is signed by ourselves and runs inside Tailscale -->

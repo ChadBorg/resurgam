@@ -531,6 +531,307 @@ def still_written():
         with open(path, "r+b", buffering=0) as f: was = e._lying(); time.sleep(.05); f.write(data); want(f"a file that is still being written, now {how}, isn't the same any more", e._lying() != was)
 
 
+def stopped_then_again():
+    """In the Go's file manager one copy is stopped, and right after it another one begins. That one has nothing to do with the first."""
+    spec = importlib.util.spec_from_file_location("legion_door", os.path.join(os.path.dirname(path), "legion_door.py")); d = importlib.util.module_from_spec(spec); spec.loader.exec_module(d); p = PC("stopped again", "go", "thor"); away = [False]
+    def ask(method, at, body):
+        if away[0]: raise L.Away()
+        status, got = p.ask("go", method, at, body)[:2]
+        if status != 200: raise L.No(status, got.get("problem"), got.get("words", ""))
+        return got
+    key = ("down", "thor", "go"); b = d.Batch(types.SimpleNamespace(look=types.SimpleNamespace(ask=ask), L=L, me=types.SimpleNamespace(sync=lambda *a, **k: None))); b.REST = .05; states = lambda: sorted((j["name"], j["state"]) for j in p.box.desk.jobs.values())
+    def begins(name): got = b.begin(key, f"thor:/{name}", "go:/Films", name, 100); b.told = 0; return got
+    id_, n = begins("one.bin"); want("it goes", b.step(n, 10), True); b.end(n, 100, cut=True); time.sleep(.3); want("stopped here", states(), [("one.bin", "stopped")])
+    new, n = begins("two.bin"); want("the next one goes, and is one of its own", (b.step(n, 10), new != id_), (True, True)); b.end(n, 100, "go:/Films/two.bin"); time.sleep(.3); want("and gets there", states(), [("one.bin", "stopped"), ("two.bin", "done")])
+    id_, n = begins("three.bin"); want("one right after it belongs to it", (id_, b.step(n, 5)), (new, True)); p.box.desk.stop(id_); b.told = 0; want("stopped on another device", b.step(n, 10), False); b.end(n, 100, cut=True); time.sleep(.3); away[0] = True
+    try: begins("four.bin"); no = "it began"
+    except L.Away: no = "nobody there"
+    away[0] = False; new, n = begins("five.bin"); want("the PC was away for a moment: the next one is in the list", (no, new in p.box.desk.jobs, b.step(n, 10)), ("nobody there", True, True)); b.end(n, 100, "go:/Films/five.bin"); b.timer.cancel(); p.off()
+
+
+def endless_words():
+    """A command that waits for somebody to type an answer asks again and again, for nobody is there. What it writes meanwhile must not fill the disk."""
+    b = L.brain(); own = os.path.join(top, "endless", "e1"); os.makedirs(own); h = types.SimpleNamespace(ask=lambda what, detail="": "yes", doing=lambda w: None, theirs=lambda p: None, eyes=None); size_ = getattr(b, "FLOOD", 0); b.FLOOD = 1 << 20
+    e = b.Errand({"id": "e" * 16, "words": "x"}, own, h); e.guard = b.Guard(own, {}, os.path.join(top, "endless"), drives=[]); e.cage = b.Cage(); say = lambda command: e._use("run", {"command": command, "why": "x", "minutes": .2})[0]
+    try:
+        begun = time.monotonic(); said = say("while ($true) { 'Yes or no? ' * 100 }" if os.name == "nt" else "while true; do printf 'Yes or no? %.0s' {1..100}; echo; done")
+        want("one that writes without end is ended", (time.monotonic() - begun < 9, "wrote more and more" in said, "took too long" in said, said.count("Yes or no?") > 100), (True, True, False, True))
+        said = say("'done'" if os.name == "nt" else "echo done"); want("one that says a word isn't", ("done" in said, "Ended with 0." in said, "wrote" in said), (True, True, False))
+    finally: b.FLOOD = size_; e.cage.close()
+
+
+def marked_scripts():
+    """A script that one errand has put somewhere is an errand's for the next one, too. One of the owner's own stays theirs. Nothing is really opened."""
+    b = L.brain(); home = os.path.join(top, "marked"); desk = os.path.join(home, "Desktop"); state = os.path.join(home, "state"); os.makedirs(desk); os.makedirs(state); n = [0]; opened = []
+    box = types.SimpleNamespace(lock=threading.RLock(), path=lambda *p: os.path.join(state, *p) + ".json"); at = lambda *p: os.path.join(desk, *p); real = getattr(b.os, "startfile", None); b.os.startfile = opened.append
+    def errand(*steps):
+        n[0] += 1; own = os.path.join(home, "Documents", "Legion", f"e{n[0]}"); os.makedirs(own); asked = []
+        h = types.SimpleNamespace(ask=lambda what, detail="": asked.append(what) or "yes", doing=lambda w: None, theirs=lambda p: None, eyes=None)
+        if hasattr(L.Hooks, "marks"): h.marks = lambda new=None, gone=(): L.Hooks.marks(types.SimpleNamespace(box=box, MOST=L.Hooks.MOST), new, gone)
+        e = b.Errand({"id": "e" * 16, "words": "x"}, own, h); e.guard = b.Guard(own, {"Desktop": desk, "Documents": os.path.join(home, "Documents")}, home, drives=[]); e.cage = b.Cage(); e.guard.hidden = lambda full: False        # on Windows the test itself lies where settings do
+        try: return [e._use(*s) for s in steps], asked
+        finally: e.cage.close()
+    write = lambda p, text="sudo ls": ("write_file", {"file": p, "text": text}); move = lambda p, to, **a: ("move", {"pairs": [{"from": p, "to": to}], **a}); marks = lambda: L.read(box.path("marks"), {}).get("made", {})
+    def put(p, text="sudo ls"):
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p, "w") as f: f.write(text)
+    def held(what, p, right=True):
+        opened.clear(); [(said, no)], asked = errand(("open_on_pc", {"what": p})); want(what + (": held to the rules" if right else ": shown and asked about"), (no, len(asked), len(opened)), (True, 0, 0) if right else (False, 1, 1))
+    try:
+        errand(write(at("a.bat"))); held("one an earlier errand wrote", at("a.bat")); put(at("own.bat"), "sudo ls -l"); held("the owner's own beside it", at("own.bat"), False)
+        errand(move(at("a.bat"), at("b.bat"))); held("renamed by a later one", at("b.bat")); put(at("a.bat"), "sudo make"); held("what the owner puts in its old place", at("a.bat"), False)
+        errand(move(at("b.bat"), at("in", "c.bat"))); errand(move(at("in"), at("out"))); held("in a folder that was moved as a whole", at("out", "c.bat"))
+        errand(move(at("out", "c.bat"), at("d.bat"), copy=True)); held("a copy", at("d.bat")); held("and what was copied", at("out", "c.bat"))
+        os.replace(at("d.bat"), at("e.bat")); held("moved by the owner themselves", at("e.bat")); put(at("out", "c.bat"), "sudo ls -a"); held("changed since, by whomever", at("out", "c.bat"))
+        errand(write("made.bat", "sudo du"), move("made.bat", at("made.bat"))); held("made in an errand's own folder and moved out", at("made.bat")); errand(write(at("words.txt"), "sudo df")); errand(move(at("words.txt"), at("words.bat"))); held("a text that became a script", at("words.bat"))
+        put(at("old", "tool.bat"), "sudo top"); errand(move(at("old"), at("new"))); errand(move(at("new", "tool.bat"), at("tool.bat"))); held("the owner's own, which errands have only moved", at("tool.bat"), False)
+        errand(write("two.bat", "sudo ps"), ("move", {"pairs": [{"from": "two.bat", "to": at("two.bat")}, {"from": "two.bat", "to": at("2", "two.bat")}], "copy": True})); held("copied to two places, the first", at("two.bat")); held("the second", at("2", "two.bat")); want("both stand there with their fingerprint", [v[:2] for k, v in marks().items() if k.endswith("two.bat")], ["7-", "7-"])
+        errand(*(write(f"many/{i}.bat", f"sudo ls {i}") for i in range(205)), move("many", at("many"))); held("one of two hundred in a folder", at("many", "204.bat")); want("they are one mark together", sum("many" in m for m in marks()), 1)
+        def slow(*steps):
+            """The clock runs a second ahead each time it's looked at. Gives how many folders were gone through."""
+            seen, tick, walk = [], [0], os.walk; clock = types.SimpleNamespace(**{k: getattr(time, k) for k in dir(time) if k[0] != "_"})
+            def monotonic(): tick[0] += 1; return time.monotonic() + tick[0]
+            def walks(*a, **k):
+                for w in walk(*a, **k): seen.append(w[0]); yield w
+            clock.monotonic = monotonic
+            with instead(b, "time", clock), instead(b.os, "walk", walks): said = errand(*steps)[0]
+            want("it was moved", [no for _, no in said], [False] * len(said)); return len([w for w in seen if "games" in w])
+        for i in range(60): put(at("games", f"{i:02}", "a.jpg"), "x")
+        errand(write(at("games", "59", "mod.bat"), "sudo ip a")); put(at("games", "59", "mod.bat"), "sudo ip b"); put(at("games", "58", "start.bat"), "sudo ip c")
+        want("a folder of games without end is gone through only as long as there is time", slow(move(at("games"), at("Games 2"))) < 20, True); held("an errand's script far down in it, changed since", at("Games 2", "59", "mod.bat")); held("the owner's own in there", at("Games 2", "58", "start.bat"), False)
+        errand(*(write(f"lots/games/{i}/x.bat", f"sudo ip {i}") for i in range(205)), move("lots", at("lots"))); put(at("lots", "games", "204", "x.bat"), "sudo ip changed"); slow(move(at("lots", "games"), at("games 3"))); held("one in a folder that is marked as a whole", at("games 3", "204", "x.bat"))
+        L.keep(box.path("marks"), {"made": {**marks(), "": "x", "odd": 7, "list": [1]}}); held("with odd entries among them", at("e.bat"))
+        L.keep(box.path("marks"), {"made": {f"x{i}": "" for i in range(2500)}}); errand(write(at("last.bat"))); want("the list doesn't grow without end, and the oldest go", (len(marks()), "x0" in marks()), (2000, False)); held("the newest stays", at("last.bat"))
+        for name, data in (("cut off", '{"made": {"a'), ("something else", "[1, 2]"), ("empty", "")):
+            with open(box.path("marks"), "w") as f: f.write(data)
+            put(at("x.bat")); held(f"the list is {name}, so nobody knows any more", at("x.bat"), False); errand(write(at("y.bat"), "sudo id")); held("a new one begins", at("y.bat"))
+        os.unlink(box.path("marks")); os.makedirs(box.path("marks")); held("nobody can read the list just now", at("x.bat"))
+        put(at("plain.txt")); errand(move(at("plain.txt"), at("moved.txt")), move(at("x.bat"), at("z.bat"))); want("ordinary files still move then, and a script stays where it is", [os.path.exists(at(f)) for f in ("moved.txt", "z.bat", "x.bat")], [True, False, True])
+    finally:
+        if real: b.os.startfile = real
+        else: del b.os.startfile
+
+
+def own_names():
+    """Each name at the top of Legion's programs is given once. A second one would take the place of the first everywhere, without a word."""
+    import ast
+    for at in [os.path.join(here, "..", d, n) for d in ("tools", "legion") for n in sorted(os.listdir(os.path.join(here, "..", d))) if re.fullmatch(r"legion.*\.py|(keep|look|renew)\.py", n)]:
+        with open(at, encoding="utf-8") as f:
+            top_ = ast.parse(f.read()).body
+        names = [n.name for n in top_ if isinstance(n, (ast.FunctionDef, ast.ClassDef))] + [x.id for n in top_ if isinstance(n, ast.Assign) for goal in n.targets for x in ast.walk(goal) if isinstance(x, ast.Name) and isinstance(x.ctx, ast.Store)]
+        want(f"given twice in {os.path.basename(at)}", sorted({n for n in names if names.count(n) > 1}), [])
+    want("a file is what its ending says", [L.kind_of(n) for n in ("a.png", "b.mkv", "c.txt", "d.xyz")], ["picture", "video", "text", "other"])
+
+
+SECRET = ("Holiday Maria", "maria.png", "Maria", "192.0.2.77", "Cafe Guest", "C:\\Users\\", "/home/maria", "maria@example.org", "wire 500", "<b>", "http")
+
+
+@contextlib.contextmanager
+def later(seconds):
+    """Legion's clock, and only that, shows another time."""
+    fake = types.SimpleNamespace(**{n: getattr(time, n) for n in dir(time) if n[0] != "_"}); fake.time = lambda: time.time() + seconds
+    fake.localtime = lambda at=None: time.localtime(fake.time() if at is None else at); fake.strftime = lambda how, at=None: time.strftime(how, at or fake.localtime())
+    with instead(L, "time", fake):
+        yield fake
+
+
+def broken_copy(p, name, why="broken", group="", size=5, folder=False, **more):
+    """A copy that fails, the way the PC hears of it."""
+    d = p.box.desk; j = L.filled(d.JOB, {"id": os.urandom(8).hex(), "name": name, "from": "go:/home/maria/" + name, "to": "thor:/sdcard/Maria", "state": "going", "size": size, "group": group, "kind": "folder" if folder else "file", "made": time.time(), **more})
+    d.jobs[j["id"]] = j; d.change(j, state="failed", ended=time.time(), problem=why, words=""); return j
+
+
+def what_failed():
+    """The list of what didn't work: by day, one line for the same, for as long as was said, and true."""
+    p = PC("what failed", "go", "thor", "app"); get = lambda who="app": p.ask(who, "GET", "/failed")[1]; lines = lambda: [l for d in get()["days"] for l in d["lines"]]
+    def clear():
+        p.box.failed.days.clear(); p.box.desk.jobs.clear(); at = os.path.join(p.at, "failed"); [os.remove(os.path.join(at, n)) for n in os.listdir(at) if n[:2] == "20"]
+    r = get(); want("nothing failed yet", (r["days"], r["left"], r["first"], sorted(r["heard"])), ([], None, True, ["box", "go", "thor"]))
+    j = broken_copy(p, "Holiday Maria.mp4", "full", size=12_000_000_000); l = lines()[0]
+    want("a copy that failed", (l["what"], l["did"], l["do"], l["kind"], l["head"], l["times"], l["copy"], l["new"]), ("“Holiday…ria.mp4” didn't arrive", "“Holiday Maria.mp4”, from your Go to your Thor. There was no room for it on your Thor.", "Make room there, then start it again.", "copy", "thor", 1, j["id"], True))
+    want("with the date and the time on the wall", (l["first"], abs(l["at"] - time.time()) < 60, l["first"] == l["last"], get()["days"][0]["day"] == l["first"][:10], abs(get()["clock"] - time.time()) < 5), (time.strftime("%Y-%m-%dT%H:%M", time.localtime(l["at"])), True, True, True, True))
+    p.ask("app", "POST", f"/look/copy/{j['id']}/again", {}); want("begun again: no button any more, but it did fail", (lines()[0]["copy"], len(lines())), ("", 1)); p.box.desk.change(j, state="failed", problem="full", words="Said by the Thor."); want("failed again: the same line", [(l["times"], l["did"]) for l in lines()], [(2, "“Holiday Maria.mp4”, from your Go to your Thor. Said by the Thor.")])
+    p.box.desk.change(j, state="failed", words="x"); want("told twice counts once", lines()[0]["times"], 2); clear()
+    for i in range(300): broken_copy(p, f"{i}.jpg", group="g" * 16)
+    want("300 that began together are one line, and no button that would start only one of them", [(l["times"], l["what"], l["did"][:45], l["do"], l["copy"]) for l in lines()], [(300, "300 copies didn't arrive", "“0.jpg” and others, from your Go to your Thor", "Copy them once more.", "")]); clear();
+    with instead(L, "FAULTS", None): j = broken_copy(p, "x")
+    want("something in the list itself breaks: the copy still fails as it should", (j["state"], p.ask("go", "GET", f"/look/copy/{j['id']}?after=0")[1].get("state"), lines(), "what didn't work: " in p.log()), ("failed", "failed", [], True)); clear(); j = broken_copy(p, "part", part="x" * 16); want("a piece of something else isn't one of the owner's copies", lines(), []); clear()
+    p.mind.Errand = lambda *_: types.SimpleNamespace(run=lambda: {"ok": False, "problem": "The bank said no to Maria."}, stop=lambda: None)
+    p.ask("app", "POST", "/errand", {"id": "e" * 16, "words": "wire 500 to Maria", "to": ["thor"]}); until(lambda: lines()); want("an errand", [(l["what"], l["did"], l["kind"], l["head"]) for l in lines()], [("An errand came to nothing", "You asked: “wire 500 to Maria”. The bank said no to Maria.", "errand", "box")]); clear()
+    with instead(p.box, "heads", lambda: {}["maria.png"]): status = p.ask("go", "GET", "/heads")[0]
+    want("something in the PC's Legion broke", (status, [(l["what"], l["times"]) for l in lines()], [(l["error"], l["place"][:10]) for d in p.box.failed.days.values() for l in d["lines"].values()]), (500, [("Something in Legion broke", 1)], [("KeyError", "legion.py:")])); clear()
+    say = lambda who, *ls, now=None: p.ask(who, "POST", "/failed", {"now": time.time() if now is None else now, "version": "1.3.0", "lines": list(ls)})[0]; one = {"id": "a" * 16, "kind": "closed", "why": "broke", "at": time.time() - 60, "off": 0, "times": 3, "error": "NullPointerException", "place": "Files.java:12"}
+    want("a device hands its own in, twice, since the answer got lost", (say("app", one), say("app", one), say("app", {**one, "times": 5}), [(l["what"], l["times"], l["head"]) for l in lines()]), (200, 200, 200, [("Legion closed by itself", 5, "thor")])); clear()
+    say("go", {**one, "at": 1000.0, "off": 330}, now=1600.0); l = lines()[0]; want("its clock is wrong: what counts is how long ago it was, by the clock on its wall", (abs(l["at"] - time.time() + 600) < 5, l["first"]), (True, time.strftime("%Y-%m-%dT%H:%M", time.gmtime(l["at"] + 330 * 60)))); clear()
+    for odd in ({"kind": "errand"}, {"why": "Maria"}, {"id": "../../x"}, {"id": 5}, {"at": float("inf")}, {"at": "x"}, {"times": True}, {"times": -1}, {"times": 1 << 40}, {"at": time.time() - 30 * 86400}): say("go", {**one, **odd})
+    want("what makes no sense isn't taken", lines(), []); want("nor from the phone's side", (p.ask("go", "POST", "/failed", {"now": "x", "lines": []})[0], p.ask("go", "POST", "/failed", {})[0]), (400, 400))
+    for i in range(250): p.box.failed.add("go", "other", "broke", place=f"legion.py:{i}", same_=str(i))
+    p.box.failed.add("thor", "other", "broke"); d = get()["days"][0]; want("at most 200 different ones of a device on a day, the rest is counted", (len(d["lines"]), d["beyond"]), (201, 50))
+    before = get()["days"]; p.off(); p.on(); want("all of it is still there after a restart", get()["days"], before); clear()
+    # what the PC finds at its start
+    p.off(); tale = 'Traceback (most recent call last):\n  File "C:\\Users\\Maria\\Legion\\app\\legion.py", line 77, in run\n    x\n  File "C:\\Python\\json.py", line 5, in y\nValueError: Maria\n'
+    with open(os.path.join(p.at, "broke-off.txt"), "w") as f: f.write(f"{tale}{time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(time.time() - 5000))} ended with 1\n\n")
+    os.remove(os.path.join(p.at, "failed", "known.json")); p.on(); want("what broke off before there was this list is old", lines(), []); p.off()
+    with open(os.path.join(p.at, "broke-off.txt"), "a") as f: f.write("".join(f"{t}{time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(time.time() - 3000 + i))} ended with {c}\n\n" for i, (t, c) in enumerate([(tale, 1), (tale, 1), ("", 1), ("", 0xC0000005), ("", 76), ("", 15)])))
+    os.makedirs(os.path.join(p.at, "updates"), exist_ok=True); L.keep(os.path.join(p.at, "updates", "now.json"), {"step": "", "never": [21], "later": 0}); p.on()
+    want("Legion broke off, once it couldn't get at its settings, and a version didn't run; one that was ended by hand isn't meant", sorted((l["what"], l["times"]) for l in lines()), [("Legion closed by itself", 1), ("Legion closed by itself", 2), ("Legion couldn't renew itself", 1), ("Legion couldn't start", 1)]); want("which version", [l["did"][:37] for l in lines() if "renew" in l["what"]], ["The new version 1.2.1 didn't run on yo"[:37]])
+    want("where it broke, without its words", sorted((l["error"], l["place"]) for d in p.box.failed.days.values() for l in d["lines"].values() if l["error"]), [("ValueError", "legion.py:77")]); p.off(); p.on(); want("and only once", len(lines()), 4); p.off()
+    with later(-2200 * 86400): p.on(); p.off()
+    p.on(); want("nor once more after a start with a clock that was years behind", (len(lines()), sum(l["times"] for l in lines())), (4, 5)); clear(); p.off()
+    with open(os.path.join(p.at, "broke-off.txt"), "a") as f: f.write(f"{tale}{time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(time.time() - 900))} ended with 1\n\n")
+    with later(-2200 * 86400): p.on(); p.off()
+    p.on(); want("one that such a start couldn't place is told by the next", [(l["what"], l["times"]) for l in lines()], [("Legion closed by itself", 1)]); p.off(); p.on(); want("once", len(lines()), 1); clear(); p.off()
+    os.makedirs(os.path.join(p.at, "updates", "new")); L.keep(os.path.join(p.at, "updates", "new", "version.json"), {"number": 22}); L.keep(os.path.join(p.at, "updates", "now.json"), {"never": [21], "later": time.time() + 3600})
+    with open(os.path.join(p.at, "broke-off.txt"), "a") as f: f.write(f"{tale}2099-01-01 00:00:00 ended with 1\n\n")
+    p.on(); p.off(); p.on(); want("one that couldn't be put in yet, told once, and nothing from the future", [(l["what"], l["times"]) for l in lines()], [("Legion couldn't renew itself yet", 1)]); clear(); p.off()
+    with open(os.path.join(p.at, "broke-off.txt"), "a") as f: f.write(f"{tale}{time.strftime('%Y-%m-%d %H:%M:%S')} ended with 1\n\n")
+    p.on(); want("what comes after one from the future is told", [l["what"] for l in lines()], ["Legion closed by itself"]); clear()
+    f = p.up("go", "f" * 16, "for the thor.bin", b"x" * 9, "thor"); p.ask("thor", "POST", "/took/" + "f" * 16, {"problem": "full", "short": 9}); l = lines()[0]; want("a file that was sent and finds no room", (l["what"], l["did"], l["do"], l["head"]), ("“for the thor.bin” didn't arrive", "From your Go to your Thor. There was no room for it on your Thor. Once there is, it comes by itself.", "", "thor")); clear()
+    p.box.failed.fetched("it can't be reached"); want("without internet nothing has failed", lines(), []); p.box.failed.fetched("the disk is full"); want("a full disk has", [l["what"] for l in lines()], ["Legion couldn't renew itself"]); clear()
+    # the line
+    ask = lambda back: p.ask("go", "GET", f"/wait?v=1&after=0&quick=1{back}")[0]; ask("")
+    for _ in range(5): ask("&back=1")
+    want("a line that broke five times", lines(), []); ask("&back=1"); want("and once more", [(l["what"], l["head"]) for l in lines()], [("Go and PC lost each other", "go")]); clear(); p.box.failed.torn.clear()
+    for _ in range(9): p.box.failed.ends["go"] = time.monotonic() - 200; ask("&back=1")
+    want("a device that is off or asleep in between is no broken line", lines(), []); clear()
+    # days
+    fake = lambda at, who="go": p.box.failed.add(who, "other", "broke", at=at, same_=str(at)); day = 86400; have = lambda: sorted(p.box.failed.days); off = L.offset(time.time())
+    for i in range(12):
+        with later(i * day): p.box.failed.add("go", "other", "broke", same_=str(i)); p.box.failed.look()
+    want("day by day the oldest goes, today and seven more stay", have(), [L.wall(time.time() + i * day, off)[:10] for i in range(4, 12)]); clear(); p.box.failed.note(cleared=0); p.box.failed.clocks.clear()
+    for i in range(6): fake(time.time() - i * day)
+    with later(400 * day): p.box.failed.look(); p.box.failed.look(); want("a clock that jumps ahead takes one day, not all", len(have()), 5)
+    p.box.failed.look(); want("and nothing more once it's right again", len(have()), 5)
+    with later(20 * day):
+        p.box.failed.look(); want("the PC was off for weeks: one again", len(have()), 5); p.ask("go", "GET", f"/wait?v=1&after=0&quick=1&post=1&clock={int(time.time() + 20 * day)}"); p.box.failed.look(); want("as soon as a device says the same date, all that are too old", len(have()), 0)
+    want("and on the disk, too", [n for n in os.listdir(os.path.join(p.at, "failed")) if n[:2] == "20"], [])
+    # damaged
+    fake(time.time()); p.box.failed.look(); p.off(); name = os.path.join(p.at, "failed", have()[0] + ".json"); what = L.read(name); L.keep(name, {"lines": [*what["lines"], 5, {}, {**what["lines"][0], "id": "x", "why": "Maria"}, {**what["lines"][0], "id": "y", "error": "Maria"}, {**what["lines"][0], "id": "z", "head": "../go"}], "beyond": {"go": "x"}}); p.on(); want("odd ones among them", len(lines()), 1); p.off()
+    for text in ('{"lines": [{', "[]", "7", ""):
+        for n in (name, os.path.join(p.at, "failed", "known.json")):
+            with open(n, "w") as f: f.write(text)
+        p.on(); r = get(); want(f"the list holds {text!r}: a new one begins, and Legion runs", (sum(len(d["lines"]) for d in r["days"]), r["first"]), (0, True)); p.off()
+    p.on(); p.box.left = [5, 7]; want("files that Legion can't pass on any more", get()["left"], {"files": 2, "size": 12, "at": p.at}); full = OSError(L.errno.ENOSPC, "full")
+    def no(*_, **__): raise full
+    with instead(L, "keep", no): fake(time.time()); want("on a full disk it is kept in mind", len(lines()), 1)
+    p.box.failed.look(); clear(); p.off(); shutil.rmtree(os.path.join(p.at, "failed"))
+    with instead(L.os, "makedirs", lambda at, *a, real=os.makedirs, **k: no() if at.endswith("failed") else real(at, *a, **k)): p.on()
+    fake(time.time()); want("there was no room even for its folder: Legion runs all the same", (len(lines()), p.ask("app", "POST", "/failed/letter", {"day": time.strftime("%Y-%m-%d")})[0]), (1, 200)); p.box.failed.look(); want("and once there is, it is written down", [n[:-5] for n in os.listdir(os.path.join(p.at, "failed")) if n[:2] == "20"], have())
+    signs = re.compile("closed|froze|couldn't|didn't|stopped|broke|lost|came to nothing"); f = p.box.failed
+    parts = {"x": 200, "👨\u200d👩\u200d👧\u200d👦": 9, "👍🏽": 30, "🇩🇪": 30, "e\u0301": 40, "🎮": 40, "日": 40, "e" + "\u0301" * 40: 3}; names = ["", "a.mp4", "sixteen lett.mp4", "seventeen let.mp4", "Holiday with the whole family, part two.mp4", *(sign * n for sign, n in parts.items())]          # one sign each, of one part or of many
+    all_ = [f.fit({**f.LINE, "id": "a", "head": head, "kind": kind, "why": why, "first": "2026-12-30T00:12", "last": "2026-12-30T00:12", "times": times, "see": see, "from": "go", "to": "thor", "number": 131, "name": name}) for kind, whys in L.FAULTS.items() for why in whys for head in ("box", "go", "thor") for see in ("", *L.THE) for times in (1, 9, (1 << 30) - 1) for name in names]; units = lambda t: len(t.encode("utf-16-le")) // 2          # as the app counts
+    want("what it was is never longer than 32 letters, whatever the name is", sorted({w for l in all_ if units(w := f.words(l)[0]) > 32}), []); want("and says what happened", sorted({w for l in all_ if not signs.search(w := f.words(l)[0])}), []); want("nothing left open in any of them", sorted({w for l in all_ for w in f.words(l) if re.search(r"[{}]|  |^ | $|\. ?\.", w)}), [])
+    one = lambda kind, why, **more: f.words(next(l for l in all_ if (l["kind"], l["why"]) == (kind, why) and all(l[k] == v for k, v in {"times": 1, "name": "", **more}.items())))
+    want("whose screen, whose sound, whose line", [one("sight", "broken", see="box")[0], one("sight", "unreached", see="phone")[0], one("sight", "engine", see="")[0], one("sound", "broken", see="box")[0], one("sound", "device", see="")[0], one("line", "tears", head="thor")[0]], ["The PC's screen stopped", "The phone's screen didn't come", "Another screen didn't come", "The PC's sound broke off", "The sound broke off", "Thor and PC lost each other"])
+    want("no sign is cut in two", [ascii(w) for sign in parts if not re.fullmatch(f"“({sign})*…({sign})*” didn't arrive", w := one("copy", "broken", name=sign * parts[sign])[0])], []); want("16 letters fit, 17 don't", [one("copy", "broken", name=n)[0] for n in names[2:4]], ["“sixteen lett.mp4” didn't arrive", "“seventee…let.mp4” didn't arrive"])
+    most = {**next(l for l in all_ if l["kind"] == "copy" and l["name"]), "of": "a b", "times": (1 << 30) - 1}; want("nor with as many as there can be", (f.words(most)[0], units(f.words(most)[0]) <= 32), ("1073741823 copies didn't arrive", True))
+    want("a long name keeps its beginning and its ending, and stands below it whole", one("copy", "broken", name="Holiday with the whole family, part two.mp4")[:2], ("“Holiday…two.mp4” didn't arrive", "“Holiday with the whole family, part two.mp4”, from your Go to your Thor. It broke off on the way."))
+    want("the letter has words for each of them", {k: set(v) for k, v in L.FAULTS.items()}, {k: set(v) for k, v in L.PLAIN.items()}); p.off()
+
+
+def the_letter():
+    """What goes to the one who mends Legion: only what the owner has read, only once, only Legion's own words. It really arrives, and the answer is only ever a text."""
+    p = PC("letter", "go", "thor", "app"); post = lambda what, who="app", **b: p.ask(who, "POST", "/failed/" + what, b); get = lambda: p.ask("app", "GET", "/failed")[1]; today = lambda: get()["days"][0]; day = time.strftime("%Y-%m-%d"); wait = lambda more="&post=1": p.ask("go", "GET", f"/wait?v=1&after=0&quick=1{more}")[1].get("post"); at = os.path.join(p.at, "failed")
+    want("no letter has gone", (post("letter", day=day, sent=True)[0], post("letter", day=day, sent=True)[1]["problem"], post("letter", day="../x", sent=True)[0]), (404, "nothing", 400)); want("nothing to send", (post("letter", day=day)[0], post("letter", day="../x")[0], post("letter")[0], post("send", day=day, seal="x")[0]), (404, 400, 400, 409))
+    for name, why in (("Holiday Maria.mp4", "full"), ("maria.png", "gone"), ("Cafe Guest 192.0.2.77", "broken"), ("<b>http maria@example.org.maria", "Maria")): broken_copy(p, name, why, size=12_000_000_000)
+    broken_copy(p, "Maria", "broken", folder=True, files=312); p.mind.Errand = lambda *_: types.SimpleNamespace(run=lambda: {"ok": False, "problem": "The bank said no to Maria, maria@example.org."}, stop=lambda: None); p.ask("app", "POST", "/errand", {"id": "e" * 16, "words": "wire 500 to Maria", "to": ["thor"]}); until(lambda: today()["letter"]["new"] == 6)
+    with instead(p.box, "heads", lambda: {}["maria.png"]): p.ask("go", "GET", "/heads")
+    odd = {"id": "0" * 16, "kind": "closed", "why": "broke", "at": time.time(), "off": L.offset(time.time()), "times": 1, "error": "Maria", "place": "Maria.java:x", "see": "Cafe Guest", "name": "Maria", "words": "Maria"}
+    p.ask("app", "POST", "/failed", {"now": time.time(), "version": "Maria", "lines": [odd, {**odd, "id": "1" * 16, "kind": "sight", "why": "broken"}, {**odd, "id": "2" * 16, "kind": "copy", "why": "broken"}, {**odd, "id": "3" * 16, "error": "NullPointerException", "place": "Files.java:12", "times": 4}, {**odd, "id": "Maria" * 4}]})
+    p.ask("app", "POST", "/failed", {"now": time.time(), "version": "1.3.0", "lines": []}); r = post("letter", day=day)[1]; words = r["words"]; want("the letter", (r["lines"], len(r["seal"]), today()["letter"]["state"], get()["first"], os.listdir(at) == [n for n in os.listdir(at) if "letter" not in n]), (11, 32, "", True, True))
+    want("no name of a file, a person or a network, no address", [s for s in SECRET if s.casefold() in words.casefold()], []); want("while the owner's own list has them", all(s in json.dumps(get()) for s in ("Holiday Maria", "Cafe Guest")), True)
+    line = lambda part: next((re.sub(r"\d+:\d\d\u00a0[AP]M", "TIME", l.split(". ", 1)[1]) for l in words.splitlines() if part in l), None)
+    want("what is in it", [line(s) for s in ("video", "folder", "errand", "NullPointer", "picture of")], ["On the Thor, once, at TIME. A copy failed: no room. It was a video, 12 GB, from the Go to the Thor.", "On the Thor, once, at TIME. A copy failed: it broke off on the way. It was a folder with 312 files, 5 bytes, from the Go to the Thor.", "On the PC, once, at TIME. An errand failed: it wasn't possible.", "On the Thor, 4 times, at TIME. Legion closed by itself: something in it broke. [NullPointerException at Files.java:12]", "On the Thor, once, at TIME. The picture of another screen ended: the line broke."])
+    at_ = lambda first, last, times, head="thor": p.box.failed.line(1, {**p.box.failed.LINE, "head": head, "kind": "other", "why": "broke", "first": f"2026-12-30T{first}", "last": f"2026-12-30T{last}", "times": times}).split(". ")[1].replace("\u00a0", "_")
+    want("each thing names its device, how often and when: midnight, noon, one digit", [at_("00:12", "00:32", 12), at_("00:41", "00:41", 1, "go"), at_("09:05", "12:00", 2), at_("12:59", "23:59", 3, "box"), at_("13:07", "13:07", 5)],
+         ["On the Thor, 12 times, from 12:12_AM to 12:32_AM", "On the Go, once, at 12:41_AM", "On the Thor, 2 times, from 9:05_AM to 12:00_PM", "On the PC, 3 times, from 12:59_PM to 11:59_PM", "On the Thor, 5 times, at 1:07_PM"])
+    want("where the PC's own broke, and with which version", (bool(re.search(r"On the PC, once, at [\d:]+\u00a0[AP]M\. Something in Legion broke, the rest went on\. \[KeyError at legion\.py:\d+\]", words)), words.splitlines()[:3]), (True, [f"What didn't work on {time.strftime('%B')} {time.localtime().tm_mday}", "Legion 1.3.0 on the Thor", ""]))
+    says = lambda who, v: p.ask(who, "GET", f"/wait?v=1&after=0&quick=1&version={v}"); top_ = lambda: post("letter", day=day)[1]["words"].splitlines()[1:3]; says("go", "1.3.1"); says("app", "1.4.0"); says("go", "Maria"); says("app", "1.2.3.4.5")
+    with instead(p.box, "renew", types.SimpleNamespace(number=30, about=lambda: {"number": 30})): want("each device tells which version runs there, the PC knows its own", top_(), ["Legion 1.3.0 on the PC, 1.3.1 on the Go, 1.4.0 on the Thor", ""])
+    p.off(); p.on(); want("kept over a restart", top_()[0], "Legion 1.3.1 on the Go, 1.4.0 on the Thor"); says("app", "1.3.0")
+    with instead(p.box.failed, "known", {**p.box.failed.known, "versions": {}}): want("nobody has told one: then without that line", top_()[0], "")
+    words = (r := post("letter", day=day)[1])["words"]
+    p.off(); p.on(); want("the first one has to be read here before it goes, also after a restart", post("send", day=day, seal=r["seal"])[0], 409); want("another seal is none", (post("letter", day=day)[1]["words"] == words, post("send", day=day, seal="x" * 32)[1]["problem"]), (True, "changed"))
+    with instead(L, "keep", lambda *_, **__: (_ for _ in ()).throw(OSError(L.errno.ENOSPC, "full"))): full = post("send", day=day, seal=r["seal"])[0]
+    want("on a full disk it isn't said to be sent", (full, today()["letter"]["state"], today()["letter"]["new"], get()["first"]), (507, "", 11, True))
+    p.ask("app", "POST", "/failed", {"now": time.time(), "lines": [{**odd, "id": "3" * 16, "error": "NullPointerException", "place": "Files.java:12", "times": 9}]}); broken_copy(p, "new one.txt")
+    both = []; ts = [threading.Thread(target=lambda: both.append(post("send", day=day, seal=r["seal"]))) for _ in range(4)]; [t.start() for t in ts]; [t.join() for t in ts]
+    want("pressed four times, with a line that counted on and a new one: it goes once, as it was read", (both, [n for n in os.listdir(at) if n.startswith(day + "-")], L.read(os.path.join(at, day + "-1.json"))["words"] == words), ([(200, {"state": "waits"})] * 4, [day + "-1.json"], True)); l = today()["letter"]; want("the new one is left for the next", (l["state"], l["lines"], l["new"], get()["first"]), ("waits", 11, 1, False))
+    p.off(); p.on(); want("a Go that knows no letters isn't given one", wait(""), None); want("and a second letter says so", (post("letter", day=day)[1]["lines"], post("send", day=day, seal=post("letter", day=day)[1]["seal"])[1]["problem"]), (1, "old")); got = wait(); want("it goes by itself as soon as the Go asks, also after a restart", [(l["id"], l["words"] == words) for l in got], [(day + "-1", True)]); want("not over and over while the Go can't put it down", (wait(), today()["letter"]["state"]), (None, "waits"))
+    p.box.failed.drafts.clear(); r = post("letter", day=day, sent=True); want("the one that went can be read while there is something new, just as it went, and is no draft", (r[0], r[1]["words"] == words, r[1].get("state"), r[1]["lines"], "seal" in r[1], day in p.box.failed.drafts), (200, True, "waits", 11, False, False)); want("asking for it sends nothing", (wait(), today()["letter"]["new"], len(p.box.failed.letters)), (None, 1, 1))
+    want("only the Go says it's there", (post("post", there=[day + "-1"])[0], today()["letter"]["state"]), (404, "waits")); post("post", "go", there=[day + "-1", 7, "x"]); want("it's there", today()["letter"]["state"], "there")
+    post("post", "go", answer={"id": day + "-1", "when": time.time() + 9e9, "words": "Mended.\x00\u202e <a href='http://x'>\n" + "y" * 5000}); a = today()["letter"]["answer"]; want("the answer is a text, not too long, not from the future", (a["words"][:32], len(a["words"]), a["when"] <= time.time(), today()["letter"]["state"]), ("Mended. <a href='http://x'>\nyyyy", 2000, True, "answered"))
+    for odd in ({"id": day + "-9", "words": "x"}, {"id": 5, "words": "x"}, {"words": "x"}, {"id": day + "-1"}, {"id": day + "-1", "words": ["x"]}, []): post("post", "go", answer=odd)
+    want("odd answers change nothing", today()["letter"]["answer"], a); s = post("letter", day=day)[1]; want("a later one can go without a stop in between", post("send", day=day, seal=s["seal"]), (200, {"state": "waits"})); l = today()["letter"]; want("the answer to the first still stands there", (l["state"], l["answer"] == a, l["new"]), ("waits", True, 0))
+    want("all is sent: the last one can still be read", [(r["words"] == s["words"], r["sent"], r["lines"], r.get("state")) for r in (post("letter", day=day)[1], post("letter", day=day, sent=True)[1])], [(True, True, 1, "waits")] * 2)
+    p.box.failed.add("go", "other", "broke", at=time.time() - 86400); before = time.strftime("%Y-%m-%d", time.localtime(time.time() - 86400)); p.box.failed.look()
+    old = {"id": before + "-1", "day": before, "n": 1, "when": 5, "words": "What didn't work in Legion on Monday, January 5, 2026: 1 line.\nVersion on the PC: 1.3.0.\n\n1. Thor, 12:05 AM. ...", "seal": "x", "lines": 1, "state": "there", "answer": None}; L.keep(os.path.join(at, old["id"] + ".json"), old); p.off(); p.on()
+    want("one from an older version is read just as it went", post("letter", day=old["day"], sent=True)[1].get("words"), old["words"])
+    with later(9 * 86400): p.box.failed.note(cleared=0); p.ask("go", "GET", f"/wait?v=1&after=0&quick=1&post=1&clock={int(time.time() + 9 * 86400)}"); p.box.failed.given.clear(); p.box.failed.look(); want("the day is over: the letter that waits stays, the other goes with it", (sorted(p.box.failed.letters), len(p.box.failed.days)), ([day + "-2"], 0))
+    want("and still goes", [l["id"] for l in wait()], [day + "-2"]); p.box.unpair("go", True); broken_copy(p, "x"); want("no Go, no letter", post("send", day=day, seal=post("letter", day=day)[1]["seal"])[1]["problem"], "nobody"); p.off()
+
+
+def load(name):
+    """One of Legion's other parts."""
+    made = importlib.util.spec_from_file_location(os.path.basename(name)[:-3], os.path.join(here, name)); part = importlib.util.module_from_spec(made); made.loader.exec_module(part)
+    return part
+
+
+def time_of_day():
+    """Wherever the owner reads a time it's 9:14 AM, 12:12 AM, 2:20 PM, and AM never stands alone on the next line."""
+    at = lambda h, m: time.mktime((2026, 12, 30, h, m, 0, 0, 0, -1)); times = ((0, 5), (0, 12), (9, 14), (11, 59), (12, 0), (12, 41), (14, 20), (23, 59)); right = ["12:05 AM", "12:12 AM", "9:14 AM", "11:59 AM", "12:00 PM", "12:41 PM", "2:20 PM", "11:59 PM"]; hard = [t.replace(" ", "\u00a0") for t in right]
+    want("midnight, noon, one digit", [L.oclock(time.localtime(at(*t))) for t in times], hard)
+    e = {"by": "app", "name": "a.txt", "files": 1, "state": "done", "from": "go", "to": "thor"}; want("a line of what passed through", [L.said({**e, "time": at(*t)}, at(12, 0)) for t in times], [f"a.txt, copied from your Go to your Thor, today {t}" for t in hard])
+    b = load("../tools/legion_brain.py"); now = time.time(); want("until when Claude's plan is used up", b.clock(now), L.oclock(time.localtime(now)))
+    d = load("../tools/legion_door.py"); told = [{**e, "time": at(*t), "n": n} for n, t in enumerate(times)]; door = types.SimpleNamespace(L=L, text=(-1e9, b""), look=types.SimpleNamespace(ledger=lambda **_: {"late": 0, "says": "", "entries": told, "more": False}))
+    want("the whole list in the Go's file manager, the names under each other", [l[:12] for l in d.Door.list_txt(door).decode().split("\n") if "a.txt" in l], [f"  {t:>8}  " for t in hard])
+    T = load("../legion/look.py"); T.time = types.SimpleNamespace(**{**vars(time), "time": lambda: at(23, 59)})
+    try:
+        want("the window: a column", [T.when(at(*t)) for t in times], right); want("with the day", T.App.full_time(None, at(0, 12)), "Today, 12:12 AM")
+        long = [T.folded(f"{'x' * n} this happened today {t}. And more of it", w) for t in ("9:14 AM", "2:20\u00a0PM") for n in range(20) for w in range(12, 40)]; want("wherever a line is broken, AM and PM stay with their time", [l for lines in long for l in lines if re.match(r"\s*[AP]M", l) or "\u00a0" in l], [])
+        window = type("Window", (), {**{k: getattr(T.App, k) for k in ("booking", "rule", "middle")}, "spot": lambda *_: None})()
+        for w in (40, 80, 120):
+            window.screen, window.body, window.book = T.Screen(w, 16), (1, 13), {"rows": [{**e, "time": at(*t), "size": 5} for t in times], "cursor": 0, "top": 0, "head": 0, "way": 0, "kind": 0, "words": "", "late": 0, "says": "", "loading": 0, "trouble": None}; window.booking()
+            want(f"its list, {w} wide: the signs and the names under each other", ["".join(c[0] for c in r)[1:17] for r in window.screen.rows[4:12]], [f"{t:>8} {T.SIGN.get(T.kind('a.txt'), T.DOT)} a.txt" for t in right])
+    finally:
+        T.time = time
+
+
+def handed_in():
+    """The Go's side: what didn't work there reaches the PC, the letter lies in its box, and the answer comes back."""
+    p = PC("handed in", "go"); at = os.path.join(top, "handed in go"); box = os.path.join(at, "letterbox"); os.makedirs(at); L.keep(os.path.join(at, "settings.json"), {"head": "go", "key": p.keys["go"], "box": f"127.0.0.1:{p.box.port}"}); L.KNOWN.clear(); me = L.Head(at); day = time.strftime("%Y-%m-%d"); lines = lambda: [(l["what"], l["times"], l["head"]) for d in p.box.failed.all()["days"] for l in d["lines"]]
+    def slip():
+        try: {}["Maria"]
+        except KeyError as problem: me.slips.broke(problem)
+    slip(); slip(); me = L.Head(at); slip(); want("it is written down there, without the words of the error", (os.path.exists(os.path.join(at, "failed.json")), "Maria" in open(os.path.join(at, "failed.json")).read(), [l["times"] for l in me.slips.owed()]), (True, False, [3])); port = p.box.port; asked = []; real = me.ask; me.ask = lambda *a, **k: asked.append(a[1]) or real(*a, **k); me.known["of"] = p.box.of
+    me.hand(); want("and handed in", lines(), [("Something in Legion broke", 3, "go")]); me.hand(); want("not twice", asked, ["/failed"]); slip(); me.hand(); want("happened again", lines(), [("Something in Legion broke", 4, "go")])
+    def older(*a, **k): asked.append(a[1]); raise L.No(404, "nothing")
+    slip(); asked.clear(); me.ask = older; me.hand(); me.hand(); want("an older PC is asked once, and it waits here", (asked, len(me.slips.owed())), (["/failed"], 1)); me.known["of"] = "a new one"; me.ask = real; me.hand(); want("until the PC knows it", (lines()[0][1], me.slips.owed()), (5, []))
+    def busy(*a, **k): raise L.No(503, "held")
+    slip(); me.ask = busy; me.hand(); me.ask = real; me.hand(); want("a PC that was only busy is asked again", (lines()[0][1], me.slips.owed()), (6, []))
+    with later(3 * 86400): me.slips.told([]); want("old ones that were handed in go", me.slips.lines, [])
+    for text in ('[{"id": 5}, 7]', "{", '{"a": 1}'):
+        with open(os.path.join(at, "failed.json"), "w") as f: f.write(text)
+        want(f"its list holds {text}: a new one begins", L.Head(at).slips.lines, [])
+    seal = p.box.failed.letter(day)["seal"]; p.box.failed.send(day, seal); news = lambda: me.ask("GET", "/wait?v=1&after=0&quick=1&post=1"); r = news(); me.letters(r); name = os.path.join(box, day + "-1.json"); words = p.box.failed.letters[day + "-1"]["words"]
+    want("the letter lies in the box, whole, and nothing else", (os.listdir(box), L.read(name)["words"] == words, sorted(L.read(name)), p.box.failed.letters[day + "-1"]["state"]), ([day + "-1.json"], True, ["day", "id", "n", "when", "words"], "there"))
+    with open(name, "w") as f: f.write("{}")
+    me.letters(r); want("given twice, it isn't written over", open(name).read(), "{}"); me.letters({"post": [{"id": "../../x", "words": "x"}, {"id": day + "-2"}, 5]}); want("an odd one isn't written", os.listdir(box), [day + "-1.json"]); a = name[:-5] + ".answer.json"
+    for text in ('{"when": 5, "wor', "[]", "7"):
+        with open(a, "w") as f: f.write(text)
+        me.letters({}); want(f"an answer that isn't one, {text}", (p.box.failed.letters[day + "-1"]["state"], os.listdir(box)), ("there", [day + "-1.answer.json", day + "-1.json"]))
+    L.keep(a, {"when": 5, "words": "Mended in 1.3.1."}); me.letters({}); want("the answer comes back", p.box.failed.letters[day + "-1"]["answer"], {"when": 5, "words": "Mended in 1.3.1."}); asked.clear(); me.ask = lambda *b, **k: asked.append(b[1]) or real(*b, **k); me.letters({}); L.Head(at); want("once", asked, []); time.sleep(.02)
+    L.keep(a, {"when": 6, "words": "And tested."}); me.letters({}); want("a new one takes its place", p.box.failed.letters[day + "-1"]["answer"]["words"], "And tested.")
+    L.keep(a, {"when": 7, "words": "Out now."}); me.ask, posted = real, p.box.failed.posted; new = {"post": [{"id": day + "-3", "words": "x"}]}
+    def full(body): raise OSError(errno.ENOSPC, "no room")
+    def tries(do):
+        try: do(); return "right"
+        except L.No as n: return str(n.status)
+    p.box.failed.posted = full; want("the PC's disk is full: that's no broken line", tries(lambda: me.letters(new)), "right"); p.box.failed.posted = posted; me.letters({}); want("and the answer goes in when there's room", p.box.failed.letters[day + "-1"]["answer"]["words"], "Out now.")
+    def out(*a, **k): raise L.No(401, "who")
+    me.ask = out; want("one that isn't linked any more hears of it", tries(lambda: me.letters(new)), "401"); p.off()
+
+
 def plain_facts():
     """What a device says about a piece is passed on if it is what it should be: three numbers and a version."""
     p = PC("facts", "go", "thor"); says = [""]; p.serve("go", Film(b"abc", lambda first, asked, b: (b, says[0])))
@@ -797,7 +1098,7 @@ def shorter():
 
 
 begun = time.monotonic()
-for test in (one_name, held_open, once, odd_pieces, other_size, delivered, wrong_clock, room_for_all, says_why, odd_entries, damaged, there_again, odd_lists, still_the_same, odd_numbers, always_heard, whole_questions, still_written, plain_facts, settings, updated, missing, big_ones, own_dates, shorter):
+for test in (one_name, held_open, once, odd_pieces, other_size, delivered, wrong_clock, room_for_all, says_why, odd_entries, damaged, there_again, odd_lists, still_the_same, odd_numbers, always_heard, whole_questions, still_written, stopped_then_again, endless_words, marked_scripts, own_names, what_failed, the_letter, time_of_day, handed_in, plain_facts, settings, updated, missing, big_ones, own_dates, shorter):
     if not [o for o in only if o[0] != "-"] or test.__name__ in only:
         try:
             test()

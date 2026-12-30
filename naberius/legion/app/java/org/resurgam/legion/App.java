@@ -1,10 +1,23 @@
 package org.resurgam.legion;
 
 import android.app.Application;
+import android.content.Context;
+
+import java.io.File;
 
 /** Holds the one shell that both screens share. */
 public final class App extends Application {
     private Droid droid;
+
+    @Override public void onCreate() {
+        super.onCreate();
+        if (getPackageName().equals(getProcessName())) Slips.watch(broke(this));       // not where Hold lives: nobody sees that end
+    }
+
+    /** Where it's noted what has ended the app. */
+    static File broke(Context c) {
+        return new File(c.getNoBackupFilesDir(), "broke.txt");
+    }
 
     /** Made when something first needs it: for handing out a file (Give) it isn't. */
     synchronized Droid droid() {

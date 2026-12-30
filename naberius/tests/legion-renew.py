@@ -160,6 +160,7 @@ class Box:
     """As much of the box as renew.py sees."""
     def __init__(self, at):
         self.at, self.said, self.news, self.left, self.idle, self.bye = at, [], 0, None, True, threading.Event()
+        self.listed = []; self.failed = types.SimpleNamespace(fetched=lambda words: LIST.fetched(types.SimpleNamespace(add=lambda *line: self.listed.append(line)), words))          # the list of what didn't work
 
     def log(self, words): self.said.append(words)
     def free(self): return self.idle
@@ -213,12 +214,14 @@ os.truncate(f"{p.state}/updates/Legion-2.apk", 5); want("an app that lost its en
 want("nothing was put in without the keeper", tree(p.app) == one)
 
 
+LIST = load("listing", f"{place(one)[0]}/legion.py").Failed
 def refused(name, words, before=None, p=None, **settings):
-    p = p or pc(**settings); old = tree(p.app); had = p.new()
+    p = p or pc(**settings); old = tree(p.app); had = p.new(); p.box.listed.clear()
     if before:
         before(p)
     got = p.r.look()
     want(name, (got, tree(p.app) == old, p.new() == had, p.r.ready() == (had is not None and 2), words in " ".join(p.box.said), len(p.box.said)), (None, True, True, True, True, 1))
+    want(name + ": what the owner's list says of it", p.box.listed, [] if words in ("can't be reached", "older") else [("box", "update", "full" if words in ("disk is full", "OSError") else "odd")])
     return p
 
 
@@ -231,7 +234,7 @@ publish(two, 2, APK); put(f"{repo}/latest", b""); refused("an empty list", "isn'
 publish(two, 2, APK); put(f"{repo}/2/pc/legion.py", two["legion.py"].replace(b"HOLD = 50", b"HOLD = 51")); refused("a changed file", "isn't what was signed")
 publish(two, 2, APK); put(f"{repo}/2/pc/legion.py", one["legion.py"]); refused("files of two signed versions mixed", "isn't what was signed")
 publish(two, 2, APK); put(f"{repo}/2/pc/page.html", two["page.html"] + b"x" * 99); refused("a file that is longer", "larger than it should be")
-publish(two, 2, APK); Repo.half = "keep.py"; refused("half a file", "Nothing was touched"); Repo.half = "latest"; refused("half a list", "Nothing was touched"); Repo.half = ""
+publish(two, 2, APK); Repo.half = "keep.py"; refused("half a file", "can't be reached"); Repo.half = "latest"; refused("half a list", "can't be reached"); Repo.half = ""
 publish(two, 2, APK); Repo.gone = True; refused("nobody there", "can't be reached"); Repo.gone = False
 publish(files(3), 3); refused("an old one that was signed once", "older", p=pc(files(4))); publish(two, 2, APK)
 p = pc(); p.r.look(); publish(files(1), 1); p.box.said.clear(); refused("older than what was fetched", "older", p=p)
@@ -439,7 +442,7 @@ def rounds(ends, settings, trial, hello=lambda n: {}, aside=None, keys=None):
     """Legion ends with these, one after the other. (the pauses between, which version is there, step, never)"""
     global app, state
     n = f"import os, sys; at = __file__ + '.n'; n = os.path.getsize(at) if os.path.exists(at) else 0; open(at, 'a').write('x'); sys.exit({ends!r}[n])\n".encode()
-    app, state = fetched({**one, "legion.py": n}, {**two, "legion.py": n}); M, s = fresh(app, state); waited = []
+    app, state = fetched({**one, "legion.py": n}, {**two, "legion.py": n}); M, s = fresh(app, state); s.pause, s.steady, waited = .05, 2, []          # a busy PC takes a moment to start a program
     if settings is not None: put(f"{state}/settings.json", settings)
     if aside is not None: put(f"{state}/settings.json.broken", aside)
     if keys is not None: put(f"{state}/keys.json", keys)

@@ -15,7 +15,7 @@ save() {
 restore() {
     local file pick more="" items=()
     while read -r file; do
-        items+=("${file}" "$(date -r "${file}" '+%A %d %B, %H:%M')  ($(size "${file}"))")
+        items+=("${file}" "$(date -r "${file}" '+%A, %B %-d, %-I:%M %p')  ($(size "${file}"))")
     done < <("${LIB}/save-spot" list)
     (( ${#items[@]} )) || { ask --msgbox "There are no saves yet."; return; }
     pick="$(ask --menu "Which one do you want back?" "${items[@]}")" || return

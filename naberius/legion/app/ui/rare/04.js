@@ -2,12 +2,13 @@
 // Both screens play by one table of times: the claw that touches the glass below, and the eyes above that follow it.
 import {MAT as M, Sheet, grain} from "../paint.js"
 import {CX, GY, LIE, UNDER, ROOST, draw} from "../scene.js"
-import {GROUPS} from "../candles.js"
+import {GROUPS, shadows} from "../candles.js"
 import {ease, lerp} from "../play.js"
 import {Life, set} from "../room-life.js"
 import * as E from "../errand.js"
 import * as A from "../away.js"
 import {reads, stone} from "./names.js"
+import {stone as slab} from "./ways.js"
 import {FH, FINGERS, FW, aside, finger, fronts, lights, shine, tiny} from "./04-a.js"
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), R = Math.round, q = (v, n) => Math.round(v * n) / n, W = 248, H = 216, out = k => 1 - (1 - clamp(k)) ** 2, into = k => clamp(k) ** 2, both = k => ease.both(clamp(k)), line = k => clamp(k), dice = a => () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 }
 export const TIMES = {goes: 6, left: 112, right: 126, lift: 144, slip: 156, crack: 172, up: 216, open: 246, knocks: [304, 326, 333, 360], takes: 384, ear: 400, back: 512, sees: 526, bored: 646, shut: 668, over: 681, thud: 690, peek: 724, shuts: 776, dark: 783, opens: 812, turns: 822, flat: 837, taps: [874, 914], end: 942}
@@ -28,6 +29,7 @@ const MID = [[T.crack, -170, 104, 1, 0, 0, 0, 0], [182, -104, 94, 1, 0, 0, 0, 0,
 // The other two: how far they've come in, how high, how much of him is ear, his lids, his jaw, how he holds his head, how near, where he looks
 const LEFT = [[230, -150, 26, 0, .5, 0, 0, 0, 0], [250, 0, 0, 0, .5, 0, 0, 0, 0, out], [270, 0, 0, 0, .5, 0, 0, 0, 0], [T.knocks[0], 0, 0, 0, .5, 0, 0, 0, 0], [T.knocks[0] + 2, 0, -3, 0, 0, 0, -4, 0, 0, out], [T.takes, 0, 0, 0, 0, 0, -4, 0, 0], [T.ear, 0, 0, 1, .5, 0, 0, 0, 0], [T.back, 0, 0, 1, .5, 0, 0, 0, 0], [T.sees, 0, 0, 0, .5, 0, 0, 0, 0], [530, 0, 0, 0, .5, 0, 0, 0, 0], [536, 0, -2, 0, 1, .12, -4, 0, 0], [548, 0, -8, 0, 1, .9, -14, 0, 0], [560, 0, -9, 0, 1, 1, -16, 0, 0], [565, 0, 2, 0, 1, 0, 0, 0, 0, into], [569, 0, 0, 0, 1, .15, 0, 0, 0], [574, 0, 0, 0, .75, 0, 0, 0, 0], [1e4, 0, 3, 0, .75, 0, 4, 0, 0]]
 const RIGHT = [[234, -150, 26, 0, 0, 0, 0, 0, 0], [253, 0, 0, 0, 0, 0, 0, 0, 0, out], [262, 0, 0, 0, 0, 0, 0, .6, 0], [T.knocks[0], 6, 2, 0, 0, 0, 4, 1, 2], [T.takes, 6, 2, 0, 0, 0, 4, 1, 2], [T.ear, -330, 0, 0, 0, 0, 0, 0, 0], [T.back, -330, 0, 0, 0, 0, 0, 0, 0], [T.sees, 0, 0, 0, 0, 0, 0, 0, 0], [596, 0, 0, 0, .25, 0, 0, 0, 0], [603, 0, -2, 0, 1, .12, -4, 0, 0], [615, 0, -8, 0, 1, .9, -14, 0, 0], [627, 0, -9, 0, 1, 1, -16, 0, 0], [632, 0, 2, 0, 1, 0, 0, 0, 0, into], [636, 0, 0, 0, 1, .15, 0, 0, 0], [642, 0, 0, 0, .5, 0, 0, 0, 0], [1e4, 0, 2, 0, .5, 0, 2, 0, 0]]
+const STARTLES = T.knocks[3] - 4, BLINKS = 372
 const shuts = (n, when) => when.some(t => n >= t && n < t + 3)          // a blink
 const ears = n => { for (const k of T.knocks) if (n >= k && n < k + 7) return n < k + 2 ? 1 : n < k + 5 ? .5 : 0; return 0 }
 // His own three, at the slit: x, where each looks from when on, when it blinks
@@ -50,9 +52,12 @@ export class Above {
     if (n >= T.peek - 1) { for (const [x, looks, blink] of PEEPS) { let l = 0; for (const [t, v] of looks) if (n >= t) l = v; const o = {x, y: 214, z: 3, near: .1, lid: shuts(n, [blink]) ? 1 : x === 192 ? .3 : 0, k: .6, look: [l, 0]}; list.push(["p" + JSON.stringify(o), () => fronts(o), 0, R(16 * (1 - out((n - T.peek - 3) / 12)))]) } return list }
     const breath = v => R(1.2 * Math.sin(n * .12 + v)), k = n < T.up + 6 ? .5 : 1
     for (const [d, L, v] of [[-1, LEFT, 0], [1, RIGHT, 2]]) { const [dx, dy, e, lid, jaw, tip, near, look] = at(L, n); if (Math.abs(dx) > 149 || n < 230) continue; const g = q(e, 8), o = {d, x: R(lerp(26, 225, g)), y: R(lerp(128, 252, g)), z: q(lerp(3.3, 6.4, g), 10), lid: shuts(n, d < 0 ? [290, 380] : [262, 284, 318, 346, 552]) ? 1 : q(lid, 4), jaw: q(jaw, 8), tip: R(tip / 2) * 2, near: q(near, 4), k, ear: g > .9 ? this.pricks(n) : ears(n - (d > 0 ? 1 : 2)) * -.6, look: [-R(look), look > 1 ? 1 : 0]}; list.push([(d < 0 ? "l" : "r") + JSON.stringify(o), () => aside(o), d < 0 ? dx + where(n) * g : -dx, dy + breath(v), g ? {y: lerp(FH + 50, 96, g), x: 190, z: lerp(96, 120, g)} : undefined]) }
-    const [dx, dy, near, lid, jaw, lx, ly] = at(MID, n); if (dx < 250) { const o = {near: q(near, 10), lid: shuts(n, [266, 300, 372, 540, 652]) ? 1 : q(lid, 5), jaw: q(jaw, 10), k, look: [R(lx), R(ly)], sniff: n < T.up && [185, 191, 201, 207, 217].some(t => n >= t - 1 && n < t + 2) ? 1 : 0, ear: ears(n)}, slit = n < T.up + 2, m = [(slit ? "s" : "m") + JSON.stringify(o), () => fronts(o), dx, dy + breath(1), slit ? {y: 190, z: 46, far: 90} : undefined]; if (n > T.takes - 1 && n < T.sees) list.unshift(m); else list.push(m) }
+    const [dx, dy, near, lid, jaw, lx, ly] = this.mid(n); if (dx < 250) { const o = {near: q(near, 10), lid: shuts(n, [266, 300, BLINKS, 540, 652]) ? 1 : q(lid, 5), jaw: q(jaw, 10), k, look: this.shines(n, lx, ly), sniff: n < T.up && [185, 191, 201, 207, 217].some(t => n >= t - 1 && n < t + 2) ? 1 : 0, ear: ears(n)}, slit = n < T.up + 2, m = [(slit ? "s" : "m") + JSON.stringify(o), () => fronts(o), dx, dy + breath(1), slit ? {y: 190, z: 46, far: 90} : undefined]; if (n > T.takes - 1 && n < T.sees) list.unshift(m); else list.push(m) }
     return list
   }
+  mid(n) { return at(MID, n) }
+  // What shines in his eyes is the two screens, and they stay where they are while his head jerks back from the glass: from there to the blink the light doesn't go with it. And so nothing bright comes and goes too often in one place
+  shines(n, lx, ly) { if (n <= STARTLES || n >= BLINKS) return [R(lx), R(ly)]; const high = m => at(MID, m)[1] + R(1.2 * Math.sin(m * .12 + 1)), [, , , , , x, y] = at(MID, STARTLES); return [R(x), q(R(y) - (high(n) - high(STARTLES)) / 4.2, 8)] }
   // His ear at the glass: whenever something rattles in there it gives a jerk
   pricks(n) { const [a, b] = SHAKES; return n >= a[0] && n < a[1] || n >= b[0] && n < b[1] ? [0, .4, .8, .4, 0, -.3][Math.floor(n / 2) % 6] : n > a[1] + 4 && n < a[1] + 8 ? .8 : n > a[1] + 14 && n < a[1] + 17 ? -.4 : 0 }
   step(n) { this.n = n; if (n >= T.crack && n < T.shut) this.falls(n); return n >= T.end }
@@ -100,7 +105,7 @@ const DOTS = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v 
 
 // --- the lower screen
 // What only stands there. Shaken, it slides, each thing as easily as it's light, and strikes against what is beside it; when somebody knocks it hops. Nine groups of candles (the last one is on the skull), the throne, the book. [how far to the left, to the right, how it sticks, how high it hops]
-const THINGS = [[-16, 40, .5, 1], [-42, 14, .5, 1], [-3, 6, .7, .8], [-6, 3, .7, .8], [-12, 12, .6, .8], [-12, 12, .6, .8], [-30, 34, .42, 1.1], [-34, 26, .42, 1.1], [-30, 34, .4, .9], [-9, 9, 1.15, .5], [-15, 15, .5, .9]], CHAIR = 9, BOOK = 10
+const THINGS = [[-16, 40, 1.2, 1], [-42, 14, 1.2, 1], [-3, 6, .7, .8], [-6, 3, .7, .8], [-12, 12, .6, .8], [-12, 12, .6, .8], [-30, 34, .7, 1.1], [-34, 26, .7, 1.1], [-30, 34, .4, .9], [-9, 9, 1.15, .5], [-15, 15, .5, .9]], CHAIR = 9, BOOK = 10
 export class Loose {
   constructor() { this.o = THINGS.map(() => ({x: 0, v: 0, y: 0, w: 0})) }
   hops(k) { for (const [i, o] of this.o.entries()) if (o.y > -1) o.w = -1.9 * k * THINGS[i][3] * (.85 + .3 * grain(i, 5)) }
@@ -109,21 +114,36 @@ export class Loose {
   rests() { for (const o of this.o) o.x = o.v = o.y = o.w = 0 }
   // Lays it all as far away from its place as it has slid
   under(st, draws, more = {}) {
-    const {part, sprite, finish} = st, was = ["part", "sprite", "finish"].map(k => [k, Object.hasOwn(st, k), st[k]]), O = this.o, on = ROOST.filter(r => r.on).map(r => CX + r.x), places = GROUPS(CX, GY); let g = 0
+    const {part, sprite, dot, finish} = st, was = ["part", "sprite", "dot", "finish"].map(k => [k, Object.hasOwn(st, k), st[k]]), O = this.o, on = ROOST.filter(r => r.on).map(r => CX + r.x), places = GROUPS(CX, GY); let g = 0, wet = null          // wet: how far the group has slid whose wax is running just now: that comes in dots, right after its picture (drip.js)
     st.part = function (k, make) { const p = part.call(this, k, make); p.key = k; return p }
     st.sprite = function (p, x, y, o) {
-      const k = p.key || ""; let i = -1; if (k.startsWith("wax")) i = g = Math.floor(k.split(",")[2] / 7); else if (/^(fl(?!y)|spark)/.test(k)) i = g; else if (k.startsWith("chair")) i = CHAIR; else if (k.startsWith("skull")) i = 8; else if (/^(hang|toes)/.test(k) && on.includes(x)) i = CHAIR; else if (/^(edge|tipped)/.test(k) && more.book) i = BOOK
+      const k = p.key || ""; let i = -1; if (k.startsWith("wax")) i = g = Math.floor(k.split(",")[2] / 7); else if (/^(fl(?!y)|spark)/.test(k)) i = g; else if (k.startsWith("chair")) i = CHAIR; else if (k.startsWith("skull")) i = 8; else if (/^(hang|toes)/.test(k) && on.includes(x)) i = CHAIR; else if (/^(edge|tipped)/.test(k) && more.book) i = BOOK; wet = k.startsWith("wax") ? O[i] : null
       if (more.sprite?.(this, sprite, p, x, y, o)) return; if (i < 0) return sprite.call(this, p, x, y, o); const m = O[i], c = i === BOOK && !more.fell ? O[CHAIR] : null; sprite.call(this, p, x + R(m.x + (c?.x || 0)), y + R(m.y + (c?.y || 0)), i === 8 && m.back && k.startsWith("skull") ? {...o, flip: true} : o)
     }
-    st.finish = f => { st.sprite = sprite; const g = {...f, lamps: f.lamps.map(l => { let b = -1, d = 12; places.forEach((p, i) => { const e = Math.abs(p.x - l.x) + Math.abs(p.y - 20 - l.y); if (e < d) { d = e; b = i } }); return b < 0 ? l : {...l, x: l.x + O[b].x, y: l.y + O[b].y} })}; more.front?.(st, g); finish.call(st, more.light ? more.light(g) : g) }
+    st.dot = function (x, y, ...o) { return dot.call(this, x + R(wet?.x || 0), y + R(wet?.y || 0), ...o) }
+    st.finish = f => { st.sprite = sprite; wet = null; const g = {...f, lamps: f.lamps.map(l => { let b = -1, d = 12; places.forEach((p, i) => { const e = Math.abs(p.x - l.x) + Math.abs(p.y - 20 - l.y); if (e < d) { d = e; b = i } }); return b < 0 ? l : {...l, x: l.x + O[b].x, y: l.y + O[b].y} })}; more.front?.(st, g); finish.call(st, more.light ? more.light(g) : g) }
     try { draws() } finally { for (const [k, own, v] of was) if (own) st[k] = v; else delete st[k] }
   }
+}
+// The dark round their feet lies in the stone itself. As long as they're somewhere else it has to go along with them: the stone without it, and which bit of it belongs to whom. How dark it is, candles.js says
+class Shade {
+  constructor(st) {
+    this.st = st; const r = this.r = slab(st), {w, h, data} = r, all = {w, h, ox: (w - W) >> 1, oy: 0, data: data.slice()}, P = GROUPS(CX, GY), pad = all.ox; for (let i = 3; i < all.data.length; i += 4) if (all.data[i]) all.data[i] = 255; shadows(all, CX, GY); P[8] = {...P[8], x: CX - 66, y: GY + 3}
+    this.L = []; for (let i = 0; i < w * h; i++) { const k = data[i * 4 + 3] ? 255 - all.data[i * 4 + 3] : 0; if (k <= 0) continue; const x = i % w - pad, y = Math.floor(i / w); let b = 0, d = 1e9; P.forEach((p, j) => { const e = Math.hypot(x - p.x, (y - p.y) * 2.2) - (j < 2 ? 16 : 0); if (e < d) { d = e; b = j } }); data[i * 4 + 3] = Math.min(255, data[i * 4 + 3] + k); this.L.push(i, b, k) }
+    this.bare = data; this.now = data.slice(); this.at = ""; this.layer = r.gl ? st.texture(w, h, this.now) : {w, h, data: this.now}
+  }
+  // Where each of them stands now, in whole points
+  lies(O) {
+    const dx = O.slice(0, 9).map(o => R(o.x)), is = dx.join(); if (is === this.at) return this.layer; this.at = is; const {L, now, bare, r: {w, h, gl}} = this; now.set(bare)
+    for (let j = 0; j < L.length; j += 3) { const i = L[j], x = i % w + dx[L[j + 1]]; if (x < 0 || x >= w) continue; const a = (i - i % w + x) * 4 + 3; if (now[a]) now[a] = Math.max(1, now[a] - L[j + 2]) } if (gl) { const g = this.st.g; g.bindTexture(g.TEXTURE_2D, this.layer); g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, w, h, g.RGBA, g.UNSIGNED_BYTE, now) } return this.layer
+  }
+  drops() { if (this.r.gl) this.st.g.deleteTexture(this.layer) }
 }
 const waits = function* (me, n) { while (me.n < n - 1) yield 1 }
 // The finger that knocks: how far it's stretched, how high it's off the glass
 const K = T.knocks, OUT = [[288, 0], [298, 1], [374, 1], [384, 0]], LIFT = [[288, 0], [297, .9], [302, 1], [K[0], 0, into], [K[0] + 3, 0], [314, .6], [321, .6], [324, .85], [K[1], 0, into], [K[1] + 2, 0], [K[2] - 2, .6, out], [K[2], 0, into], [K[2] + 3, 0], [346, .6], [354, .9], [K[3] - 3, 1.25], [K[3], 0, into], [K[3] + 6, 0], [374, .3], [384, 0]]
 // He pulls, slips, takes hold again, and pulls once more: the second time it gives
-const PULL = [[T.lift, 0], [T.lift + 6, .75, both], [T.slip - 2, 1, both], [T.slip, .1, into], [T.slip + 4, .1], [T.crack - 4, 1.1, both], [T.crack, 1.2], [T.crack + 3, .5, out], [T.crack + 20, .3]], pulls = n => { const k = at(PULL, n)[0]; return k + (k > .7 && k < 1.2 ? .1 * (n % 2 ? 1 : -1) : 0) }
+const PULL = [[T.lift, 0], [T.lift + 6, .75, both], [T.slip - 2, 1, both], [T.slip, .2, into], [T.slip + 4, .2], [T.crack - 4, 1.1, both], [T.crack, 1.2], [T.crack + 3, .5, out], [T.crack + 20, .3]], pulls = n => { const k = at(PULL, n)[0]; return k + (k > .7 && k < 1.2 ? .05 * (n % 2 ? 1 : -1) : 0) }
 const COVER = [[T.over, 0], [T.thud, H, into], [T.opens, H], [T.turns, 0, out]], CHINK = [[T.peek, 0], [T.peek + 3, 7, out], [T.peek + 9, 7], [T.peek + 15, 27, both], [T.shuts, 27], [T.dark, 0, into]]
 export class Below {
   constructor(cave, {seed}) { this.c = cave; this.seed = seed; this.n = 0; this.loose = new Loose(); this.bats = []; this.own = false; this.fell = false }
@@ -131,7 +151,7 @@ export class Below {
   says(name, v) { this.c.ear?.says?.(name, v) }
   // It's all played through once where nobody sees it, and what that asks for is drawn beforehand
   *makes() {
-    const st = this.c.stage, asked = new Set(), none = () => ({w: 1, h: 1, ox: 0, oy: 0, u: 0, v: 0, more: {heart: [0, 0]}}), life = new Life(this.seed, {born: true}), todo = [], quiet = {part: (k, make) => { if (!asked.has(k)) { asked.add(k); if (/^(seam|in)/.test(k)) { const s = make(); make = () => s } if (!/^(staff|stone)/.test(k)) todo.push([k, make]) } return none() }, drawn: (...a) => st.drawn(...a), sprite() {}, push() {}, dot() {}, start() {}, finish() {}, raw: null}; life.s.from = this.l.s.from
+    if (this.c.stage.layers?.rock) this.shade = new Shade(this.c.stage); yield; const st = this.c.stage, asked = new Set(), none = () => ({w: 1, h: 1, ox: 0, oy: 0, u: 0, v: 0, more: {heart: [0, 0]}}), life = new Life(this.seed, {born: true}), todo = [], quiet = {part: (k, make) => { if (!asked.has(k)) { asked.add(k); if (/^(seam|in)/.test(k)) { const s = make(); make = () => s } if (!/^(staff|stone)/.test(k)) todo.push([k, make]) } return none() }, drawn: (...a) => st.drawn(...a), sprite() {}, push() {}, dot() {}, start() {}, finish() {}, raw: null}; life.s.from = this.l.s.from
     const me = new Below({stage: quiet, life, ear: {}}, {seed: this.seed}); life.run(me.play()); for (let n = 1; n < T.end; n++) { life.step(); me.step(n); me.paint(); while (todo.length) { st.part(...todo.shift()); yield } if (n < T.left || n % 4 === 0) yield }          // each part before he moves on, for it's drawn as he stands just then. What is in the tear is put together out of what else is there, so that has to be drawn at once
   }
   step(n) {
@@ -140,8 +160,9 @@ export class Below {
     // the flames lean, and those who hang from the roof swing
     if (n > T.takes && n < T.thud) { for (let j = 0; j < 9; j++) l.s.draught[j] = clamp(R(-a * 1.1), -2, 2); for (const [j, b] of l.flock.entries()) { const w = this.bats[j] ||= {p: 0, v: 0}; w.v += a * (.9 + .3 * grain(j, 2)) - .17 * w.p; w.v *= .93; w.p += w.v; b.push = clamp(R(w.p), -5, 5) } }
     if (n === SHAKES[1][0] + 17 && l.s.seat) l.run(this.tumbles()); if (n === T.over - 2) this.says("cloth", .6); if (n === T.thud) { this.says("slam", 1); l.onFeel?.("thud") } if (n === T.dark) { this.says("laid", .6); l.onFeel?.("tap") } if (n === T.peek || n === T.crack) this.says("crack", .5); if (n === T.opens) this.says("cloth", .5)
-    if (n === T.thud + 6) this.puts()
+    if (n === T.thud + 6) { this.puts(); this.drops() }
   }
+  drops() { this.shade?.drops(); this.shade = null }
   // Somebody knocks at the glass: whatever isn't rock hops, crumbs come down from the roof, and those who sleep up there don't sleep any more
   knocks(k, hard) {
     const l = this.l, r = l.rand; this.loose.hops(k); this.says("tap", clamp(.6 * k, .3, 1)); if (hard) this.says("thud", .8); l.onFeel?.(hard ? "thud" : "tap"); this.jars = {n: this.n, k}; for (let i = 0; i < 12 * k; i++) l.puff(-112 + 224 * r(), -184 + 14 * r(), {vx: .4 * (r() - .5), vy: .3 * r(), g: .11, slow: .985, floor: -20 + 34 * r(), life: 40 + Math.floor(30 * r()), m: M.rock, lift: 1 + 2 * r(), fade: 0, w: r() < .25 ? 2 : 1})
@@ -173,7 +194,7 @@ export class Below {
       const o = {i, does, reach: q(clamp(out(t / 5) * rest * 1.1 - .1 * rest * both((t - 5) / 5) - drum, 0, 1.2), 12), out: knock ? q(at(OUT, n)[0], 8) : 0, lift: knock ? q(at(LIFT, n)[0], 10) : 0, pull: q(clamp((n < T.up ? pulls(n - (d > 0 ? 1 : 0) - i % 2) : tight ? .6 : 0) * (does === 0 ? 1 : .7), 0, 1.2), 5)}; if (o.reach > 0) list.push([o, d, FINGERS[i] + (d > 0 ? 6 : 0) + (n >= T.lift && n < T.up ? -R(6 * pulls(n - i % 2)) + (n >= T.slip && n < T.slip + 9 ? [2, 5, 4, 4, 3, 2, 2, 1, 1][n - T.slip] : 0) : 0)])
     } return list
   }
-  paint() { const st = this.c.stage, me = this, n = this.n, j = this.jars, t = j ? n - j.n : 9, s = this.l.state; s.shift = t < 4 ? [0, [2, -2, 1, 0][t] * (j.k > 1.5 ? 2 : 1)] : null; try { this.loose.under(st, () => draw(st, s), {book: s.away, fell: this.fell, sprite: this.own ? (st, put, p, x, y, o) => holds(st, put, p, x, y, o, n) : null, front: st => me.front(st), light: f => me.light(this.own ? glows(f) : f)}) } finally { s.shift = null } }
+  paint() { const st = this.c.stage, me = this, n = this.n, j = this.jars, was = this.shade && !this.own && this.loose.o.some(o => R(o.x)) ? st.layers.rock : null, t = j ? n - j.n : 9, s = this.l.state; s.shift = t < 4 ? [0, [2, -2, 1, 0][t] * (j.k > 1.5 ? 2 : 1)] : null; if (was) st.layers.rock = this.shade.lies(this.loose.o); try { this.loose.under(st, () => draw(st, s), {book: s.away, fell: this.fell, sprite: this.own ? (st, put, p, x, y, o) => holds(st, put, p, x, y, o, n) : null, front: st => me.front(st), light: f => me.light(this.own ? glows(f) : f)}) } finally { s.shift = null; if (was) st.layers.rock = was } }
   front(st) {
     const n = this.n, p = n < T.up ? pulls(n) : 0
     // the edges give, where he has hold of them

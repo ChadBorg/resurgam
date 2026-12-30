@@ -1,6 +1,8 @@
 // The beginning. The same page runs on both screens; the shell says which part this one has.
 import {hears, says} from "./pages.js"
+import "./fire-page.js"
 import "./screen.js"
+import "./failed.js"
 import {Main, PLACE} from "./main.js"
 import {row} from "./row.js"
 import {Upper} from "./rare/upper.js"
@@ -23,7 +25,9 @@ const boot = async () => {
   }
   // One after the other. The screens may change while the cave is still being fetched: then only the last word counts
   const roles = s => { next = s; return busy ||= (async () => { try { while (next) { const s = next; next = null; await one(s) } } finally { busy = null } })() }
-  Shell.onScreens = roles; await roles(Shell.screens()); await began; document.documentElement.dataset.ready = "1"
+  Shell.onScreens = roles; await roles(Shell.screens())
+  setTimeout(row.back, cave ? 15000 : 0)              // what others left waiting. The files ask at once: they can say it. The cave only takes what they didn't, when it alone was gone for a moment
+  await began; document.documentElement.dataset.ready = "1"
 }
 // While he sits here, what the files of this page have sent goes on: the next hundred, when there's room. The page above knows how many still wait, and can stop them
 const waits = cave => {

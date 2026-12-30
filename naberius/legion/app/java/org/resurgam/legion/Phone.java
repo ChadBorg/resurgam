@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 /** What only the device can do. The app does it with Android, the tests do it their own way. */
@@ -49,6 +50,9 @@ interface Phone {
 
     void log(String words);
 
+    /** What ended this app before it was started: [{why (broke, crash, frozen, memory), error, place, at}], each only once. */
+    JSONArray broke();
+
     void speak(Later then);
 
     /** {files: [{name, size, ref}]} */
@@ -63,7 +67,13 @@ interface Phone {
     /** For somebody who looks at this device's screen. */
     Scene scene();
 
-    /** Opens the place in Android's settings where the owner allows something only they can allow: "touch" (others may press here), "sign" (the sign over other apps). {ok, words} */
+    /** The folder where the device has its lamps: the rings round the sticks are two of them, where there are any. */
+    File lamps();
+
+    /** What the maker of the device has written down about those rings, letter for letter; null: nothing, or nobody may read it. "other": "1" if another app that colours them may be at it. */
+    String made(String name);
+
+    /** Opens the place in Android's settings where the owner allows something only they can allow: "touch" (others may press here), "sign" (the sign over other apps), or stops the other app that colours the rings: "rings". {ok, words} */
     void allow(String what, Later then);
 
     /** Who this device is for Apollo on the PC. Made the first time. */
@@ -122,8 +132,8 @@ interface Phone {
     // the folder Download/Legion, and a hidden one for what is only opened
     long free(boolean hidden);
 
-    /** A new file, not to be seen by others yet. Gives a name for the program. */
-    String begin(String name, boolean hidden) throws IOException;
+    /** A new file, not to be seen by others yet. work: in the folder Workshop, which the gallery leaves out. Gives a name for the program. */
+    String begin(String name, boolean hidden, boolean work) throws IOException;
 
     /** How much of it is there, -1 if it is gone. */
     long have(String ref);
