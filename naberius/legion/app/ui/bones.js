@@ -108,7 +108,7 @@ const fars = (n, R) => { const at = (x, y) => CRACK[n].get(key2(x, y)) < .9; ret
 // the lightest dot of all: on each knot, where it looks to the light
 const shines = (n, R) => new Set(ENDS[n].flatMap(([ex, ey]) => { let best = 0, d = 2.6; R.forEach((l, y) => [...l].forEach((k, x) => { const v = Math.hypot(x - ex, y - ey) + .3 * (x + y - ex - ey); if (k === "a" && v < d) { d = v; best = key2(x, y) } })); return best ? [best] : [] })), SHINE = each(shines)
 // ---- the keyboard. A, B, X and Y are the ones of the buttons. A word and F1 to F12 are written out of small letters. Each is only made ready when it's painted for the first time
-const WORDS = {esc: "ESC", tab: "TAB", ctrl: "CTRL", alt: "ALT", signs: "@#?", abc: "ABC"}, board = n => n[1] === ":", words = n => board(n) && !LETTERS[n.slice(2)] && !LAID[n.slice(2)], QUIETER = {win: 1, android: 1, away: 1}
+const WORDS = {esc: "ESC", tab: "TAB", ctrl: "CTRL", alt: "ALT", signs: "@#?", abc: "ABC", small_y: "Y"}, board = n => n[1] === ":", words = n => board(n) && !LETTERS[n.slice(2)] && !LAID[n.slice(2)], QUIETER = {win: 1, android: 1, away: 1}
 const moved = (l, by) => l.map(s => s.split(" ").map(v => { const [x, y] = v.split(",").map(Number); return `${x + by},${y}` }).join(" "))
 function learn(name) {
   const k = name.slice(2); if (LAID[k]?.length === 13 && k.length === 1) { for (const T of [LAID, ENDS, LINES, CRACK, FAR, SHINE, TONGUES, RUN]) T[name] = T[k]; return }

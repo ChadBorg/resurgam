@@ -23,7 +23,8 @@ for (const n of there) left[n] = small.left(small.sides(readFileSync(`${dir}/${n
 const db = v => 20 * Math.log10(v), within = (v, [a, z]) => v > a && v < z
 for (const [n, [of, v]] of Object.entries(HOW)) for (const f of of) if (left[f]) { const l = left[f].most + db(v); want("too little or too much of it above 300 Hz:", within(l, small.OWN[n] || small.DEED), `${f} ${l.toFixed(1)} LUFS`) }
 { const l = 10 * Math.log10(ALWAYS.reduce((s, [n, v]) => s + 10 ** (((left[n]?.all ?? -99) + db(v)) / 10), 0)); want("the cave by itself, above 300 Hz:", within(l, small.CAVE), `${l.toFixed(1)} LUFS`) }
-want("too much for the app:", all < 6e6, `${(all / 1e6).toFixed(1)} MB`)
+// A budget of our own, no wall in the app. It was 6 MB; 28 recordings of the revolver and the sword came on top: 1.4 MB more memory, 0.01 s more to load (measured on the Go, not on a Thor). Before it goes up again: which old ones can go?
+want("too much for the app:", all < 7e6, `${(all / 1e6).toFixed(1)} MB`)
 for (const l of [...ALWAYS, BURNS]) want("a loop:", FILES.includes(l[0]) && l[1] > 0 && l[1] <= 1, l[0])
 // the ear itself, with a shell that only writes down
 let id = 0; const on = new Map(), heard = []; globalThis.Shell = {sounds: async names => ({ok: true, missing: [], names}), sound: (n, o) => { heard.push([n, o]); if (o.loop) on.set(++id, n); return id }, hush: i => on.delete(i)}
