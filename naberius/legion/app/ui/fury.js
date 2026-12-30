@@ -9,6 +9,7 @@ import {CX, GY} from "./scene.js"
 import {forges, LONG, OUT as FREE, BLOWS as STRIKES} from "./forged.js"
 import * as Forge from "./forged.js"
 import {returns} from "./errand.js"
+import {crosses, homes} from "./crosses.js"
 // One word that keeps the whole scene out: with false the app never begins it and doesn't load its sounds
 export const PLAYS = true
 const R = Math.PI / 180, mid = (a, b, k) => Array.isArray(a) ? a.map((v, i) => mid(v, b[i], k)) : lerp(a, b, k), near = (v, n) => Array.isArray(v) ? v.map(q => near(q, n)) : typeof v === "number" ? Math.round(v * n) / n : v
@@ -251,3 +252,5 @@ function* leaves(me, g, fired, keep) {
   }
   if (fired) { s.chest = s.hem = s.sag = s.hop = 0; return } for (const n in R_) delete R_[n]; Object.assign(R_, keep.R); s.act = null; s.band = keep.band; s.hush = s.lowL = s.lowR = 0; me.up = false
 }
+// The whole of it for his evening (evening.js), up to the last picture before the grand staff: fuses() (fused.js) begins in the very next one. shot(i): once, in the picture in which the gun goes off
+export const plays = (me, o = {}) => scene(me, {...o, next: function* (me, g, o) { yield* crosses(me, g, o); homes(me, g.prey) }})
