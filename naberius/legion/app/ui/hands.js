@@ -35,7 +35,7 @@ export class Hands {
   rowed(on) { this.row = on; this.more.classList.toggle("on", on); this.pad.classList.toggle("rowed", on); this.fs.hidden = !on; if (!on) this.lets() }
   lets() { for (const up of [...this.held]) up() }
   // A tap on its button is none on the pad behind it, or it would click over there
-  maps(n) { fill(this.map, MOUSE[n].map(([k, w]) => el("div", {}, key(k), w)), el("button", {class: "btn", onpointerdown: e => e.stopPropagation(), onclick: () => { Shell.feel?.("tap"); this.maps(1 - n) }}, n ? "The first five" : "The other five")) }
+  maps(n) { fill(this.map, MOUSE[n].map(([k, w]) => el("div", {}, key(k), w)), el("button", {class: "btn", onpointerdown: e => e.stopPropagation(), onclick: () => { Shell.feel?.("tap"); this.maps(1 - n) }}, n ? "The first five" : "All buttons")) }
   // Whether the sentence is to be seen. helps(on): whoever hangs it on something hears of it (the wall behind)
   helping(on) { if (this.says.hidden === !on) return; this.says.hidden = !on; this.helps?.(on) }
   numbers(n) { if (this.box) this.how.textContent = `${n.still ? "still" : Math.round(n.hz) + "/s"}${n.ms < 0 ? "" : `, ${Math.round(n.ms)} ms`}` }
