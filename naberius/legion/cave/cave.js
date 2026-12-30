@@ -15,7 +15,7 @@ const c = document.querySelector("canvas"); let st
 try { st = new Stage(c, W, H); build(st) } catch (e) { console.log(e.stack) }
 const SEED = 7, WHO = 5, PAGES = 4, LEVELS = 16, STUBS = [1, 5, 9, 13]          // how finely the fire follows the copy, and where it is when a copy breaks off
 class Reader extends Life {
-  constructor(seed) { super(seed, {born: true}); Object.defineProperty(this, "hurry", {get: () => false, set() {}}) }
+  constructor(seed) { super(seed, {born: true}); this.drips.wait = Infinity; Object.defineProperty(this, "hurry", {get: () => false, set() {}}) }          // no wax runs here: a round has to end where it began, and wax that has run down never goes up again
   *reading() { const h = this.s.mid; for (;;) { for (let line = this.between(4, 6); line > 0; line--) yield* this.line(); yield* this.leaf(); h.look = -1; yield 6 } }          // shorter pages, so that four of them make a round
 }
 const steps = (l, n) => { for (let i = 0; i < n; i++) l.step(); return l }
