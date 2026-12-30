@@ -1,18 +1,17 @@
-// eaten.mjs UI: how the screen burns away once he has cleft it. Whatever body stands there and wherever its head is, he goes last, and the last of him is his eye
-const U = process.argv[2], {Eaten, W, H, GONE, BARE, SPLITS} = await import(U + "/eaten.js"), wrong = [], want = (what, ok, is) => { if (!ok) wrong.push(what + (is === undefined ? "" : ": " + JSON.stringify(is))) }
-const RED = (0xff000000 | 73 << 16 | 47 << 8 | 255) >>> 0, FUR = 0xff241a18, ROOM = 0xff182850, N = Math.ceil(GONE)
-for (const [name, x, y, eyes] of [["on the right", 180, 110, [[-30, 0, 2], [-9, 2, 3], [9, 2, 4], [30, 0, 2]]], ["on the left", 60, 80, [[-20, 0, 4], [0, 4, 3], [24, 0, 3]]], ["far up, with one eye", 124, 40, [[0, 0, 4]]]]) {
-  const from = new Uint32Array(W * H).fill(ROOM), over = new Uint32Array(W * H), e = new Eaten(), big = eyes.reduce((a, b) => b[2] > a[2] ? b : a), eye = [x + big[0], y + big[1]]
-  for (const _ of e.ready());
-  for (let Y = 0; Y < H; Y++) for (let X = 0; X < W; X++) if (Math.hypot(X - x, (Y - y) * 1.2) < 40 || Math.abs(X - x) < 34 && Y > y) over[Y * W + X] = FUR
-  for (const [a, b, r] of eyes) for (let Y = -r; Y <= r; Y++) for (let X = -r; X <= r; X++) if (Math.hypot(X, Y) <= r) over[(y + b + Y) * W + x + a + X] = RED
-  const draws = n => { const to = new Uint32Array(W * H); e.paint(n, from, to, over); return to }, seen = to => { const l = []; for (let i = 0; i < to.length; i++) if (to[i] >>> 24) l.push([i % W, Math.floor(i / W), to[i]]); return l }
-  const reds = to => seen(to).filter(d => d[2] === RED).length; want(`${name}: the blade is through, and he's whole`, reds(draws(0)) >= reds(over), [reds(draws(0)), reds(over)])
-  // the half he stands on has sunk a little by then, and he with it
-  const last = []; for (let n = BARE; n < N; n++) { const l = seen(draws(n)); if (l.length) last.push([n, l]) }
-  const [n, l] = last.at(-1) || [0, []]; want(`${name}: something of him is there almost to the end`, n >= N - 4, n); want(`${name}: the last of him is small`, l.length > 0 && l.length < 30, l.length); want(`${name}: it's his eye, in his red`, l.some(d => d[2] === RED)); const [ax, ay] = [Math.ceil(e.apart(n, 170) / 2), e.drops(n, 1, 160)]; want(`${name}: where his eye is by then, no more than six dots off`, l.every(d => Math.abs(d[0] - eye[0] - ax) <= 6 && Math.abs(d[1] - eye[1] - ay) <= 6), [l.map(d => d.slice(0, 2)), eye, ax, ay])
-  const end = seen(draws(BARE + 4)).filter(d => d[2] === RED), wide = end.length ? Math.max(...end.map(d => d[0])) - Math.min(...end.map(d => d[0])) : 0; want(`${name}: his other eyes have closed by then`, end.length > 0 && wide <= 2 * big[2], wide); want(`${name}: then nothing is left`, !seen(draws(N)).length && !seen(draws(N + 3)).length)
-}
-want("what is heard of it comes in its order, the blow first and loudest", SPLITS[0].n === 0 && SPLITS.every((s, i) => !i || s.n > SPLITS[i - 1].n && s.v <= SPLITS[0].v) && SPLITS.at(-1).n < GONE, SPLITS)
+// eaten.mjs UI: the crack that stands in the whole picture, and how both halves burn away from it in one go. Whatever the picture shows, nothing of it is left over
+const U = process.argv[2], {Eaten, W, H, SEAM, OPENS, EATS, GONE, SPLITS} = await import(U + "/eaten.js"), wrong = [], want = (what, ok, is) => { if (!ok) wrong.push(what + (is === undefined ? "" : ": " + JSON.stringify(is))) }
+const ROOM = 0xff182850, LIGHT = 0xffc0e0ff, e = new Eaten(), from = Uint32Array.from({length: W * H}, (_, i) => i % 7 && i % 11 ? ROOM : LIGHT); for (const _ of e.ready());
+const row = (a, b, y) => { let l = W, r = -1; for (let x = 0; x < W; x++) if (a[y * W + x] !== b[y * W + x]) { l = Math.min(l, x); r = Math.max(r, x) } return [l, r] }, rows = Array.from({length: H}, (_, y) => y)
+// ---- the crack
+{ const to = from.slice(); e.cut(0, to); const at = rows.map(y => row(from, to, y)); want("the crack goes from the upper edge to the lower one", at.every(([l, r]) => r >= l), at.findIndex(([l, r]) => r < l)); want("it's narrow in every row, with its two edges", at.every(([l, r]) => r - l < 9), at.findIndex(([l, r]) => r - l >= 9))
+  want("it runs down the middle", at.every(([l, r]) => Math.abs((l + r) / 2 - SEAM) <= 9)); want("and doesn't hop from row to row", at.every(([l], y) => !y || Math.abs(l - at[y - 1][0]) <= 3)); const eyes = at.slice(94, 105); want("where his eyes are it stays between them", eyes.every(([l, r]) => l > 121 && r < 135), eyes)
+  want("nothing of the picture is see-through while it stands there", to.every(c => c >>> 24)); const late = from.slice(); e.cut(OPENS, late); want("it stays where it is until it opens", rows.every(y => { const [l, r] = row(from, late, y); return Math.abs(l - at[y][0]) < 6 && Math.abs(r - at[y][1]) < 6 }))
+  const first = new Uint32Array(W * H); e.paint(0, from, first); want("the first picture of the opening is the last one of the crack", first.every((c, i) => c === late[i])) }
+// ---- it burns
+{ const left = [], open = [], mids = []; for (let n = 1; n <= GONE + 2; n++) { const to = new Uint32Array(W * H); e.paint(n, from, to); let k = 0, mid = 0; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (to[y * W + x] >>> 24) { k++; if (Math.abs(x - SEAM) < 60) mid++ } left.push(k); mids.push(mid); const o = e.opens(); open.push([...o.left, ...o.right].reduce((a, b) => a + b, 0)) }
+  want("there's less and less of it, in one go", left.every((k, i) => !i || k <= left[i - 1] * 1.02 + 30), left); want("half of it is gone in the middle of the time", left[Math.round((GONE + EATS) / 2)] < W * H * .62, left[Math.round((GONE + EATS) / 2)])
+  want("nothing waits in the middle: it's bare long before the end", mids[Math.round(GONE * .75)] < 300, mids[Math.round(GONE * .75)]); want("at the end nothing is left over", left[GONE - 1] === 0 && left.at(-1) === 0, left.slice(-5)); want("the wall is told how far it's open, wider and wider", open.every((v, i) => !i || i >= GONE - 1 || v >= open[i - 1] - 60), open) }
+// ---- what is heard
+want("the blow is heard first, and is the loudest", SPLITS[0].n === 0 && SPLITS.every(s => s.v <= SPLITS[0].v)); want("the rest when it opens, in its order", SPLITS.slice(1).every((s, i) => s.n >= OPENS && s.n > SPLITS[i].n && s.n < OPENS + GONE), SPLITS)
 if (wrong.length) { console.log("WRONG, the picture that burns away:\n  " + wrong.join("\n  ")); process.exit(1) }
-console.log("the picture that burns away: he goes last, and the last of him is his eye")
+console.log("the picture that burns away: the crack stands in all of it, both halves burn in one go, nothing is left over")
