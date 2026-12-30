@@ -35,13 +35,22 @@ function heads(s, X, Y, S, h) {
   sideAt(X - 18 - 6 * S, Y + 1 + n * .8, h.tip ?? -14, false, 3, 0); sideAt(X + 18 - 13 * S, Y + n * .6, h.far ?? -12, true, 5, .24)
   into(s, beard({long: 54, wide: 9, sway: h.sway || 0, seed: 1}), X - 6 * S, Y + 8 + n + chins.mid[1]); into(s, middle({tip: 0, lid: h.lid ?? .5, look: h.look || 0, down: clamp((h.down ?? .35) + n / 9, -1, 1), read: 0}), X - 6 * S, Y + 8 + n)
 }
+// The foot that hangs or comes down reaches deeper than the sheet of his body goes: what's missing of its claws, each by itself, a little to the front
+const ENDS = 5, claws = s => {
+  const y = s.oy + ENDS, on = x => { const i = (y * s.w + x) * 4, m = s.data[i]; return s.data[i + 3] && (m === M.claw || m === M.nose || m === M.rim) }
+  for (let x = 0; x < s.w; x++) {
+    if (!on(x)) continue; let to = x; while (on(to)) to++; const all = to - x, many = Math.round(all / 3); if (all > 4) for (let i = 0; i < many; i++) {
+      const a = x + Math.round(i * all / many), b = x + Math.round((i + 1) * all / many) - (i < many - 1 ? 1 : 0), long = i === 0 ? 3 : i === many - 1 ? 2 : 4; for (let k = -1; k <= long; k++) { const v = k > long - 2 ? 1 : 0, c0 = a - (k > 1 ? 1 : 0), c1 = Math.max(c0 + 1, b - (k > 1 ? 1 : 0) - v); if (k > 0) for (let c = c0; c < c1; c++) s.put(c, y + k, v ? M.nose : M.claw, 0, 0, v ? 1.6 : c === c0 ? .6 : -.6); if (k < 1 && i < many - 1) s.put(b, y + k, M.claw, 0, 0, -3) }
+    } x = to
+  }
+}
 // On his way, to the left. t: where in the round, reach: how far before him the staff stands. Gives the sheet; 0,0 is the ground under him
 export const SHORT = .5, FAR = 54 / .82 * SHORT
 export function walks({t = 0, reach = 40, lift = 0, turn = null, sway = 0, still = false, h = {}} = {}) {
   const s = new Sheet(260, 210, 130, 196), a = turn ?? .5, S = Math.sin(a), U = -24, bob = still ? 0 : 1.3 * Math.cos(t * 2 * TAU - .7), closer = 39 * (1 - Math.cos(a)), lean = 4 + (still ? 0 : 1.2 * Math.cos(t * TAU + .6))
   const body = walker({t: still ? null : t, size: 1, sx: SHORT, turn: a, half: "body"}), hand = 74 - (lift ? 2 : 0), w = [reach - 10 - closer - lean, -hand - U], e = [44 + .3 * (w[0] - 60), w[1] + 5]
   into(s, stick(), -reach, -lift)
-  into(s, sleeved({kind: "reach", elbow: e, wrist: w}), closer - lean, U, true); into(s, body, 0, 0); const swing = still ? 0 : 3 * Math.sin(t * TAU + .4)
+  into(s, sleeved({kind: "reach", elbow: e, wrist: w}), closer - lean, U, true); into(s, body, 0, 0); if (!still) claws(s); const swing = still ? 0 : 3 * Math.sin(t * TAU + .4)
   { const q = {elbow: [48, -50], wrist: [46 - swing, -34], what: "hang"}, x = -closer - 2.4 * S - lean; into(s, sleeved({kind: "hangs", elbow: q.elbow, wrist: q.wrist}), x, U + 1.4); into(s, arm({...q, way: [q.wrist[0] - 48, 16]}), x, U + 1.4) }
   into(s, yoke({breath: 0, bare: true, hunch: 1}), -7 * S - lean, U + bob * .5 + 3); heads(s, -lean - 5 * S, U - 80 + bob, S, {sway, ...h})
   into(s, arm({elbow: e, wrist: w, what: "staff", way: [w[0] - e[0], w[1] - e[1]]}), closer - lean, U, true); return s
