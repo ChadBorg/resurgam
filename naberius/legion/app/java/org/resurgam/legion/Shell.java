@@ -516,7 +516,7 @@ final class Shell implements Carrier.Home {
             try {
                 long free = phone.free(false) / 1000000000L;
                 int battery = phone.battery();
-                JSONObject n = line.ask("GET", "/wait?after=" + now + "&of=" + Text.encode(of) + "&v=1&live=1&sight=" + (shown.open() ? 1 : 0) + (ledger < 0 ? "" : "&ledger=" + ledger) + (battery >= 0 ? "&battery=" + battery : "") + "&free=" + free + "&clock=" + System.currentTimeMillis() / 1000 + (lost > 0 && stage.seen() ? "&back=1" : ""), (JSONObject) null, now == 0 ? 15 : HOLD + 15, halt);
+                JSONObject n = line.ask("GET", "/wait?after=" + now + "&of=" + Text.encode(of) + "&v=1&live=1&sight=" + (shown.open() ? 1 : 0) + (ledger < 0 ? "" : "&ledger=" + ledger) + (battery >= 0 ? "&battery=" + battery : "") + "&free=" + free + "&clock=" + System.currentTimeMillis() / 1000 + "&version=" + Text.encode(facts.optString("app")) + (lost > 0 && stage.seen() ? "&back=1" : ""), (JSONObject) null, now == 0 ? 15 : HOLD + 15, halt);
                 if (halt.on()) return;
                 all |= !n.optString("of").equals(of);
                 of = n.optString("of");

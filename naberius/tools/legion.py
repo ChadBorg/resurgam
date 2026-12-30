@@ -3342,6 +3342,17 @@ def version(n):
     return f"{n // 100 + 1}.{n // 10 % 10}.{n % 10}" if n else ""
 
 
+def release():
+    """The version that lies here, where a version.json beside this file tells its number, as on the PC. Else nothing."""
+    n = read(os.path.join(os.path.dirname(os.path.realpath(__file__)), "version.json"), {}); n = n.get("number") if isinstance(n, dict) else 0
+    return version(n) if type(n) is int and 0 < n < 1 << 30 else ""
+
+
+def oclock(t):
+    """9:14 AM, as the owner reads the time everywhere. The space in it doesn't break, so AM never stands alone on the next line."""
+    return f"{t.tm_hour % 12 or 12}:{t.tm_min:02}\u00a0{'PM' if t.tm_hour > 11 else 'AM'}"
+
+
 def offset(when):
     """How many minutes the clock on the wall is ahead of the one in Greenwich, here and then."""
     return round((time.localtime(when).tm_gmtoff or 0) / 60)
@@ -3475,13 +3486,18 @@ class Failed:
 
     @never_mind
     def heard(self, who, q, clock):
-        """A device asks for news. It tells its own time, whether its line has just broken, and the Go whether it knows what a letter is."""
+        """A device asks for news. It tells its own time, which version runs there, whether its line has just broken, and the Go whether it knows what a letter is."""
+        self.runs(who, q.get("version"))
         if clock and who in ("go", "thor", "app"):          # not a command on the PC itself: that has the same clock
             self.clocks[who] = (time.monotonic(), clock - time.time())
         if who == "go":
             self.old = q.get("post") != "1"
         if q.get("back") and who in ("go", "thor", "app"):
             self.tore(who)
+
+    def runs(self, who, v):
+        if who in ("go", "thor", "app") and isinstance(v, str) and VERSION.fullmatch(v) and self.known["versions"].get(who) != v:
+            self.note(versions={**self.known["versions"], who: v})
 
     def tore(self, who):
         """The line of a device broke, and it is back after a moment. Once is nothing, and one that was off or asleep doesn't count."""
@@ -3498,8 +3514,7 @@ class Failed:
         if not number(now) or not isinstance(lines, list):
             raise No(400, "lines")
         self.clocks[who] = (time.monotonic(), now - time.time())
-        if isinstance(v := body.get("version"), str) and VERSION.fullmatch(v) and self.known["versions"].get(who) != v:
-            self.note(versions={**self.known["versions"], who: v})
+        self.runs(who, body.get("version"))
         for l in lines[:self.EACH]:
             if isinstance(l, dict) and l.get("kind") in ("closed", "copy", "sight", "sound", "line", "other") and isinstance(l.get("id"), str) and ID.fullmatch(l["id"]) and number(l.get("at")) and type(l.get("times")) is int and 0 < l["times"] < 1 << 30:
                 off = l["off"] if type(l.get("off")) is int and abs(l["off"]) <= 900 else None
@@ -3615,8 +3630,8 @@ class Failed:
     # the letter
     def line(self, n, l):
         """One line of the letter, out of numbers and the words in PLAIN alone."""
-        clock_ = lambda t: time.strftime("%I:%M %p", time.strptime(t, "%Y-%m-%dT%H:%M")).lstrip("0")
-        when = clock_(l["first"]) + (f" to {clock_(l['last'])}, {l['times']} times" if l["times"] > 1 else "")
+        first, last = (oclock(time.strptime(l[k], "%Y-%m-%dT%H:%M")) for k in ("first", "last"))
+        when = (f"{l['times']} times" if l["times"] > 1 else "once") + (f", from {first} to {last}" if l["times"] > 1 and l["last"] > l["first"] else f", at {first}")
         about = PLAIN[l["kind"]][l["why"]]
         if l["kind"] == "copy":
             sort_ = next((s for s, ends in SORTS.items() if l["name"].rpartition(".")[2].lower() in ends.split()), "file")
@@ -3629,7 +3644,7 @@ class Failed:
         elif l["kind"] in ("sight", "sound"):
             about = f"The {'picture' if l['kind'] == 'sight' else 'sound'} of {SAY.get(l['see'], 'another screen')} ended: {about}"
         code = " at ".join(filter(None, [l["error"], l["place"]]))
-        return f"{n}. {cap(SAY[l['head']])[4:]}, {when}. {cap(about)}.{f' [{code}]' if code else ''}"
+        return f"{n}. On {SAY[l['head']]}, {when}. {cap(about)}.{f' [{code}]' if code else ''}"
 
     def letter(self, day, went=False):
         """What would go, whole. It sends nothing. went, or when everything has gone already: the last one that did, just as it went."""
@@ -3639,9 +3654,9 @@ class Failed:
                 if sent := self.sent(day):
                     return {"day": day, "sent": True, **{k: sent[0][k] for k in ("words", "lines", "state")}}          # "waits": the Go doesn't have it yet
                 raise No(404, "nothing", "No letter has gone for that day." if went else "There is nothing to send for that day.")
-            versions = {"box": version(self.box.renew.number) if self.box.renew and self.box.renew.number else "", **{h: self.known["versions"].get("app" if h == "thor" else h, "") for h in ("go", "thor")}}
-            head = f"What didn't work in Legion on {time.strftime('%A, %B', at := time.strptime(day, '%Y-%m-%d'))} {at.tm_mday}, {at.tm_year}: {count(len(lines), 'line')}."
-            head += "".join(f"\nVersion on {SAY[h]}: {v}." for h, v in versions.items() if v)
+            versions = {"box": version(self.box.renew.number) if self.box.renew and self.box.renew.number else "", **{h: self.known["versions"].get("app" if h == "thor" else h) for h in ("go", "thor") if self.box.linked(h)}}
+            head = f"What didn't work on {time.strftime('%B', at := time.strptime(day, '%Y-%m-%d'))} {at.tm_mday}"
+            head += "\nLegion " + ", ".join(f"{v} on {SAY[h]}" for h, v in versions.items() if v) if any(versions.values()) else ""
             more = f"\n\n... and {count(len(lines) - self.LINES, 'more line')} like these." if len(lines) > self.LINES else ""
             words = head + "\n\n" + "\n".join(self.line(n, l) for n, l in enumerate(lines[:self.LINES], 1)) + more
             seal = hashlib.sha256(f"{day}\n{words}".encode()).hexdigest()[:32]
@@ -5284,7 +5299,7 @@ class Head:
         self.known = {"of": "", "now": 0, "online": False, "why": "", "heads": [], "errands": {}, "files": [], "wake": {}, "last": "", "said": [], **read(self.path("known"), {})}
         self.first, self.full, self.broken, self.held_back, self.pokes, self.open, self.brought = {}, {}, {}, 0, None, 0, 0
         self.landed, self.sums, self.shown = {}, {}, True       # shown: what the PC knows about being open to looking
-        self.slips, self.deaf = Slips(at), None                 # deaf: the PC, as it runs now, that knows no list of what didn't work
+        self.slips, self.deaf, self.version = Slips(at), None, release()        # deaf: the PC, as it runs now, that knows no list of what didn't work
         self.looker, self.porter, self.door, self.idle, self.syncing = Looker(self), None, None, collections.deque(), False
         self.sight, self.saw = sight and sight.Shown(self, me_()), ""       # saw: what the PC knows about its screen being open to be seen
         self.speed = float(self.settings.get("speed") or 40)    # MB a second at most, so a game running here doesn't feel it
@@ -6101,7 +6116,7 @@ class Head:
                     self.flush()
                     # After a break the answer comes at once, so everybody knows that the PC is back
                     self.shown, self.saw = self.open_to_look(), self.sight.says() if self.sight else ""
-                    r = self.ask("GET", f"/wait?after={self.known['now']}&of={self.known['of']}&v={V}{'' if self.known['online'] else '&quick=1'}{'&back=1' if tries else ''}{'&post=1' if self.head == 'go' else ''}&clock={int(time.time())}{self.battery()}&free={room(self.downloads) // 10**9}&look={int(self.shown)}{self.saw}{'&one=1' if here else ''}", hold=HOLD + 15)
+                    r = self.ask("GET", f"/wait?after={self.known['now']}&of={self.known['of']}&v={V}{'' if self.known['online'] else '&quick=1'}{'&back=1' if tries else ''}{'&post=1' if self.head == 'go' else ''}&clock={int(time.time())}{'&version=' + self.version if self.version else ''}{self.battery()}&free={room(self.downloads) // 10**9}&look={int(self.shown)}{self.saw}{'&one=1' if here else ''}", hold=HOLD + 15)
                     if here:
                         here.take(r)
                     if r.get("look") is True:   # first of all: somebody sits there and waits
