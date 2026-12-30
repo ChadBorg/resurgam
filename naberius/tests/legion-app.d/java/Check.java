@@ -191,7 +191,7 @@ public final class Check {
             old.seen(old.stage.first, false);
             old.seen(old.stage.second, false);
         });
-        for (Object l : loads(old.carrier).values()) halt(l);
+        haltAll(old.carrier);
         Thread.sleep(500);
     }
 
@@ -1063,7 +1063,7 @@ public final class Check {
             old.seen(old.stage.first, false);
             old.seen(old.stage.second, false);
         });
-        for (Object l : loads(old.carrier).values()) halt(l);
+        haltAll(old.carrier);
         Thread.sleep(500);
         want("the half lies there", fake.halves().stream().filter(x -> x.startsWith("in/")).toList(), "[in/two.bin]");
         world.ask("bend", "how", Text.object("rate", 25_000_000));
@@ -1284,6 +1284,15 @@ public final class Check {
         java.lang.reflect.Field f = Carrier.class.getDeclaredField("loads");
         f.setAccessible(true);
         return (Map<String, Object>) f.get(c);
+    }
+
+    /** Each one that is halted takes itself out of the list, so the list is copied first. */
+    static void haltAll(Carrier c) throws Exception {
+        List<Object> all;
+        synchronized (c) {
+            all = new java.util.ArrayList<>(loads(c).values());
+        }
+        for (Object l : all) halt(l);
     }
 
     static void halt(Object load) throws Exception {
