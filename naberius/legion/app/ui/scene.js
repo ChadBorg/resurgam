@@ -63,7 +63,7 @@ export function draw(stage, s) {
       const f = (s.flames || still)[i][k], at = [g.x + dx + (w % 2 ? 0 : -1), g.y + dy - h - 1], o = {size: f.size, high: f.high, tip: f.tip, torn: f.torn, lick: f.lick, own: hot}, n = Math.floor(grain(Math.floor(t * 9), k * 13 + i) * 6)
       if (f.out) continue; if (f.spark) put(`spark${n},${hot}`, () => spark(n, hot), ...at); else put(`fl${Object.values(o)}`, () => burning(o), ...at)
     }
-    const l = (s.glow || calm)[i]; lamps.push({x: g.x + l.x, y: g.y - 20 - l.y, z: g.z * .5 + 9, r: (i > 1 && i < 6 && (s.goer || s.shelf) ? -1 : 1) * g.r * (1 - .3 * mine), k: g.k * .83 * l.k * (1 - .5 * mine), own: hot ? 1 : 0})          // the light comes from the very flames one sees. r below 0: he stands right before these, see light.js
+    const l = (s.glow || calm)[i]; lamps.push({x: g.x + l.x, y: g.y - 20 - l.y, z: g.z * .5 + 9, r: (i > 1 && i < 6 && (s.goer || s.shelf) ? -1 : 1) * g.r * (1 - .3 * mine), k: g.k * .83 * l.k * (1 - .5 * mine) * (1 - .8 * (s.duck || 0)), own: hot ? 1 : 0})          // the light comes from the very flames one sees. r below 0: he stands right before these, see light.js
   })
   if (s.glove?.hot && s.armL) { const [x, y] = s.armL.wrist; lamps.push({x: X - x, y: U + y - 28, z: 26, r: 26, k: .7 * s.glove.hot, own: 1}) }          // the case round his hand is open and glows inside
   candles(true); for (const b of s.bats) if (b.kind && (!b.on || b.loose)) hanging(b)
@@ -143,7 +143,7 @@ export function draw(stage, s) {
   for (const p of s.bits || []) stage.dot(p.x, p.y, p.m, p.lift || 0, p.w || 1, p.h || p.w || 1)
   const f = s.fire || 0, l = s.letter, flick = .9 + .1 * Math.sin(t * 13) * Math.sin(t * 7.3)
   if (stage.spilled) { stage.spilled = false; return draw(stage, s) }          // no room was left on the sheet of parts, it began anew: so do we
-  stage.finish({time: t, floorY: FLOOR, pale: s.pale ?? 1, lamps, shift: s.shift, from: s.from, gone: s.gone,
+  stage.finish({time: t, floorY: FLOOR, pale: (s.pale ?? 1) * (1 - .75 * (s.duck || 0)), lamps, shift: s.shift, from: s.from, gone: s.gone,
     fire: f > 0 && l ? [l.x, l.y - 12, 36, f * 1.3 * flick] : null, blaze: f > 0 && l ? [l.x, l.y + 14, 20 + 9 * f, 62 * f * flick + 6] : null,
     book: b.none ? [X - 9, Y - 75, b.glow || 0] : b.shut || b.edge || b.tip != null || b.lift != null || up ? [0, 0, 0] : b.one ? [X + b.x, by - 26, (b.glow ?? 1) * (b.wide ?? 1) * (.9 + .1 * Math.sin(t * 2.3))] : [X, Y - 52, (b.glow ?? 1) * (1 - Math.min(1, b.k || 0)) * (.9 + .1 * Math.sin(t * 2.3))], ring: s.ring, rift: s.rift, rift2: s.rift2})
 }
