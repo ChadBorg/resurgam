@@ -1,4 +1,4 @@
-import {Sheet} from "../paint.js"
+import {MAT as M, Sheet} from "../paint.js"
 import {ALWAYS} from "../heard.js"
 import {arm} from "../naberius.js"
 import {elbow, sleeve} from "../sleeve.js"
@@ -15,8 +15,15 @@ const closes = (t, S) => {
   for (const [x, y] of tops) { const i = hill.findIndex(p => p[0] >= x), a = hill[Math.max(0, i - 1)], b = hill[i], to = Math.round(b[0] === a[0] ? b[1] : a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0])); if (y - to < 1 || y - to > 4) continue; const at = v => (v * t.w + x) * 4, edge = d.slice(at(y), at(y) + 4), cloth = d.slice(at(y + 1), at(y + 1) + 4); for (let v = to; v <= y; v++) d.set(v === to ? edge : cloth, at(v)) }
   return t
 }
+// Bent so far that the forearm lies on the upper arm: from the crook a dark fold runs in between them, towards the elbow and out before it, and the forearm lies in front, one tone nearer to the candles
+const parts = (t, S, E, W) => {
+  const unit = (x, y) => { const l = Math.hypot(x, y) || 1; return [x / l, y / l] }, a = unit(S[0] - E[0], S[1] - E[1]), c = unit(W[0] - E[0], W[1] - E[1]), k = a[0] * c[0] + a[1] * c[1]; if (k < .2) return t
+  const z = unit(a[0] + c[0], a[1] + c[1]), j = c[0] * z[0] + c[1] * z[1], q = unit(c[0] - j * z[0], c[1] - j * z[1]), far = Math.min(23, 8.8 / Math.sqrt((1 - k) / 2)), d = t.data
+  for (let y = 0; y < t.h; y++) for (let x = 0; x < t.w; x++) { const i = (y * t.w + x) * 4; if (d[i] !== M.coat || !d[i + 3]) continue; const X = x - t.ox + .5 - E[0], Y = y - t.oy + .5 - E[1], u = X * z[0] + Y * z[1], v = X * q[0] + Y * q[1], w = u > far - 5 ? 1.1 : u > far - 11 ? .8 : .5; d[i + 3] = Math.max(1, Math.min(255, d[i + 3] + (u > far - 16 && u < far + 4 && Math.abs(v) < w ? -52 : v > 0 && u > 0 ? 14 : v < 0 && v > -4 && u > far - 14 ? -10 : 0))) }
+  return t
+}
 // down: his hand hangs, so his cuff is a level ring, and the sleeve ends in it however it comes
-export const sleeved = ({S, E, W}, down = false) => { const t = closes(sleeve(null, S, E, W, false), S); if (down) t.data.fill(0, Math.round(W[1] - 2 + t.oy) * t.w * 4); return t }
+export const sleeved = ({S, E, W}, down = false) => { const t = parts(closes(sleeve(null, S, E, W, false), S), S, E, W); if (down) t.data.fill(0, Math.round(W[1] - 2 + t.oy) * t.w * 4); return t }
 // The hand at the end of it, and the forearm once more, before the book and the arm of the chair
 export function handed({S, E, W}, o, make = o => arm({...o, way: [W[0] - E[0], W[1] - E[1]]})) {
   const s = new Sheet(200, 190, 60, 160), t = sleeved({S, E, W}, o.what === "case"), d = t.data, l = Math.hypot(W[0] - E[0], W[1] - E[1]), u = [(W[0] - E[0]) / l, (W[1] - E[1]) / l]; for (let y = 0; y < t.h; y++) for (let x = 0; x < t.w; x++) if ((x - t.ox - E[0]) * u[0] + (y - t.oy - E[1]) * u[1] < -3) d.fill(0, (y * t.w + x) * 4, (y * t.w + x) * 4 + 4)
