@@ -20,7 +20,7 @@ export function burning({size, high, tip = 0, torn = 0, lick = 0, own = false, f
   const s = new Sheet(33, 18, 16, 17), n = Math.max(LEAST, form === 3 ? Math.round(high * (size > 1 ? .56 : .8)) : high), rows = tall(FORMS[size][n < 4 ? 0 : form], n), mid = rows[0].length >> 1, m = own ? M.ember : M.flame, d = Math.sign(tip), at = j => Math.round(tip * Math.pow(j / (n - 1), 1.35)); let was = 0
   for (let j = 0; j < n; j++) {
     const x = at(j), r = rows[n - 1 - j], gap = Math.abs(x - was) - 1, cells = [...r].map((c, i) => [i - mid + x, c]).filter(([, c]) => c !== "."); was = x
-    if (Math.abs(lick) === j && j) { if (lick < 0) cells.unshift([cells[0][0] - 1, "1"]); else cells.push([cells[cells.length - 1][0] + 1, "1"]); const c = lick < 0 ? cells[1] : cells[cells.length - 2]; if (c[1] === "1") c[1] = "2" }
+    if (Math.abs(lick) === j && j) { if (size < 2) { const c = cells[lick < 0 ? 0 : cells.length - 1]; c[1] = "3" } else { if (lick < 0) cells.unshift([cells[0][0] - 1, "1"]); else cells.push([cells[cells.length - 1][0] + 1, "1"]); const c = lick < 0 ? cells[1] : cells[cells.length - 2]; if (c[1] === "1") c[1] = "2" } }          // a small one only gets lighter at that side: a dot more would make a star of it
     if (gap > 0) { const back = d > 0 ? cells[0] : cells[cells.length - 1]; for (let i = 1; i <= gap; i++) cells.push([back[0] - d * i, back[1]]) }          // lying flat: a row reaches back to the one below it
     for (const [i, c] of cells) s.put(i + 16, 17 - j, m, 0, 0, VALUE[c])
   }

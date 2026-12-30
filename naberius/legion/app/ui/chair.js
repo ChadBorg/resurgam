@@ -56,7 +56,7 @@ export function chair(hung = "") {
   s.poly([[-50, -4], [-47.6, -5], [-46.6, -1], [-49.6, 1]], M.wood, {flat: true, lift: 0}); s.line([[-55, 1.6], [-51, 2.6]], 1, M.gold, {lift: -3})
   return s
 }
-// A skull with a candle on it, on the floor beside the chair. 0,0 is what it stands on. Drawn by hand, in the eight steps of its bone (k: a hole): turned by a third, without its lower jaw, so it lies on its teeth and on the back of its head.
+// A skull with a candle on it, on the floor beside the chair. 0,0 is what it stands on. Drawn by hand, in the eight steps of its bone (k: a hole): turned by a third, and it stands on its jaw and on the back of its head.
 // The brow is the brightest, the sockets the darkest; the far one is cut off by the bridge of the nose; behind the cheekbone lies the temple, and under it it's black. See reference/candles/LEARNED.md, S1 to S9
 const SKULL = [
   "......55553334....",
@@ -72,11 +72,14 @@ const SKULL = [
   ".565k6532115543223",
   "..51k665665444321.",
   "..5kk165553111121.",
-  "..56566552kkkk11..",
-  "..33434331kkkk11..",
-  "..7474746kkkkk....",
-  "...6364kkkk.......",
-  "..kkkkkkk........."]
+  "..56566554k21111..",
+  "..34434334541k11..",
+  "..747474655k43k...",
+  "..kkkkkkk454kkk...",
+  "..65656564543kk...",
+  "..4555555543kkk...",
+  "...45555443kk.....",
+  "..kkkkkkkkkkk....."]
 export function skull() {
-  const s = new Sheet(18, 18, 9, 16); SKULL.forEach((r, j) => [...r].forEach((c, i) => { if (c !== ".") s.put(i, j, M.relic, 0, 0, ((c === "k" ? -.4 : +c) + .3 - 5.5) * 2) })); return s
+  const s = new Sheet(18, 21, 9, 19); SKULL.forEach((r, j) => [...r].forEach((c, i) => { if (c !== ".") s.put(i, j, M.relic, 0, 0, ((c === "k" ? -.4 : +c) + .3 - 5.5) * 2) })); return s
 }
