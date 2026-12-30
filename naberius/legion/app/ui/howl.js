@@ -12,7 +12,7 @@ const AT = [null,
   {nose: -27, lip: -14, low: -2, chin: 4, wide: 6.6, eye: [-32, 1], ear: [[12, -43], [25, -60]], top: 0},
   {nose: -38, lip: -26.6, low: -7.4, chin: -.4, wide: 7.6, eye: [-39.4, 2.6], ear: [[13.4, -44], [28, -56]], top: .17},
   {nose: -50, lip: -39.4, low: -16, chin: -7, wide: 8.4, eye: [-47, 4], ear: [[16.4, -38.6], [31.4, -51.4]], top: .3},
-  {nose: -69, lip: -60, low: -35, chin: -23, wide: 8.4, eye: [-58.6, 6.4], ear: [[18, -40], [30, -23]], top: 1, far: true}]
+  {nose: -69, lip: -60, low: -35, chin: -23, wide: 8.4, eye: [-66, 5.4], ear: [[18, -40], [30, -23]], top: 1, far: true}]
 // And on the way down, when there's nothing left in him: his mouth hangs, his tongue hangs out of it, his ears hang to the sides, his eyes are half open again
 const DOWN = [null,
   {nose: -18, lip: -7, low: 1.6, chin: 7.4, wide: 6.6, eye: [-28.6, 1], ear: [[12.4, -42.6], [28.6, -51]], top: 0},
@@ -61,7 +61,7 @@ export function howling({k = STEPS, on = 0, over = false, big = K} = {}) {
   }
   // pressed shut: folds above and below, and what's left of the red is a wedge between them that falls outwards. Thrown back all the way, one sees no more of it than its edge
   for (const e of [-1, 1]) {
-    const x = 11.6 - t * .6, y = ey, p = (a, b) => [e * (x + a), y + b + (a + 4) / 9 * fall], ln = (q, w, m, lift) => s.line(q.map(([a, b]) => p(a, b)), w, m, {lift})
+    const x = A.far ? 9.4 : 11.6 - t * .6, y = ey, p = (a, b) => [e * (x + a), y + b + (a + 4) / 9 * fall], ln = (q, w, m, lift) => s.line(q.map(([a, b]) => p(a, b)), w, m, {lift})
     if (over) { heavy(s, e, x, y + 1, .5, 0, true); continue }
     if (A.far) { ln([[-4, -1.6], [0, -1.4], [3.6, -2]], 2, M.fur, 2); ln([[-3, .4], [2.6, .6]], 1, M.eye, -2); ln([[-3.4, 1.8], [3, 2]], 1, M.fur, -2.6); continue }
     s.poly([[-4.6, -2.4], [4.6, -2], [5, 2.4], [-3.6, 2.4]].map(([a, b]) => p(a, b)), M.dark, {flat: true, lift: -1}); ln([[-5, -2.8], [0, -2.4], [5, -3]], 2.4, M.fur, 2.2); ln([[-3.4, 3], [0, 2.8], [4.4, 3]], 1.8, M.fur, 1.5)
@@ -84,7 +84,7 @@ function shut(s, tip, big, hard = 1) {
   s.line([[-9.6, -3.4], [-5, -3.6], [-.4, -6]], 1, M.eye, {lift: 1}); s.line([[-6.4, -2.4], [-2, -3.6]], 1, M.eye, {lift: -2}); if (hard) for (const q of [[[1.6, -6.6], [4.4, -7.6]], [[1.6, -4], [4, -3]], [[-12.4, -4], [-14.4, -2.4]]]) s.line(q, 1, M.pelt, {lift: -2.6}); return s.straight()
 }
 // Howls along: snout up, the lower jaw far down
-const ALONG = [null, {tip: 10, jaw: .7, ear: .4}, {tip: 24, jaw: 1.3, ear: .7}, {tip: 38, jaw: 1.8, ear: 1}, {tip: 48, jaw: 2.34, ear: 1}]
+const ALONG = [null, {tip: 10, jaw: .7, ear: .4}, {tip: 24, jaw: 1.3, ear: .7}, {tip: 40, jaw: 1.72, ear: 1}, {tip: 54, jaw: 2.02, ear: 1}]
 export function along({k = STEPS, on = 0, big = K} = {}) {
   const A = ALONG[k], tip = A.tip + (on === 2 ? 2 : 0), jaw = A.jaw + (on === 1 ? .12 : 0), own = k > 1, s = side({jaw, tip, ear: A.ear, lid: .95, big, bare: own}); if (!own) return shut(s, tip, big)
   const all = new Sheet(s.w, s.h, s.ox, s.oy), r = -jaw * 24 * Math.PI / 180, t = p => p.map(([x, y]) => { const X = x - 1, Y = y - 8; return [1 + X * Math.cos(r) - Y * Math.sin(r), 8 + X * Math.sin(r) + Y * Math.cos(r)] })
@@ -93,7 +93,7 @@ export function along({k = STEPS, on = 0, big = K} = {}) {
     all.poly([[5, 4], [15, 1], [18, 5], [15.6, 9], [12.6, 12.6], [9.4, 9], [6, 11.6]], M.muzzle, {flat: true, lift: .9})
   })
   all.lay(s, 0, 0); all.turn(10, 10, tip, big, -10, -10)
-  all.group(() => all.poly(t([[-24, 8.6], [-6, 9], [3, 8], [5, 13], [0, 16.6], [-8, 14.6], [-17, 13.6], [-22, 14.2], [-24.4, 11.6]]), M.muzzle, {flat: true, lift: -.8})); all.line(t([[-23.4, 9.6], [-12, 10], [-4, 10]]), 1, M.muzzle, {lift: 1.2}); all.line(t([[-21, 13], [-16, 12.4], [-7, 13.4]]), 1, M.muzzle, {lift: -2})          // the lower jaw: thin in the middle, a chin in front, a deep corner behind
+  all.group(() => all.poly(t([[-24.6, 7.2], [-20, 8.8], [-6, 9], [3, 8], [5, 13], [0, 16.6], [-8, 14.2], [-15, 13], [-20, 14.6], [-23.6, 13.6], [-25.6, 10.4]]), M.muzzle, {flat: true, lift: -.8})); all.line(t([[-24, 8.6], [-20, 9.8], [-4, 10]]), 1, M.muzzle, {lift: 1.2}); all.poly(t([[-24.4, 9.4], [-20.6, 10.4], [-19.6, 13], [-23, 12.8]]), M.muzzle, {flat: true, lift: .9}); all.line(t([[-18, 11.8], [-14, 11.6], [-6, 12.8]]), 1, M.muzzle, {lift: -2})          // the lower jaw: thin in the middle, a chin in front, a deep corner behind
   all.poly([[-3, 5], [4, -1], [13, 3], [12, 11], [6, 15], ...t([[2, 16], [-3, 14.4], [-3, 9.4]])], M.pelt, {flat: true, lift: 0}); all.poly([[1, 4], [8, 1], [11, 6], [7, 11], [3, 10]], M.muzzle, {flat: true, lift: .9})          // the cheek is stretched from the one to the other
   all.poly([[-20, 6.6], [0, 7], ...t([[-3, 8.4], [-13, 7.6]])], M.dark, {flat: true, lift: -2}); all.line([[-3, 6.4], [-.4, 7.8], ...t([[-3, 9]])], 1, M.throat, {lift: .4}); all.poly(t([[-3, 8.8], [-6, 5], [-13, 4], [-19.6, 6], [-20.4, 8.6]]), M.tongue, {flat: true, lift: .4}); all.line(t([[-5, 7.6], [-12, 6.2], [-18.6, 7.4]]), 1, M.tongue, {lift: -1.8})
   gums(all, 1.8); lowers(all, () => 8.6, {at: LOWER + 1.6, turn: p => t([p])[0]}); uppers(all, lifted(1.8)); return shut(all, tip, big)
