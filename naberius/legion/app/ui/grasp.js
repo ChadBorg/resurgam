@@ -17,7 +17,7 @@ const ROOT = [[61.2, 9.6], [58, 7], [54.6, 3.4], [51.4, .4], [48, -1.6], [45, -1
 const LIGHT = 1, COAT = 0, DARK = 1.6
 //   his fur over the edge of the cuff, in tufts and never in one line
 const FUR = [[61, 25], [62.6, 24.6], [61.6, 22.4], [63.6, 20.6], [62, 18.8], [62.6, 16.4], [61, 14.8], [63, 12.4], [61.2, 9.6]]
-//   what one sees through the ring behind the trigger: his coat, and further down the dark below it. Never as dark as the finger in it, or there's no ring
+//   what one sees through the ring behind the trigger: the dark red board of the box in his lap and the hem of his coat below it, both lighter than they are ("coat"), and further down the dark under the hem. Never as dark as the finger in it, or there's no ring
 const HOLE = [[7, 16], [8.4, 21], [12, 24.4], [18.6, 25.4], [24, 23.8], [27, 20], [28, 16]], MIDDLE = [17, 21], HEM = -30.6
 export const through = ([, y], aim) => { const a = aim * Math.PI / 180; return y + (MIDDLE[0] - FIST[0]) * Math.sin(a) + (MIDDLE[1] - FIST[1]) * Math.cos(a) < HEM ? "coat" : "dark" }
 export function grasp({aim = 0, pull = 0, into = 1, hole = "coat", part = "hand"} = {}) {
