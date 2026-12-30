@@ -251,7 +251,8 @@ function cast(s, k, C, size) { if (k < .05) return; for (let y = 0; y < s.h; y++
 const ARM = {hurt: [[-1, -132], [-19.4, -134], [-28, -125], [-25.4, -112], [-15.4, -105.4]], rest: [[0, -134.6], [-21.4, -139], [-27.4, -122.4], [-26.4, -110], [-22, -99]], away: [[1, -144.6], [-19.6, -155.4], [-27.4, -141], [-27.6, -127], [-24, -114]], back: [[-1, -130.6], [-23.4, -127], [-27.4, -113], [-24.6, -102], [-18, -93]]}
 const TIPS = {hurt: [[-15.4, -121], [-14, -113]], rest: [[-14.4, -124.6], [-15.6, -106.4]], away: [[-11, -137.4], [-15.6, -121]], back: [[-15, -115.6], [-15.4, -100.4]]}
 const OTHER = [[14, -130], [19, -124], [23, -114], [21, -106], [16, -103], [18.6, -110], [18, -120]]
-const lies = (P, pull, torn, fold = 0) => P.rest.map((p, i) => two(two(two(p, P.hurt[i], fold), P.away[i], pull), P.back[i], torn))
+const LATE = [0, 0, .35, .75, 1]
+const lies = (P, wing, late, torn, fold = 0) => P.rest.map((p, i) => two(two(two(p, P.hurt[i], fold), P.away[i], P === TIPS ? late : mix(wing, late, LATE[i])), P.back[i], torn))          // the wrist goes first, the finger tips come after it
 const long = ([, W, a, b, T]) => [W, two(W, a, .5).map((v, i) => v - (i ? 0 : .3)), a, two(a, b, .5), b, two(b, T, .5).map((v, i) => v + (i ? .5 : -.3)), T]
 function wingskin(s, arm, tips, C, glow) {
   const [S, W] = arm, first = long(arm), T = first[6], [t5, t4] = tips, quad = (a, b, c) => Array.from({length: 9}, (_, j) => { const t = j / 8; return [0, 1].map(i => (1 - t) ** 2 * a[i] + 2 * t * (1 - t) * c[i] + t * t * b[i]) }), bow = (a, b, to, k) => quad(a, b, two(two(a, b, .5), to, k))
@@ -272,9 +273,9 @@ function wingarm(s, arm, {hot = 0} = {}) {
 }
 const REST = [[-1.6, -138]], AWAY = [[1, -149.6]], BACK = [[-1.6, -134.6]]
 // pull: how far it has got away, torn: how hard it has been torn back, fold and phase: how much it wrinkles and where, pulse: the light on what is around the stone, beat: the heart in the ribs
-export function crook2({a = .5, b = .45, open = .5, lit = 0, far = 1.7, size = .9, C = [1.4, -116.4], glow = .5, head = [-6.6, -146], skin = 1, foot = 0, cage = 1, pull = 0, torn = 0, fold = 0, phase = 0, pulse = 0, beat = .4} = {}) {
-  const s = sheet(), grip = (y, x) => { const k = torn * clamp((-100 - y) / 26, 0, 1); return [Math.round((x < 1 ? 3 : x < 13 ? -2 : -1) * k) + bow(y, -3 * torn), Math.round(4 * k)] }, arm = lies(ARM, pull, torn, fold), end = two(two(REST[0], AWAY[0], pull), BACK[0], torn), H = [Math.round(end[0] + head[0] + 1.6 - 2 * fold), Math.round(end[1] + head[1] + 138 + 3 * torn + 1.4 * fold)]; behind(old(), s, -94, far, torn > .1 ? grip : pull > .3 ? (y, x) => [Math.round((x < 1 ? -2 : x > 13 ? 1 : 2) * pull * clamp((-104 - y) / 18, 0, 1)) + bow(y, 2.4 * pull), 0] : fold > .1 && wring(fold, phase), torn > .5 ? -150 : -136)
-  if (skin) wingskin(s, arm, lies(TIPS, pull, torn, fold), C, glow)
+export function crook2({a = .5, b = .45, open = .5, lit = 0, far = 1.7, size = .9, C = [1.4, -116.4], glow = .5, head = [-6.6, -146], skin = 1, foot = 0, cage = 1, pull = 0, torn = 0, fold = 0, phase = 0, pulse = 0, beat = .4, wing = pull, late = wing} = {}) {
+  const s = sheet(), grip = (y, x) => { const k = torn * clamp((-100 - y) / 26, 0, 1); return [Math.round((x < 1 ? 3 : x < 13 ? -2 : -1) * k) + bow(y, -3 * torn), Math.round(4 * k)] }, arm = lies(ARM, wing, late, torn, fold), end = two(two(REST[0], AWAY[0], pull), BACK[0], torn), H = [Math.round(end[0] + head[0] + 1.6 - 2 * fold), Math.round(end[1] + head[1] + 138 + 3 * torn + 1.4 * fold)]; behind(old(), s, -94, far, torn > .1 ? grip : pull > .3 ? (y, x) => [Math.round((x < 1 ? -2 : x > 13 ? 1 : 2) * pull * clamp((-104 - y) / 18, 0, 1)) + bow(y, 2.4 * pull), 0] : fold > .1 && wring(fold, phase), torn > .5 ? -150 : -136)
+  if (skin) wingskin(s, arm, lies(TIPS, wing, late, torn, fold), C, glow)
   halo(s, ...C, size); stone(s, ...C, {a, b, open, lit, size})
   if (pull > .3) for (const [x, y, u, v, w] of [[5.4, 15, -5.6, -9.6, .9], [9.6, 18.4, -1, -13.4, 1.3], [13.4, 18.4, 2.6, -13.4, .9], [17.4, 15, 7, -10.4, 1.1]]) { const p = [H[0] + x, H[1] + y], q = [C[0] + u, C[1] + v]; s.line([q, two(q, p, .3), two(q, p, .7), p], [w + 1, w * .7, .6, .8], M.eye, {lift: -.6}) }          // what still holds it: thick where it grows out of the stone, thin at the end
   wingarm(s, arm)
@@ -283,6 +284,13 @@ export function crook2({a = .5, b = .45, open = .5, lit = 0, far = 1.7, size = .
   if (fold) folds(s, fold, phase, C); cast(s, pulse, C, size)
   if (torn > .5) { for (const [x, y, h, l] of [[10, 5, 3, -.5], [10, 8, 2, -2], [13, 5, 5, -.5], [13, 10, 3, -2], [14, 13, 2, -2], [11, 5, 1, 1.2], [12, 5, 1, 1.2]]) s.dot(H[0] + x, H[1] + y, M.eye, l, 1, h); for (const [x, y, l] of [[10, 3, .2], [11, 4, 1.2], [12, 4, 2], [13, 3, .6]]) s.dot(H[0] + x, H[1] + y, M.white, l, 1, 1) }          // the claw has gone into its skull: it bleeds from there, down over the brow
   s.more = {heart: C}; return s
+}
+// One of the two wants to get out, t in seconds, a second and a half in all: it draws in, bursts up (as a real flying fox opens its wing: slow at first, fastest in the middle, a soft end, the fingers after the wrist), beats twice, and is torn back in two pictures.
+// Then it bleeds, the wood still writhes once, and it's quiet
+export function struggle({t = 0} = {}) {
+  const go = (a, b, u = t) => { const k = clamp((u - a) / (b - a), 0, 1); return k * k * (3 - 2 * k) }, hill = (a, b, u = t) => Math.sin(clamp((u - a) / (b - a), 0, 1) * 3.14159) ** 2, snap = clamp((t - .86) / .07, 0, 1) ** 2, up = u => go(.14, .4, u) * (1 - .6 * hill(.42, .62, u) - .5 * hill(.62, .82, u))
+  const wince = go(0, .1) * (1 - go(.12, .24)), pull = go(.14, .36) * (1 - .1 * hill(.4, .6) - .08 * hill(.6, .8)) * (1 - snap), torn = snap * (1 - go(1.02, 1.34)), after = .55 * hill(1.08, 1.5)
+  return crook2({pull, wing: up(t) * (1 - snap), late: up(t - .07) * (1 - snap), torn, fold: Math.max(.6 * wince, after), phase: 2 + t * 5, a: .5 + .5 * torn - .2 * pull, b: .45 + .55 * pull - .25 * torn, open: .5 + .5 * pull, glow: .5 + .25 * pull - .2 * torn - .1 * after, pulse: .45 * torn, beat: .4 + .5 * pull - .4 * torn})
 }
 // ---- the bat it turns into on its way to his finger: the two of them in one skin. The body, the wings and the head that looks to the side are the old one's, as he knows them (beast.js). The other one's head sits beside it on a bare neck and pulls the other
 // way, about forty degrees apart and behind, as with everything that's born with two heads. Between the ribs lies the burst stone. at: where its head is, from the palm, cry: it screams
