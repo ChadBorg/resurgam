@@ -1,10 +1,10 @@
 // The bat that pesters him, as one that can move: the same animal as in pest.js, but built of joints, so it can be thrown, fall and be pulled apart. Drawn as he is: a black shape, three flat tones, a thin light edge, big tufts where the fur ends and none on the area.
 // Angles: 0 is to the right, 90 is up. lean: how far it has tipped over backwards. 0,0 is the middle of its breast
-import {Sheet, grain} from "./paint.js"
+import {MAT as M, Sheet, grain} from "./paint.js"
 import {SHOT, hand, head, inked} from "./pest.js"
 const R = Math.PI / 180, mix = (a, b, k) => a + (b - a) * k
 export const off = ([x, y], a, l) => [x + l * Math.cos(a * R), y - l * Math.sin(a * R)]
-const [RIM] = SHOT.RIM, K = SHOT.K[0]
+const RIM = M.batRim
 // Its back, bent: from the neck (0) to the tail (1), 58 long, and how wide it is on both sides there
 const MID = .34, LONG = 56, WIDE = [[0, 9, 8], [.14, 15, 13], [.34, 18, 17], [.56, 16, 17], [.76, 12, 14], [.9, 8, 10], [1, 3, 4]]
 const spine = ({lean = 0, curl = 0, long = 1}) => {
@@ -18,12 +18,12 @@ const edge = (S, side, f, much, n = 7, seed = 0) => { const l = []; for (let i =
 //   two bones to where the hand or foot goes: angles from its belly's side
 const bones = (from, lean, [a, b], l1, l2) => { const m = off(from, lean + a, l1), e = off(m, lean + b, l2); return [from, m, e] }
 const paw = (h, p, a, claws, k = 1) => { for (const d of claws) { const m = off(p, a + d * .8, 4 * k), e = off(p, a + d, 8.4 * k); h.l("K", [p, m, e], 3.8, 0, 2.4); h.l("F3", [p, m], 2.2, 0, 1.8); h.l("SL", [m, e], 1.8, 0, 1) } }
-const limb = (s, h, l, w0, w1, a, claws, dark) => { s.group(() => { h.l(dark ? "F0" : "F1", l, w0, 4, w1) }, RIM, dark ? -3 : -1); if (!dark) h.l("F2", l.map(([x, y]) => [x + .8, y - .8]), w0 * .4, 4, w1 * .4); paw(h, l[2], a, claws) }
+const limb = (s, h, l, w0, w1, a, claws, dark) => { s.group(() => { h.l(dark ? "F0" : "F1", l, w0, 4, w1) }, RIM, dark ? -2.4 : -.6); if (!dark) h.l("F2", l.map(([x, y]) => [x + .8, y - .8]), w0 * .4, 4, w1 * .4); paw(h, l[2], a, claws) }
 // A wing: its arm, and from the wrist four long fingers with the skin between them. a: the upper arm, b: the forearm, fan: how far it's open, len: how much of it turns to us
 const wing = (s, h, from, hip, lean, [a, b, fan, len], dark) => {
   const e = off(from, lean + a, 19 * len), w = off(e, lean + b, 23 * len), tips = [0, 1, 2, 3].map(i => off(w, lean + b + 4 + fan * [0, 40, 80, 118][i], [31, 35, 31, 25][i] * mix(.8, 1, fan) * len)), dip = (p, q, c, k) => [mix((p[0] + q[0]) / 2, c[0], k), mix((p[1] + q[1]) / 2, c[1], k)]
   const skin = [from, e, w, tips[0], dip(tips[0], tips[1], w, .3), tips[1], dip(tips[1], tips[2], w, .3), tips[2], dip(tips[2], tips[3], w, .3), tips[3], dip(tips[3], hip, w, .34), hip]
-  s.group(() => { h.p(dark ? "K" : "WG", skin, 0); if (!dark) for (const i of [0, 2]) h.p("WH", [w, tips[i], dip(tips[i], tips[i + 1], w, .3)], 0) }, RIM, dark ? -3 : -1)
+  s.group(() => { h.p(dark ? "K" : "WG", skin, 0); if (!dark) for (const i of [0, 2]) h.p("WH", [w, tips[i], dip(tips[i], tips[i + 1], w, .3)], 0) }, RIM, dark ? -2.4 : -.6)
   for (const t of tips) { h.l("K", [w, t], 2.6, 0, 1.6); h.l(dark ? "F2" : "CB", [w, t], 1.3, 0, 1) } for (const [l, u] of [[[from, e, w], 6]]) { h.l("K", l, u, 0, u * .7); h.l(dark ? "F1" : "F2", l, u - 2, 0, u * .7 - 2); if (!dark) h.l("RIM", l.map(([x, y]) => [x, y - 1]), 1, 0) } h.l("SL", [w, off(w, lean + b + 70, 5)], 1.6, 0, 1)
 }
 // The hole: torn skin that stands off, raw flesh, then nothing. k: how far it's open. In it the heart. cold: it has stopped and is empty
@@ -40,7 +40,7 @@ export function wretch({lean = 0, curl = 0, long = 1, neck = 12, bow = 0, nod = 
   if (!bare) wing(s, h, S.q(.12, -4), S.q(.66, -8), lean, wingF, true)
   limb(s, h, bones(S.q(.16, 6), lean, armF, 11, 12), 7, 4, lean + armF[1], [-34, 0, 34], true); limb(s, h, bones(S.q(.86, 4), dn, legF, 12, 12), 9, 4.4, dn + legF[1] + 20, [-36, -4, 28], true)
   if (!bare) wing(s, h, S.q(.12, -8), S.q(.62, -12), lean, wingN, false)
-  s.group(() => h.p("F1", [...edge(S, 1, .92, 3.4, 7, 5), S.q(1, 0), ...edge(S, -1, .92, 3.4, 7, 9).reverse()], 0), RIM, -.4)
+  s.group(() => h.p("F1", [...edge(S, 1, .92, 3.4, 7, 5), S.q(1, 0), ...edge(S, -1, .92, 3.4, 7, 9).reverse()], 0), RIM, 0)
   h.p("F0", [...edge(S, -1, .9, 1.4, 7, 9), ...edge(S, -1, .42, 3, 6, 2).reverse()], 0); h.p("F2", [...edge(S, 1, .86, 1.6, 7, 5).slice(0, 13), ...edge(S, 1, .34, 3, 5, 4).slice(0, 10).reverse()], 0)
   for (const [t, u] of [[.2, 9], [.44, 13], [.6, 6], [.74, 10], [.3, 1]]) h.p("F3", [S.q(t, u - 3.4), S.q(t - .02, u + 3), S.q(t + .13, u + .6)], 0)
   if (hole) holed(s, z(S.q(MID + .02, 2)), -lean, .72 * hole * size, beat, cold)

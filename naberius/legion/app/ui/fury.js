@@ -19,10 +19,10 @@ const Stage = me => { const {s} = me; let n = 0; const g = {aim: GUN.aim, open: 
 // small drops that fly and fall
 const fly = (g, floor = 4) => { for (const d of g.drops) { d.vy += .5; d.x += d.vx; d.y += d.vy } g.drops = g.drops.filter(d => d.y < floor + d.f); if (g.drops.length) { const l = g.drops.map(d => ({...d})); g.put(g.over, () => { const s = new Sheet(260, 240, 130, 210), h = hand(s, SHOT); for (const d of l) rope(h, [[d.x - d.vx * .9, d.y - d.vy * .9], [d.x, d.y]], d.w, .6); return inked(s) }) } }
 // ---- (2) the hit
-const HOVER = {x: -90, y: -78, lean: -4, curl: .12, nod: 4, bow: 0, neck: 12, jaw: 6, eye: "wild", hole: 0, long: 1, wingN: [128, 104, 1, 1], wingF: [96, 70, .9, .9], armN: [-50, -10], armF: [-24, 8], legN: [-60, -20], legF: [-90, -50]}
+const HOVER = {x: -91, y: -85, lean: -4, curl: .12, nod: -4, bow: 0, neck: 12, jaw: 6, eye: "wild", hole: 0, long: 1, wingN: [128, 104, 1, 1], wingF: [96, 70, .9, .9], armN: [-50, -10], armF: [-24, 8], legN: [-60, -20], legF: [-90, -50]}
 const HIT = 20, THROWN = poses([[0, {...HOVER, size: 1}], [HIT, {...HOVER, jaw: 10, size: 1}],
   // it's hit: its middle goes back, everything else is still where it was
-  [HIT + 1, {x: -93, y: -78, lean: 4, curl: .62, nod: 20, bow: 14, eye: "burst", jaw: 20, hole: 1, long: 1, wingN: [100, 70, .8, 1], wingF: [70, 40, .7, .9], armN: [-50, -20], armF: [6, 26], legN: [-4, 10], legF: [-24, 0]}, line], [HIT + 5, {x: -95, curl: .7, lean: 6, size: 1}],
+  [HIT + 1, {x: -93, y: -83, lean: 4, curl: .62, nod: 20, bow: 14, eye: "burst", jaw: 20, hole: 1, long: 1, wingN: [100, 70, .8, 1], wingF: [70, 40, .7, .9], armN: [-50, -20], armF: [6, 26], legN: [-4, 10], legF: [-24, 0]}, line], [HIT + 5, {x: -95, curl: .7, lean: 6, size: 1}],
   [HIT + 7, {x: -99, y: -88, lean: 16, curl: .95, nod: 44, bow: 26, size: .92, wingN: [64, 30, .45, 1], wingF: [44, 10, .2, .9], armN: [-66, -34], armF: [10, 16], legN: [4, 6], legF: [-6, 0]}, line], [HIT + 9, {x: -101, y: -96, lean: 22, curl: .9, nod: 50, size: .82}, line],
   // against the shelf: now it's the other way round, all of it is flung open
   [HIT + 10, {x: -100, y: -97, lean: 10, curl: -.3, nod: -30, bow: -26, long: .92, jaw: 24, size: .8}, line], [HIT + 12, {x: -98, curl: -.42, nod: -40, long: 1.04, wingN: [122, 98, .85, 1.1], wingF: [58, 44, -.8, 1.1], armN: [-64, -30], armF: [50, 96], legN: [-30, -76], legF: [-40, -100]}, fast], [HIT + 18, {x: -98, y: -96, lean: 6, curl: -.2, nod: -26, jaw: 22, wingN: [118, 90, .9, 1.1], wingF: [62, 48, -.8, 1.1]}],
@@ -39,7 +39,7 @@ export function* hits(me, g = Stage(me)) {
   let run = 0, wall = null
   for (let t = 0; t < HIT + 86; t++) {
     me.t = t; const u = t - HIT, o = THROWN(t)
-    if (u < 0) { const b = t < HIT - 4 ? Math.sin(t * .78) : 0; o.y -= 2.4 * b; o.wingN = [128 + 34 * b, 104 + 50 * b, 1, 1]; o.wingF = [96 + 26 * b, 74 + 40 * b, .9, .9]; o.jaw = 6 + 5 * Math.sin(t * 1.9); o.nod = 4 + 2 * Math.sin(t * .9); m.look = -1; l.ear = u > -5 ? 1 : .3; l.lid = .4; l.jaw = 0 }
+    if (u < 0) { const b = t < HIT - 4 ? Math.sin(t * .78) : 0; o.y -= 2.4 * b; o.wingN = [128 + 34 * b, 104 + 50 * b, 1, 1]; o.wingF = [96 + 26 * b, 74 + 40 * b, .9, .9]; o.jaw = 6 + 5 * Math.sin(t * 1.9); o.nod = -4 + 2 * Math.sin(t * .9); m.look = -1; l.ear = u > -5 ? 1 : .3; l.lid = .4; l.jaw = 0 }
     // the gun: it's still while it's all still, then it jumps
     g.aim = GUN.aim + (u < 1 ? 0 : u < 5 ? 3 : u < 8 ? lerp(3, 18, (u - 4) / 3) : lerp(18, 0, ease.both(clamp((u - 10) / 16, 0, 1)))); g.grip = [GUN.grip[0] + (u < 1 ? 0 : u < 5 ? 2 : u < 8 ? 6 : lerp(6, 0, clamp((u - 9) / 14, 0, 1))), GUN.grip[1] - (u < 5 ? 0 : u < 8 ? 3 : lerp(3, 0, clamp((u - 9) / 14, 0, 1)))]
     if (u === 0) { me.onSound?.("boom"); me.onFeel?.("pulse"); s.chest = 2; s.hem = 3; s.sag = 1 } if (u >= 0 && u < 3) me.air.bursts(CX + g.at(GUN.mouth)[0], GY + g.at(GUN.mouth)[1])
