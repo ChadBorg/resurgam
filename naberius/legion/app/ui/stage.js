@@ -37,12 +37,18 @@ export class Stage {
   // once: it never comes again just like this, so it isn't kept
   drawn(key, make, once) {
     const was = this.used(key); if (was) return opens(was)
-    const s = make().trimmed(); if (once) return s; const p = packs(s); this.kept.set(key, p); this.bytes += p.bytes; let n = this.kept.size; for (const [k, o] of this.kept) { if (this.bytes <= KEEP) break; this.kept.delete(k); if (n-- > 0 && this.soon.has(k)) this.kept.set(k, o); else this.bytes -= o.bytes } return s
+    const s = make().trimmed(); if (once) return s; this.takes(key, packs(s)); return s
+  }
+  // A sheet that is packed already
+  takes(key, p) {
+    this.bytes += p.bytes - (this.kept.get(key)?.bytes || 0); this.kept.delete(key); this.kept.set(key, p); let n = this.kept.size; for (const [k, o] of this.kept) { if (this.bytes <= KEEP) break; this.kept.delete(k); if (n-- > 0 && this.soon.has(k)) this.kept.set(k, o); else this.bytes -= o.bytes }
   }
   used(key) { const p = this.kept.get(key); if (p) { this.kept.delete(key); this.kept.set(key, p) } return p }
   // Will be needed soon, so it's among the last to go. Gives whether it's there. over: what it was needed for is over
   needs(key) { this.soon.add(key); return !!this.used(key) }
   over() { this.soon.clear() }
+  // These aren't needed any more
+  drops(keys) { for (const k of keys) { this.soon.delete(k); const p = this.kept.get(k); if (p) { this.kept.delete(k); this.bytes -= p.bytes } } }
   // The memory is wanted for something else. What's on the sheet stays there
   lets() { this.kept.clear(); this.bytes = 0 }
   // A part on the sheet, laid there once. make gives how it's drawn
