@@ -6,6 +6,7 @@ import {MAT as M, Sheet, grain, smooth} from "./paint.js"
 import {staff, crystal, visage, wood, TWIGS, SLIPS, SIGN, ORB, STANDS, END, LEG} from "./staff.js"
 import {grander, stone, scream} from "./grander.js"
 import {hides, HIDES, REST as STILL, beat} from "./hides.js"
+import {skull} from "./skull.js"
 import {ash, rests} from "./great.js"
 const mix = (a, b, k) => a + (b - a) * k, two = (a, b, k) => a.map((v, i) => mix(v, b[i], k)), clamp = k => Math.max(0, Math.min(1, k)), ease = k => { k = clamp(k); return k * k * (3 - 2 * k) }, R = Math.PI / 180
 const keys = (l, t) => { let i = 0; while (i < l.length - 1 && l[i + 1][0] <= t) i++; if (t <= l[0][0]) return l[0][1]; if (i === l.length - 1) return l[i][1]; const [a, x] = l[i], [b, y] = l[i + 1], k = (t - a) / (b - a); return Array.isArray(x) ? two(x, y, k) : mix(x, y, k) }
@@ -108,16 +109,17 @@ function skin(s, n, [x0, y0]) {
 const NARROW = HIDES.find(h => h.key === "narrow"), HOME = [NARROW.x + NARROW.fall[0], NARROW.y + NARROW.fall[1]], SLIDES = [[80, 0], [82, .1], [84, .45], [86, 1.06], [88, .96], [90, 1]], BURNS = [[86, 0], [97, 60]], SETTLES = [[87, 0], [89, .5], [92, -.3], [95, 0]], RESTS = 87          // from this picture on it hangs, stands and looks as grander.js draws it
 // chin: where it sits on the neck, back: how far it's thrown back
 const there = (s, [x, y], k, back, draw) => { const c = Math.cos(back * R), q = Math.sin(back * R); s.straight(); s.m = [k * c, k * q, -k * q, k * c, x + 43.5 * k * q, y - 43.5 * k * c]; s.s = k; draw(); s.straight() }
+let bones; const under = () => bones ||= (() => { const s = new Sheet(40, 46, 20, 149); skull(s, {red: RED}); skull(s, {red: RED, over: true}); return s })()
 // The skin of the palm. Before it tears: stretched over the grand head that wants out, and one knows it already: its slanting brows, its fangs, the roots of horn and wing. No holes, the skin is still whole; only behind its eyes something glows. k: how far it bulges, seam: how far it has begun to split, 0 to 1
 function veiled(s, x, y, k, seam = 0) {
   const at = (u, v) => [x + u * k, y + v * k], P = (p, m, l) => s.poly(p.map(([u, v]) => at(u, v)), m, {flat: true, lift: l}), L = (p, w, l, m = M.pelt) => s.line(p.map(([u, v]) => at(u, v)), w, m, {lift: l})
   s.group(() => { s.poly([[-7.6, -34.6], [-10.6, -31.4], [-14.6, -31.6], [-18.6, -30], [-20.2, -26], [-18.8, -21.6], [-17.6, -17.6], [-14, -11.6], [-13, -4], [-8.6, 3.6], [-3, 7.4], [3, 7.4], [8.6, 3.6], [13, -4], [14, -11.6], [17.6, -17.6], [18.2, -25], [20, -31], [20.4, -37], [18.4, -41], [15, -42.4], [12, -40.4], [10.4, -36], [8, -34.4], [6, -36.6], [3.6, -34.4], [1.4, -36.8], [-1, -34], [-3.4, -36.4], [-5.4, -34]].map(([u, v]) => at(u, v)), M.pelt, {puff: 5 * k, lift: .2}) }, M.batRim, -.2)
-  for (const d of [-1, 1]) {
-    P([[d * 2.4, -16.4], [d * 6, -19.6], [d * 14.4, -26], [d * 15, -20.4], [d * 10.6, -14.6], [d * 5, -13.2]], M.pelt, -2.4); P([[d * 4.6, -16], [d * 7.4, -18.4], [d * 12.6, -21.8], [d * 11.8, -18.6], [d * 8, -15.4]], M.lining, -1.2)          // no eye yet: a hollow under the brow, and a dull light in it
-    L([[d * 1.4, -18], [d * 6.4, -21.4], [d * 14.4, -28.4]], [2.6, 3, 1.8], 4.6); L([[d * 16.4, -18.6], [d * 12, -11.6], [d * 9.6, -10.4]], [2.2, 1.6, 1], 3.6)          // brow and cheekbone press through
-  }
-  L([[16.4, -38.6], [14.6, -33], [10, -28.4], [4.6, -26.6], [1.4, -27]], [6, 5, 2.6, 1.6, 1], 2.8); L([[14.4, -40], [12.4, -35], [8.4, -31]], 1.4, 5); L([[18.8, -36], [17, -30.6], [13.6, -27]], 1.4, -2)          // on this side the thick round root of a horn lifts it like the pole of a tent
-  L([[-18, -26.4], [-14.6, -29], [-10.4, -29]], [2.4, 3, 1.8], 2.8); L([[-10.6, -29.4], [-6, -28.6], [-1, -28.4]], 1.2, 2.8); L([[-18, -23], [-11.6, -25], [-5, -24.4]], 1, 2.4)          // on that one the knuckle of a wing, low and wide. The folds run from both to the place where it will tear
+  // under it the skull itself, dot by dot the one that will come out (skull.js): what is bright there lifts the skin, its sockets and gaps are hollows, and only its eyes glow through
+  const bone = under(), inside = (X, Y) => { for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [0, 0]]) { const i = ((Y + b) * s.w + X + a) * 4; if (s.data[i] !== M.pelt || !s.data[i + 3]) return false } return true }, was = new Map()
+  for (let v = -34; v < 7; v += .5 / k) for (let u = -17; u < 19; u += .5 / k) { const i = (Math.floor(v + 34.6 + 2) * bone.w + Math.floor(u + 20)) * 4; if (!bone.data[i + 3]) continue; const [A, B] = s.map(at(u, v)), X = Math.floor(A), Y = Math.floor(B); if (was.has(Y * 1024 + X) || !inside(X, Y)) continue; const m = bone.data[i], l = (bone.data[i + 3] - 128) / 16; was.set(Y * 1024 + X, m === M.claw ? [M.pelt, .9 + l * .75] : m === M.dark ? [M.pelt, -3] : m === M.eye || m === M.white || m === M.ember ? [v < -14 ? M.lining : M.pelt, v < -14 ? -.6 : 1] : m === M.pelt ? [M.pelt, l * .8] : m === M.batRim ? [M.pelt, 2.4] : [M.pelt, .4]) }
+  for (const [id, [m, l]] of was) s.put(id & 1023, id >> 10, m, 0, 0, l)
+  L([[16.4, -38.6], [14.6, -33], [11, -29]], [6, 5, 2.6], 2.8); L([[14.4, -40], [12.4, -35], [9.4, -31]], 1.4, 5); L([[18.8, -36], [17, -30.6], [14.6, -28]], 1.4, -2)          // on this side the thick round root of a horn lifts it like the pole of a tent
+  L([[-18, -26.4], [-14.6, -29], [-11.4, -30]], [2.4, 3, 1.8], 2.8)          // on that one the knuckle of a wing, low and wide
   L([[-9, -32.4], [-7.4, -34], [-5.4, -33.4], [-3.4, -35.6], [-1, -33.4], [1.4, -36], [3.6, -33.8], [6, -36], [8, -33.8]], 1, .4, M.eye)          // the stone has gone through it already
   P([[-10.6, -8.6], [-4, -9.6], [4, -9.6], [10.6, -8.6], [11.4, -3.6], [7.6, 2.4], [-7.6, 2.4], [-11.4, -3.6]], M.pelt, -2.8); L([[-1, -19], [.2, -14], [0, -11.6]], [2, 1.8, 2.6], 3.4)
   for (const [u, n, w] of [[-7.8, 10.6, 2.1], [-4.4, 4.8, 1.5], [-1.5, 4.2, 1.3], [1.5, 4.2, 1.3], [4.4, 4.8, 1.5], [7.8, 11.2, 2.1]]) P([[u - w, -9.4], [u + w, -9.4], [u + Math.sign(u) * .5, -9.4 + n]], M.pelt, 5); for (const u of [-5, -1.8, 1.8, 5]) P([[u - 1.3, 3], [u + 1.3, 3], [u, -1.4]], M.pelt, 3.6)          // its teeth stand out under the skin like knuckles under a glove
