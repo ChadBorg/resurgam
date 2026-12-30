@@ -2,6 +2,7 @@
 // What happens by itself hangs on the beat of the candle's flame (main.js), like the letters of the spells: with nobody there, the screen off or something before the page there's no beat, and nothing is painted.
 // The signs beside the lines of a list do the same (lights), and a switch goes over from one of its states into the other (flips). Their drawings are in moves-notes.js.
 import {HIS} from "./his.js"
+import {SIGN} from "./kinds.js"
 import {MOVES as SIDE} from "./moves.js"
 import {NOTED} from "./moves-notes.js"
 import {SETTINGS} from "./moves-settings.js"
@@ -17,7 +18,7 @@ const less = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)"), quiet 
 let seed = 11; const random = () => (seed = seed * 16807 % 2147483647) / 2147483647, between = ([a, b]) => a + random() * (b - a), other = (n, not) => { const i = Math.floor(random() * (n - (not >= 0 && n > 1 ? 1 : 0))); return not >= 0 && n > 1 && i >= not ? i + 1 : i }
 const moves = c => MOVES[c.dataset?.sign], open = l => l === 2 || l === 3, state = n => n.replace(/-$/, "")
 // The rows of one drawing, and it painted: how warm, from the light at rest to the one it goes to. A sign without a drawing of its own for the light has the same in both. While a switch goes over, base says which of its two states a drawing is made from: 0 the one it leaves, 1 the one it goes to
-const drawn = (c, [, base, own]) => { const w = c.wakes, n = w.left && !base ? w.left : c.dataset.sign; return (base && HIS[n + "+"] || HIS[n]).map((r, y) => own[y] ?? r) }
+const drawn = (c, [, base, own]) => { const w = c.wakes, n = w.left && !base ? w.left : c.dataset.sign, r = base && HIS[n + "+"] || HIS[n] || SIGN[n]; return r ? r.map((r, y) => own[y] ?? r) : own }          // what's laid of bones has no rows: there it says itself what it is, and tinted() knows it
 const paint = (c, which, d, warm, top) => { c.lit = null; tinted(c, `${which} ${warm.toFixed(2)} ${top}`, () => drawn(c, d), warm, top) }
 const still = (c, l) => { if (c.lit !== l) shine(c, l) }
 // Brings a sign to where it has to be: 1 at rest, 0 at rest and far from the candle, 2 the candle stands on it, 3 its page is open. Whoever comes in the middle of a move goes on from there
@@ -34,13 +35,14 @@ const stops = c => { const w = c.wakes; clearTimeout(w.t); w.t = 0; w.struck = -
 // l: how near the candle is, as in shine(). One that comes into sight with the candle on it already wakes all the same. A row with several things in it says itself what gets light (goes)
 export const lights = (c, l) => { if (c.goes) return c.goes(l); if (!c.wakes && !moves(c)) return shine(c, l); if (open(l) && !(c.wakes?.goal >= 0)) wake(c, 0); return wake(c, l) }
 // Its row is out of sight: it does nothing any more, and whoever sees it again sees it from the beginning
-export const rests = c => { c = c?.s || c; if (!c?.wakes) return; if (small?.c === c) small = null; stops(c); clearTimeout(c.late); c.late = 0; c.wakes.goal = -1; c.wakes.at = 0; c.lit = null }
+export const rests = c => { c = c?.s || c; if (!c?.wakes) return; if (small?.c === c) small = null; stops(c); if (c.late) { clearTimeout(c.late); c.late = 0; c.dataset.sign = c.goal } c.wakes.goal = -1; c.wakes.at = 0; c.lit = null }
 // A switch has been pressed, name is the state it's in now. The sign goes over in the next picture, and off is on backwards unless it has drawings of its own. However fast somebody presses, it goes over twice a second at most and ends where the switch is
 export function flips(c, name) { if (!MOVES[state(name)]?.on) return turned(c, name); c.goal = name; if (!c.late) flip(c) }
 function flip(c) {
   c.late = 0; const to = c.goal, from = c.dataset.sign, w = c.wakes, m = MOVES[state(to)]; if (to === from) return
-  if (!w || w.goal !== 2 || quiet() || !c.isConnected) { if (w) stops(c); return turned(c, to) }
+  if (!w || quiet() || !c.isConnected) { if (w) { stops(c); w.at = open(w.goal) ? 1e9 : 0; still(c, Math.max(0, w.goal)) } return turned(c, to) }
   const ms = w.struck >= 0 ? 40 : soon(w, performance.now()); if (ms) { c.late = setTimeout(flip, ms, c); return } if (small?.c === c) ends()
+  if (w.goal !== 2) { stops(c); w.ups.push(performance.now()); w.at = open(w.goal) ? 1e9 : 0; c.dataset.sign = to; c.lit = null; still(c, Math.max(0, w.goal)); return }          // the candle isn't there: it's simply the other one
   stops(c); c.dataset.sign = to; w.left = from; w.at = 1e9; w.up = true; hits(c, to === state(to) ? m.on : m.off || m.on.toReversed().map(([ms, base, own]) => [ms, 1 - base, own]))
 }
 // One after the other they answer, from the first to the last, and lie down again
