@@ -15,7 +15,7 @@ const c = document.querySelector("canvas"); let st
 try { st = new Stage(c, W, H); build(st) } catch (e) { console.log(e.stack) }
 const SEED = 7, WHO = 5, PAGES = 4, LEVELS = 16, STUBS = [1, 5, 9, 13]          // how finely the fire follows the copy, and where it is when a copy breaks off
 class Reader extends Life {
-  constructor(seed) { super(seed, {born: true}); Object.defineProperty(this, "hurry", {get: () => false, set() {}}) }
+  constructor(seed) { super(seed, {born: true}); this.drips.wait = Infinity; Object.defineProperty(this, "hurry", {get: () => false, set() {}}) }          // no wax runs here: a round has to end where it began, and wax that has run down never goes up again
   *reading() { const h = this.s.mid; for (;;) { for (let line = this.between(4, 6); line > 0; line--) yield* this.line(); yield* this.leaf(); h.look = -1; yield 6 } }          // shorter pages, so that four of them make a round
 }
 const steps = (l, n) => { for (let i = 0; i < n; i++) l.step(); return l }
@@ -56,9 +56,9 @@ const READ = round(1100, 1500), reading = () => steps(new Reader(READ.seed), REA
 const OPEN = steps(reading(), 1), FIRST = heads(OPEN), HOME = OPEN.s.book.n % PAGES, again = l => ready(l) && heads(l) === FIRST && !l.s.ring && !l.s.book.hot && !l.s.tint.some(v => v > 0) && ENTRY[l.s.book.n % PAGES] && l.s.book.bitten !== l.s.book.n
 // Where a film may go over into that round, for each page: [moment, what the cave looks like then]
 const ENTRY = []; { const l = reading(); for (let i = 0; i < READ.n; i++) { l.step(); const p = l.s.book.n % PAGES; if (!ENTRY[p] && ready(l) && heads(l) === FIRST) ENTRY[p] = [i, shapes(l)] } }
-function closes(l, first, least, most, step) {              // a piece of standing still that closes. first: moments before it may begin
+function closes(l, first, least, most, step) {              // a piece of standing still that closes. first: moments before it may begin. It never begins when a sign on the stones is just about to glow: a letter that is broken off has to be able to go on from its first moment
   const seen = []; let best = null
-  for (let n = 0; n < first + most * 3; n++) { if (n >= first && quiet(l)) { const s = l.s, key = [s.breath, s.mid.br, s.left.br, s.right.br, s.stone.up].join(), now = looks(l); for (const o of seen) if (o.key === key && n - o.n >= least && n - o.n <= most && (n - o.n) % step === 0) { const d = apart(now, o.now) + (o.n - first) / 2; if (!best || d < best.d) best = {from: o.n, n: n - o.n, d} } seen.push({key, now, n}) } l.step() } return best
+  for (let n = 0; n < first + most * 3; n++) { if (n >= first && quiet(l)) { const s = l.s, key = [s.breath, s.mid.br, s.left.br, s.right.br, s.stone.up].join(), now = looks(l); for (const o of seen) if (o.key === key && n - o.n >= least && n - o.n <= most && (n - o.n) % step === 0) { const d = apart(now, o.now) + (o.n - first) / 2; if (!best || d < best.d) best = {from: o.n, n: n - o.n, d} } seen.push({key, now, n}) } l.step(); if (seen.at(-1)?.n === n && !dark(l)) seen.pop() } return best
 }
 // ---- the errand as one run, with names at the places where it's cut. l.how says how far the copy is, as in the app
 function* errand(l) {
@@ -75,7 +75,7 @@ const sleeper = page => { const l = calm(); l.s.book.n = page; Object.assign(l, 
 const until = (l, name) => { while (l.cuts[name] === undefined && l.at < 5000) go(l); return l }
 const AWAY = closes(until(begun(), "away"), 20, 60, 130, 1)
 const away = more => { const l = until(begun(HOME, more), "away"); through(l, AWAY.from, AWAY.n); l.go = true; return l }          // it comes back at the end of a round
-const FIRE = closes(until(away(), "fire"), 34, 200, 260, 5)
+const FIRE = closes(until(away(), "fire"), 34, 170, 260, 5)
 const fire = (k, more = {}) => { const l = until(away({burnt: k / LEVELS, many: FIRE.n / 5, ...more}), "fire"); return l }
 // A film that leads back to reading: of some ways to go on, the one that gets there soonest
 function back(make, more) {
@@ -120,8 +120,8 @@ const EVERY = 24, LONGEST = 30, TELL = () => shapes(until(begun(), "call")), rin
 function way(m, k) { const l = upto(m, k); l.calls = true; let n = 0; while ((!l.act.over || l.s.beast) && n <= LONGEST) { go(l); n++ } if (!dark(l)) n = Math.max(n, 5); return {n, then: comes(l)} }
 function ways(m) {
   const {n} = m, list = [], l = m.make(); let next = 6; for (let k = 0; k < n; k++) {
-    led(l, k, n, m.goal); if (k < next) continue; if (l.act.over) { if (free(l) && dark(l)) { list.push([k, "", comes(l)]); next = k + 8 } continue }
-    const w = way(m, k); if (w.n > LONGEST) { next = k + 6; continue } list.push([k, w.n > 1 ? "." + k : "", w.then]); next = k + EVERY }
+    led(l, k, n, m.goal); if (k < next) continue; if (l.act.over && !free(l)) continue; if (l.act.over && dark(l)) { list.push([k, "", comes(l)]); next = k + 8; continue }          // where a sign on the stones still glows it goes out on a short way
+    const w = way(m, k); if (w.n > LONGEST) { next = k + 6; continue } list.push([k, w.n > 1 ? "." + k : "", w.then]); next = k + (l.act.over ? 8 : EVERY) }
   return list
 }
 const made = {}, main = name => made[name] ||= (() => { const {make, film} = OWN[name], f = film ? film(make()) : back(make), m = {make: () => make(f.luck), n: f.n, goal: f.goal}; return {...m, film: () => ({...f, l: m.make()}), ways: ways(m)} })()

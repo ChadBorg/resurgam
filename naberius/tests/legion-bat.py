@@ -36,7 +36,7 @@ def here():
     """Whether he's on the screen: his picture is taken twice a second as long as he is."""
     return any(e.name.endswith(" Naberius.png") and time.time() - e.stat().st_mtime < 1.3 for e in os.scandir(f"{tmp}/pictures"))
 def talks(): return any(not e.name.endswith(" Naberius.png") and time.time() - e.stat().st_mtime < 1.3 for e in os.scandir(f"{tmp}/pictures"))
-def calls(): return [json.loads(l) for l in open(f"{tmp}/calls")]
+def calls(): return [json.loads(l) for l in open(f"{tmp}/calls").read().split("\n")[:-1]]          # read in one go, and what stands behind the last end of a line is still being written
 def told(at, *tears): put(f"{legion}/one.json", json.dumps({"at": at, "tears": [{"id": f"{time.time_ns()}", "from": a, "to": b, "ms": round(time.time() * 1000 + 350)} for a, b in tears]}))
 def bus_call(method, *a): return subprocess.run(["gdbus", "call", "--session", "--dest", "org.resurgam.Naberius", "--object-path", "/Naberius", "--method", f"org.resurgam.Naberius.{method}", *a], env=dict(env, PATH=os.environ["PATH"]), capture_output=True, text=True)
 line = None

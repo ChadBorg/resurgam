@@ -1,7 +1,7 @@
 // The air torn open behind his chair, as high as he is: the way he goes when he's wanted on another device. Cloth of dark like the tears of his bats (tear.js), and behind it the same kind of room.
 // In two pieces, so that he can be between them: what's to be seen through it, and its edges. 0,0 is the ground between his feet
 import {MAT as M, Sheet, grain} from "./paint.js"
-import {flame} from "./candles.js"
+import {ledge} from "./flames.js"
 const N = 22, TOP = [13, -188], END = [-11, 19], WIDE = 74, LEDGE = [43, -121]
 export const middle = t => [TOP[0] + (END[0] - TOP[0]) * t + 5 * Math.sin(t * Math.PI) + (t > 0 && t < 1 ? 6 * (grain(Math.round(t * N), 13) - .5) : 0), TOP[1] + (END[1] - TOP[1]) * t]
 // down: how far it has been torn, from the top. open: how far it gapes. hang: the rags swing
@@ -13,8 +13,8 @@ export function beyond({down = 1, open = 1, own = 1, beat = 0} = {}) {
   for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) { if (!is(x, y)) continue
     const X = x - s.ox, Y = y - s.oy, row = Math.floor((Y + 208) / 11), v = (Y + 208) % 11, u = (X + 300 + row * 13 + Math.floor(7 * grain(row, 2))) % 27, near = Math.hypot(X - LEDGE[0], (Y - LEDGE[1] + 8) * .8), joint = v === 0 || u === 0
     if (!is(x, y - 2) || !is(x - 2, y) || !is(x - 1, y - 1)) s.put(x, y, M.dark, 0, 0, -1); else s.put(x, y, M.rock, 0, joint ? .6 : v === 1 ? -.5 : 0, (joint ? -2.2 : v === 1 ? .5 : 0) + Math.max(-3.4, 2 - near * .052) + (grain(x >> 1, y >> 1) > .86 ? -.8 : 0)) }
-  const px = (x, y, k, l) => { if (is(x + s.ox, y + s.oy)) s.put(x + s.ox, y + s.oy, k, 0, 0, l) }, [a, b] = LEDGE; for (let x = -9; x < 10; x++) for (const j of [0, 1, 2]) px(a + x, b + j, M.rock, [2.6, 0, -2][j]); for (let y = 1; y < 9; y++) for (let x = -2; x < 2; x++) px(a + x, b - y, M.cwax, x < 0 ? 1.4 : 0)
-  const f = flame(1, beat % 4, own); for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) { const i = (y * f.w + x) * 4; if (f.data[i + 3]) px(a + x - f.ox, b - 9 + y - f.oy, f.data[i], (f.data[i + 3] - 128) / 16) }
+  const px = (x, y, k, l) => { if (is(x + s.ox, y + s.oy)) s.put(x + s.ox, y + s.oy, k, 0, 0, l) }, [a, b] = LEDGE; for (let x = -9; x < 10; x++) for (const j of [0, 1, 2]) px(a + x, b + j, M.rock, [2.6, 0, -2][j]);
+  ledge((x, y, k, l) => px(a + x, b + y, k, l), beat, own)
   return s
 }
 // Its edges, rolled back towards us, with the rags that hang from them, and the threads that still hold

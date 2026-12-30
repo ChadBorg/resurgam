@@ -26,6 +26,7 @@
 #include <vector>
 
 enum Kind : uint8_t { Shape = 1, Picture, Sound, Word, Echo, Pad = 16, Point, Roll, Ping, Key, Text, Seen, Wish, Bye };
+constexpr int SILENT = 1250;                                                    // ms without a word while something is held: it's let go of until the line is back
 constexpr int QUIET = 5000;                                                     // ms without a word from the other end: the line is dead
 using Bytes = std::string;
 using Flat = std::map<std::string, std::string>;

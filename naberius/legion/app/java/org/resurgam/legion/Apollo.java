@@ -49,7 +49,7 @@ final class Apollo {
         boolean paired, busy;
     }
 
-    static final int HANDS = 0x1f00, MOUSE = 0x800, KEYS = 0x1000;          // of the rights. HANDS: controller, touch, pen, mouse, keyboard
+    static final int HANDS = 0x1f00, PAD = 0x100, TOUCH = 0x200, MOUSE = 0x800, KEYS = 0x1000;          // of the rights. HANDS: controller, touch, pen, mouse, keyboard
     static int late;                                    // ms a goodbye takes longer: only the test of that sets it
     private static final int MOST = 1 << 20;
     private static final SecureRandom CHANCE = new SecureRandom();

@@ -49,7 +49,7 @@ done
 
 # Naberius must start with the Qt that is in this image. This much of him runs without a screen.
 [[ "$("${ROOT}/usr/bin/naberius" --check-orders <<< "clip that")" == "clip 60"* ]] || fail "Naberius does not start"
-for part in nab nab-possess nab-show nab-sharp nab-fast nab-steady nab-freeze spirit.py nab-setup naberius.md naberius-legion.md nab-legion nab-box legion.py legion_door.py legion_sight.py legion-eye legion-glass libnabeye.so; do
+for part in nab nab-possess nab-show nab-sharp nab-fast nab-steady nab-freeze spirit.py nab-setup naberius.md naberius-legion.md nab-legion nab-box legion.py legion_door.py legion_sight.py version.json legion-eye legion-glass libnabeye.so naberius-pad; do
     [[ -s "${ROOT}/usr/libexec/naberius/${part}" ]] || fail "Naberius misses ${part}"
 done
 [[ "$("${ROOT}/usr/bin/naberius" --check-orders <<< "use the mother box to find my resume")" == "errand do"* ]] || fail "Naberius would stream instead of handing out work"

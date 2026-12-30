@@ -439,6 +439,25 @@ def killed():
     go.close(); box.terminate(); box.wait()
 
 
+def work():
+    """What a Claude sends for its work lies in a folder of its own on every device, and never where the owner's files lie."""
+    w = World("work", "go", "thor"); w.wake("go", "thor"); bench, patch, pic, own = f"{top}/home/Downloads/Legion/Workshop", f"{top}/some.patch", f"{top}/shot.png", f"{top}/theirs.jpg"
+    for at, words in ((patch, "a patch"), (pic, "a picture"), (own, "theirs")): open(at, "w").write(words)
+    w.say("thor", "send", own, "my Go"); until(lambda: w.news("go", "file"))
+    want("said as always", w.say("go", "send", patch, "my Thor", "--workshop"), (0, "Sending some.patch to your Thor.")); w.say("go", "send", "--workshop", patch, "the mother box"); w.say("thor", "send", pic, "my Go and the mother box", "--workshop")
+    want("on the Thor: into the workshop, and the gallery leaves it out", (until(lambda: get_(f"{w.at}/thor-Downloads/Workshop/some.patch")), os.path.exists(f"{w.at}/thor-Downloads/Workshop/.nomedia")), ("a patch", True)); want("and that's what it says", until(lambda: w.news("thor", "file")) and w.news("thor", "file")[0]["words"], "Your Go sent something. some.patch is in Downloads, Legion, Workshop.")
+    want("on the PC", (until(lambda: get_(f"{bench}/some.patch")), until(lambda: get_(f"{bench}/shot.png"))), ("a patch", "a picture")); want("the Go hears where", until(lambda: [n["words"] for n in w.news("go", "delivered") if "mother box" in n["words"]]), ["some.patch is on the mother box now, in Downloads, Legion, Workshop."])
+    want("on the Go", until(lambda: get_(f"{w.at}/go-Downloads/Workshop/shot.png")), "a picture"); want("nothing of it lies among the owner's files", ({d: sorted(os.listdir(f"{w.at}/{d}-Downloads")) for d in ("go", "thor")}, [n for _, _, names in os.walk(f"{w.at}/Documents") for n in names if n in ("some.patch", "shot.png")]), ({"go": ["Workshop", "theirs.jpg"], "thor": ["Workshop"]}, []))
+    want("\"last\" is still what the owner got", os.path.basename(L.newest(w.heads["go"])[1]), "theirs.jpg"); want("and \"last\" is never work", w.say("go", "send", "last", "my Thor", "--workshop"), (1, "Name the file that goes to the workshop. \"last\" is what the owner got last."))
+    w.say("go", "send", patch, "my Thor", "--workshop"); want("the same name once more: beside it", until(lambda: get_(f"{w.at}/thor-Downloads/Workshop/some (2).patch")), "a patch"); w.say("go", "send", patch, "my Thor"); want("without the word it lands where it always did", until(lambda: get_(f"{w.at}/thor-Downloads/some.patch")), "a patch"); w.sleep("go", "thor"); w.off()
+
+
+def get_(at):
+    with contextlib.suppress(OSError):
+        if os.path.getsize(at):          # an empty one only holds the name. Windows doesn't let anything take its place while somebody has it open, and this is asked a hundred times a second
+            with open(at) as f: return f.read()
+
+
 def files():
     w = World("file", "go", "thor"); w.wake("go")
     # Cut off in the middle
@@ -731,7 +750,7 @@ def landing():
 
 
 begun = time.monotonic()
-for test in (service, landing, where, linking, signing, errands, queue, away, killed, files, vessel, phone):
+for test in (service, landing, where, linking, signing, errands, queue, away, killed, files, work, vessel, phone):
     if not [o for o in only if o[0] != "-"] or test.__name__ in only:
         t = time.monotonic()
         try:
