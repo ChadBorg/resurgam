@@ -87,14 +87,15 @@ const skull = (b, cock, lit) => {
   // the throat behind the jaws, and the tongue
   b.p("K", [j.at([18, -10]), h.at([19, -15]), h.at([34, -16]), [39, -12], [35, -6], j.at([30, -7])]); b.p("B0", [j.at([20, -10]), h.at([21, -15]), h.at([34, -16]), [38, -12], [34, -7]]); if (cock > .3) { const T = [[33, -11], j.at([28, -13]), j.at([23, -13.6]), j.at([20.6, -16.4])]; b.l("K", T, 4.4, 2.6, 4); b.l("B1", T, 3, 1.4, 4); b.l("B2", moved(T, 0, -.8), 1, 1, 4) }
   j.p("K", up([[37.6, -15], [38.4, -8.6], [33, -3.6], [21, -3.4], [16, -6], [16, -9.4], [19, -9], [31, -9.6], [33, -15]])); j.p("C1", up([[36.4, -14], [37, -9], [32.4, -4.6], [21.4, -4.4], [17.2, -6.4], [17.4, -8], [31.6, -8.6], [34, -14]])); j.p("C2", up([[36, -14], [35.6, -9.6], [31.6, -6.6], [17.8, -6.6], [17.8, -8], [31.6, -8.6], [34, -14]]))
-  for (const [x, l] of [[17.8, 5.6], [21.4, 3], [24.4, 2.4], [27.4, 2.4]]) { j.p("K", up([[x - 1.6, -7.4], [x - .2, -9 - l], [x + 2.2, -7.4]])); j.p("C3", up([[x - .8, -7.4], [x, -8 - l], [x + 1.4, -7.4]])) }
+  const tooth = (p, x, y, w, l, K) => { if (K) p.p("K", up([[x - w / 2 - 1, y], [x - .4, y + l + 1.4 * Math.sign(l)], [x + w / 2 + 1, y]])); p.p(K ? "C3" : "C1", up([[x - w / 2, y], [x - .2, y + l], [x + w / 2, y]])) }
+  for (const x of [21.4, 24, 26.6]) tooth(j, x, -7.4, 2.6, -2.4); tooth(j, 29, -7, 2.8, -5.4, 1)
   h.p("K", up([[24, -10], [17.6, -11], [17.4, -16.6], [21.4, -20.6], [25.4, -22], [29, -27], [31, -34.6], [34.6, -29], [42.4, -32.6], [41, -24], [40, -16.6], [36.6, -11], [32.6, -11]]))
   h.p("G1", up([[29.6, -26], [31.4, -32], [33.6, -28]])); h.p("B1", up([[31, -26], [31.6, -30], [32.6, -27.4]])); h.p("G1", up([[35, -27.6], [41, -31], [39.4, -23]])); h.p("B1", up([[37, -26.6], [40, -29], [38.8, -24]]))
   h.p("C1", up([[18.6, -12.4], [18.6, -16], [22, -19.4], [26, -20.6], [30, -26], [35, -27], [38.6, -23.6], [38.8, -17.4], [35.4, -13], [32, -12], [31, -14.4], [26, -14.4], [24, -12.4]])); h.p("C2", up([[18.6, -14.4], [22, -19.4], [26, -20.6], [30, -26], [35, -27], [37, -24], [36, -20], [32.6, -17], [25, -16], [21, -14]]))
   h.p("K", up([[24.6, -17.6], [27, -20.6], [32.4, -22.6], [32.8, -18.4], [29.6, -16.2]])); h.p(lit ? "E1" : "B0", up([[26, -18], [28, -19.8], [31.6, -21], [31.6, -18.6], [29.2, -17.2]])); if (lit) h.r("E3", 29, -21, 30, -21); h.l("C3", up([[25.6, -21], [29, -24], [33, -24.4]]), 1.4); h.p("K", up([[19.6, -16.6], [21.6, -18], [21.6, -15.8]]))
   // its cheek, torn down to the strings that still hold the jaw
   h.p("B0", up([[33, -16.6], [37.6, -19], [38, -13.6], [34, -11.6]])); h.p("B1", up([[34, -16], [37, -18], [36.8, -14], [34.8, -12.8]]))
-  for (const [x, l] of [[18.8, 6.8], [23.2, 3.4], [26.4, 3], [29.4, 2.4]]) { h.p("K", up([[x - 1.4, -13], [x + .8, -12 + l], [x + 2.8, -13]])); h.p("C3", up([[x - .4, -13.4], [x + .8, -13.4 + l], [x + 1.8, -13.4]])) }
+  for (const x of [23.4, 26]) tooth(h, x, -14.6, 2.6, 3.4); tooth(h, 20.2, -14, 3.2, 8.4, 1); tooth(h, 29.6, -15, 3, 6.4, 1); tooth(j, 17.9, -6.6, 3.2, -7.6, 1)
   for (const [u, v] of [[[33, -15.6], [32, -10]], [[30.6, -16], [29, -10.6]]]) { b.l("K", [h.at(u), j.at(v)], 2.4); b.l("T1", [h.at(u), j.at(v)], 1.2) }
   // the sinew from the jaw down into the grip: that's what cocking pulls at
   const J = [j.at([34.6, -8]), [35, 3], [34, 12]]; b.l("K", J, 4.4, 4.4); b.l("T1", J, 2.6, 2.6); b.l("T2", moved(J, -.6, 0), 1); fan(b, [34, 11], [1.4, 5])
@@ -149,15 +150,19 @@ const hand = f => {
   shaft(f, [[-23, -3], [-22, -13], [-27, -19], [-42, -19.6], [-57, -19.4]], 3, 2.6, 4); shaft(f, [[-56, -19.6], [-61, -18], [-62, -13], [-60.6, -8]], 3, 1, 4); knob(f, -26, -18, 2.4); knob(f, -58, -19, 2); f.l("B1", [[-60.6, -8], [-60.6, -3]], 1.4, 1); nail(f, -47, -19, 9); nail(f, -33, -19, 0)
 }
 const stone = (f, {gem, crack}) => {
-  const [x, y] = GEM, step = gem > .85 ? 3 : gem > .4 ? 2 : gem > .15 ? 1 : 0, at = (q, d = 0) => q.map(([a, b]) => [x + a, y + b + d]), c = 1.4 * crack
+  const [x, y] = GEM, step = gem > .85 ? 3 : gem > .4 ? 2 : gem > .15 ? 1 : 0, at = (q, d = 0) => q.map(([a, b]) => [x + a, y + b + d])
   // the flesh in the hole: torn and dull, so that the stone is all that shines
   f.p("M0", at([[-11.4, 0], [-8, -4.6], [-4, -5.8], [5.6, -5.8], [10, 0], [5.6, 5.8], [-4.4, 5.8], [-8.6, 3]])); f.l("M1", at([[-10, 1.6], [-7, 4], [-4, 5.4]]), 1)
   // the stone: a point at either end, three hard faces, one white dot. With each step the light grows from its middle: only a glint, a glow, a core, all of it
   const [top, edge, side, low] = [["R1", "R2", "R0", "R0"], ["R2", "R3", "R1", "R0"], ["R3", "S4", "R2", "R1"], ["E2", "E3", "E1", "R2"]][step]
-  f.p("K", at([[-10, 0], [-5, -5.2 - c], [4.6, -5.2 - c], [9.6, 0], [4.6, 5.2 + c], [-5, 5.2 + c]])); f.p(side, at([[-8.8, 0], [-4.4, -4.2], [4, -4.2], [8.6, 0], [4, 4.2], [-4.4, 4.2]])); f.p(top, at([[-8.8, 0], [-4.4, -4.2], [4, -4.2], [6, -2], [-5.4, .6]], -c)); f.p(low, at([[-8.8, 0], [-5.4, .6], [3, 1.8], [8.6, 0], [4, 4.2], [-4.4, 4.2]], c)); f.p(side, at([[-5.4, .6], [6, -2], [8.6, 0], [3, 2.4]], c)); f.l(edge, at([[-8, -.6], [-4.4, -4], [3, -4]], -c), 1)
-  if (step > 1) f.p("E3", at(step > 2 ? [[-4.6, -.4], [-1, -2.6], [3.4, -1.6], [4.6, .4], [.4, 2], [-3, 1.4]] : [[-2.6, 0], [-.6, -1.6], [2.4, -.6], [.4, .8]])); f.r("E3", x - 5, y - 3 - Math.round(c), x - 4, y - 3 - Math.round(c))
-  // it splits lengthwise, and the split runs on into the steel, both ways: a black crack with the light standing in it
-  if (crack) { const n = crack > .5 ? 5 : 2; for (const q of [[[-9, 0], [-12, 1], [-15, -2], [-19, 0], [-22, -1]], [[9, 0], [12, 1.6], [15, -1.6], [19, .6], [24, -1]]]) { f.l("K", at(q.slice(0, n)), 4.4, 3); f.l("E1", at(q.slice(0, n)), 2.6, 1.6); f.l("E3", at(q.slice(0, n)), 1.4, 1) } f.p("E3", at([[-9, 0], [-4, -2], [1, -1], [5, -2], [9, 0], [4, 1.8], [0, 1], [-5, 2]])) }
+  if (!crack) {
+    f.p("K", at([[-10, 0], [-5, -5.2], [4.6, -5.2], [9.6, 0], [4.6, 5.2], [-5, 5.2]])); f.p(side, at([[-8.8, 0], [-4.4, -4.2], [4, -4.2], [8.6, 0], [4, 4.2], [-4.4, 4.2]])); f.p(top, at([[-8.8, 0], [-4.4, -4.2], [4, -4.2], [6, -2], [-5.4, .6]])); f.p(low, at([[-8.8, 0], [-5.4, .6], [3, 1.8], [8.6, 0], [4, 4.2], [-4.4, 4.2]])); f.p(side, at([[-5.4, .6], [6, -2], [8.6, 0], [3, 2.4]])); f.l(edge, at([[-8, -.6], [-4.4, -4], [3, -4]]), 1)
+    if (step > 1) f.p("E3", at(step > 2 ? [[-4.6, -.4], [-1, -2.6], [3.4, -1.6], [4.6, .4], [.4, 2], [-3, 1.4]] : [[-2.6, 0], [-.6, -1.6], [2.4, -.6], [.4, .8]])); f.r("E3", x - 5, y - 3, x - 4, y - 3); return
+  }
+  // it breaks lengthwise, slanting: the upper piece is pushed up, the lower one down, only the two broken edges are white-hot, and the crack runs on into the steel both ways
+  const U = 2 * crack, D = 1.2 * crack, C = [[-9, 2.4], [-5, 1.8], [-2.4, .2], [1.4, .4], [4, -1.6], [9, -2.4]], over = at([[-9.4, .6], [-4.8, -4.6], [4.4, -4.6], [8.8, -2.6], ...[...C].reverse().slice(1, 5)], -U), under = at([...C.slice(1), [8.6, .6], [4.4, 4.6], [-4.6, 4.6], [-8, 2.8]], D)
+  f.p("K", at([[-11, .6], [-5.4, -6.4 - U / 2], [5, -6.4 - U / 2], [10.6, -1], [5, 6.2 + D / 2], [-5, 6.2 + D / 2]])); f.p("E1", at([[-10, 1.6], [-4, -1.6], [4, -4], [10, -3], [5, 1], [-3, 3]])); f.p("R3", over); f.p("R2", at([[-9.4, .6], [-4.8, -4.6], [-2, -4.6], [-5, 0]], -U)); f.l("S4", at([[-4.6, -4.2], [4, -4.2]], -U), 1); f.p("R2", under); f.p("R1", at([[-6, 3], [3, 3], [7, 1.4], [4.4, 4.6], [-4.6, 4.6]], D)); f.l("E3", at(C, -U), 1.4); f.l("E3", at(C, D), 1.4)
+  if (crack > .5) for (const q of [[[-10, 2], [-13, 3], [-15, .4], [-18, 1.4], [-21, -.6]], [[10, -2.8], [13, -1], [16, -3.4], [20, -1.6]]]) { f.l("K", at(q), 3.4, 2); f.l("E2", at(q), 1.4, 1) }
 }
 const claws = (f, off = 0) => {
   // three talons round the stone, as round something alive: none of them closes the circle, all of them press in. off: it bursts them open
@@ -175,27 +180,26 @@ const shine = (f, gem, crack) => {
   // the steel round it takes its light, the talons before it stand black against it
   for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) { const i = (y * s.w + x) * 4, k = d[i]; if (!d[i + 3] || !lit[k] && !dark[k]) continue; const u = x + .5 - X, v = y + .5 - Y, p = Math.abs(u * c + v * n), q = Math.abs(v * c - u * n), e = p / 1.6 + q * .9; if (lit[k] ? e < reach : gem > .85 && e < 8.4) d[i] = lit[k] || dark[k] }
 }
-//   when it breaks, the light stands out between the talons in hard blades, and splinters fly
-const burst = f => {
-  const [x, y] = GEM, at = q => q.map(([a, b]) => [x + a, y + b])
-  for (const q of [[[-6, -4], [-8, -20], [-.6, -5]], [[3, -5], [18, -15], [7.4, -2]], [[-6, 3], [-13, 13], [-1.6, 5]]]) { const [a, b, c] = q, m = [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2], n = (p, k) => [m[0] + (p[0] - m[0]) * k, m[1] + (p[1] - m[1]) * k]; f.p("E1", at(q)); f.p("E3", at([n(a, .5), n(b, .66), n(c, .5)])) }
-  for (const [u, v, k] of [[-20, -13, 1], [6, -15, .8], [7, 13, .8]]) { f.p("K", at([[u - 4 * k, v], [u, v - 4 * k], [u + 4.4 * k, v - .6], [u + 1, v + 4 * k]])); f.p("R2", at([[u - 2.8 * k, v], [u, v - 2.8 * k], [u + 3.2 * k, v - .4], [u + 1, v + 2.8 * k]])); f.p("R3", at([[u - 2.8 * k, v], [u, v - 2.8 * k], [u + 3.2 * k, v - .4]])) }
+//   when it breaks, splinters fly
+const burst = f => { for (const [u, v, k] of [[-15, -14, 1], [9, -15, 1.1], [5, 14, .9]]) { const [x, y] = GEM, l = Math.hypot(u, v), c = u / l * k, n = v / l * k, P = (a, e) => [x + u + a * c - e * n, y + v + a * n + e * c]; f.p("R1", [P(-3, 0), P(0, 2), P(4, 0), P(0, -2)]); f.p("R3", [P(-3, 0), P(0, -2), P(4, 0), P(0, -.6)]) }
 }
 //   the blood it draws out of the open chest, thread by thread, into the chambers
 const strings = (b, f, k) => { for (const [u, v, low] of [[[20, -1], [20.6, 11.4], 3], [[21, 3], [18, 13], 4], [[19, 7], [14, 13], 3]]) { const w = f.at(v), q = [u, [(u[0] + w[0]) / 2, (u[1] + w[1]) / 2 + low], w]; b.l("K", q, 3, 2.4, 6); b.l("B1", q, 2, 1, 6); b.l("B2", moved(q, 0, -.5), 1, 1, 6) } }
 // ---- the elbow: the round end of one bone in the hollow of the other, its point standing out below, and the sinews over it. tear: up to a half they only stretch, then the threads part one after the other
 const elbow = (b, f, tear, open) => {
-  // the round end of one bone in the hollow of the other, bared where the flesh has come off, a dark gap between them
-  f.p("K", [[-18.6, 13], [-15, 9.6], [-10.6, 11], [-11, 16], [-7.6, 19.6], [-9.4, 23], [-15, 21.6], [-18.4, 17.6]], 3); f.p("D2", [[-17.4, 13.4], [-14.8, 10.8], [-11.8, 11.8], [-12, 16.4], [-9, 19.8], [-10, 21.8], [-14.6, 20.6], [-17.2, 17.2]], 3); f.p("D3", [[-17, 13.4], [-14.8, 11], [-13, 12], [-13.4, 16], [-15.4, 17.6], [-17, 16]], 3)
-  b.o("K", -6, 15.8, 5); b.o("D2", -6, 15.8, 3.9); b.o("D3", -6.6, 14.8, 2.6); b.l("C2", [[-8.6, 14.8], [-6.6, 12.8]], 1); f.l("C2", [[-16.6, 15], [-15, 12.6]], 1)
-  // two sinews, pulled round the joint like ropes round a pulley: one inside its bend, one outside round its point. tear: they stretch, then their threads part one after the other, and the ends curl up
-  const V = f.at([-22.6, -4]), inner = [[17, 12], [8, 11.4], [-7, 9.4], f.at([-13.4, 5.6]), V], outer = [[13, 18.4], [0, 19.8], [-8, 22.4], f.at([-15.4, 20.4]), f.at([-20.4, 9]), f.at([-24.4, -1])]
+  // the hinge of the gun was driven right through its joint: a block of steel with a pin of gold. Both bones run into it and have splintered on it, and it has cracked itself
+  const [x, y] = HINGE, S = ["D1", "D3"]; shaft(f, [[-20, 2], [-13.6, 11.6]], 3.4, 4, 0, S); shaft(b, [[3.4, 15.8], [-2.6, 16]], 4.4, 5, 0, S); b.p("M2", [[5.6, 13], [1.6, 13.6], [4, 15.4], [1, 17], [5.6, 18.4]])
+  for (const [p, q] of [[f, [[-15.4, 9], [-14.6, 13], [-12.4, 11]]], [f, [[-13, 8.4], [-10.6, 11.6], [-11.6, 8]]], [b, [[-1, 13.4], [-4.6, 12.6], [-1.4, 15]]], [b, [[-1, 18.8], [-5, 20], [-1.6, 17]]]]) p.p("C2", q)
+  const oct = r => Array.from({length: 8}, (_, i) => [x + r * Math.cos((i + .5) / 4 * Math.PI), y + r * Math.sin((i + .5) / 4 * Math.PI)]); f.p("K", oct(6.6)); f.p("G1", oct(5.4)); f.p("G2", [...oct(5.4).slice(3, 7), [x, y]]); f.l("G3", oct(4.8).slice(3, 6), 1)
+  f.l("K", [[x - 4, y + 4.6], [x - 1.6, y + 2], [x + 1, y - 1], [x + 3.4, y - 4]], 1.6); f.l("B2", [[x - 4, y + 4.6], [x - 1.6, y + 2], [x + 1, y - 1], [x + 3.4, y - 4]], 1); f.r("K", x - 1, y - 1, x + 1, y + 1); f.r("A1", x - 1, y - 1, x, y); f.r("A3", x - 1, y - 1, x - 1, y)
+  // two sinews, tight as strings, one over the bend and one round under it, with a corner where the hinge pushes them out. tear: they stretch, then one after the other parts, and the ends curl up
+  const V = f.at([-22.6, -4]), inner = [[17, 12], [-4.6, 9.4], f.at([-13, 6.6]), V], outer = [[15, 18.6], [-6.4, 22.8], [-10.4, 22.6], f.at([-15.6, 17]), f.at([-20.6, 8]), f.at([-24.4, -1])]
   for (const [q, gone] of [[outer, .78], [inner, .94]]) {
-    if (tear < gone) sinew(b, q, 2.4 - (tear > .5 ? 1 : 0), 4)
+    if (tear < gone) sinew(b, q, 2.2 - (tear > .5 ? 1 : 0), 0)
     else for (const e of [q.slice(0, 2), q.slice(-2).reverse()]) { const [a, z] = e, dx = z[0] - a[0], dy = z[1] - a[1], w = [z[0] + dx * .3, z[1] + dy * .3]; sinew(b, [a, z, [w[0], w[1] - 2], [w[0] - dx * .3, w[1] - 5]], 1.6, 4) }
   }
-  // two threads have gone already and stand off
-  b.l("T2", [[4, 10], [0, 7.6], [-3, 7.6]], 1, 1, 4); b.l("T1", [[3, 21], [6, 22.4], [7, 25]], 1, 1, 4)
+  // what it's still bleeding from
+  b.l("B1", [[-9, 24], [-9, 27]], 1.4, 1); b.r("B2", -9, 28, -9, 28)
 }
 // which: only for the old calls. aim: where it points, 0 level and to the left. open: by how many degrees it's broken open. star: how far the six stand out. cock, pull: hammer and trigger. load: how many are in it. lit: the fire. beat: 0 to 1, how full its heart is
 // gem: how bright the stone is, 0 dark, 1 brightest. crack: 0 whole, 1 split along the barrel with the light standing in it. tear: 0 to 1, the sinew over the hinge
