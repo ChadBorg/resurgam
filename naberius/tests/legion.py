@@ -58,6 +58,7 @@ class World:
     def __init__(self, name, *devices):
         self.at, self.heads, self.told, self.threads = f"{top}/{name}", {}, {}, {}
         self.port = 0
+        os.makedirs(f"{self.at}/box"); L.keep(f"{self.at}/box/settings.json", {"head": "box"})            # as after the setup
         self.on()
         for d in devices:
             self.link(d)
@@ -552,11 +553,21 @@ def files():
     # No room on the Thor, which nobody looks at: the Go hears it
     plans["twenty"] = lambda e: {"ok": True, "words": "Twenty.", "files": [result(e, f"{n}.dat")["files"][0] for n in range(20)]}
     thor = w.heads["thor"]; w.told["thor"].clear(); thor.GATHER = 1; thor.free = lambda: 0; w.told["go"].clear(); w.say("go", "do", "send twenty files to my Thor")
-    want("the Thor has no room", until(lambda: [n for n in w.news("go") if n["words"].endswith("Your Thor has no room for 20 files. Make room there, then it comes by itself.")]) and len(w.news("go")), 1)
+    want("the Thor has no room", until(lambda: [n for n in w.news("go") if n["words"].endswith("Your Thor has no room for 20 files. Make 210 MB more room on it and open Legion there, then it comes by itself.")]) and len(w.news("go")), 1)
     want("said there, too, once", until(lambda: w.news("thor", "done")) and [n["words"] for n in w.news("thor") if n["kind"] != "delivered"], ["From the mother box: Twenty. There is no room here for 20 files. Make room, then it comes by itself."])
     w.sleep("thor"); w.told["thor"].clear(); w.wake("thor")
     want("room again, all arrive", until(lambda: len([n for n in w.files("thor") if "twenty" in n]) == 20 and w.news("go", "delivered")) and [n["words"] for n in w.news("thor") if n["kind"] != "delivered"], ["20 files are here now, in Downloads, Legion, send twenty files to my Thor."])
     want("nothing half is left", [n for d in ("go", "thor") for n in w.files(d) if ".part" in n], [])
+    # Only the app is on the Thor, and says it has no room. What it says once more is no news, or it hears of the file again, tries again and says it again, for ever
+    w.sleep("thor"); w.told["go"].clear(); open(f"{top}/big.dat", "wb").write(b"b" * 5000); w.say("go", "send", f"{top}/big.dat", "my thor")
+    f = until(lambda: next((f for f in w.box.files.values() if f["name"] == "big.dat"), None)); w.box.still = lambda *_: True; w.box.desk.there = lambda *_: False
+    offered = lambda: [o["name"] for o in w.box.wait("app", "", {"after": "0", "of": "", "live": "1"}, hold=0)["files"]]
+    w.box.took("thor", f["id"], {"problem": "full", "short": 1_234_567_890}); turn = w.box.turn; w.box.took("thor", f["id"], {"problem": "full", "short": 1_234_567_890})
+    want("the same once more is no news", w.box.turn, turn); want("whoever knows how much is missing looks after it himself", offered(), ["big.dat"])
+    want("whoever sent it hears how much", until(lambda: w.news("go", "problem")) and [n["words"] for n in w.news("go", "problem")], ["Your Thor has no room for big.dat. Make 1.3 GB more room on it and open Legion there, then it comes by itself."])
+    w.box.took("thor", f["id"], {"problem": "full"}); want("an older app isn't offered it again at once", (w.box.turn, offered()), (turn, []))
+    w.box.tried[f["id"]] -= L.REST; want("only after ten minutes", offered(), ["big.dat"])
+    w.box.took("thor", f["id"], {"at": "thor:/Download/Legion/big.dat"}); want("it arrived after all", (until(lambda: w.news("go", "delivered")) and w.news("go", "delivered")[0]["words"], f["stuck"]), ("big.dat is on your Thor now.", {})); del w.box.still, w.box.desk.there
     w.close()
 
 

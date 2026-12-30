@@ -45,10 +45,17 @@ public final class Sun {
             Check.world = w;
             Check.begin();
             Check.top.ask("hello");
+            Check.low.ask("hello");
             Check.want("linked", Check.top.ask("link", "code", w.ask("pair"), "at", "127.0.0.1:" + w.port).optBoolean("ok"));
             Fake.Glass.size = new int[] {1280, 720, 60};
             digits();
+            if (System.getenv("PRICE") != null) {
+                price(12);
+                System.exit(Check.bad == 0 ? 0 : 1);
+            }
             look();
+            price(0);
+            both();
             again();
             strangers();
         } catch (Exception e) {
@@ -93,6 +100,7 @@ public final class Sun {
         Check.want("the pointer went to the middle: " + at[0] + ", " + at[1], Math.abs(at[0] - 640) < 3 && Math.abs(at[1] - 360) < 3);
         Check.shell.sight.roll(0, 40, -20);
         Check.want("and from there a bit further", Check.until(() -> pointer()[0] > at[0] + 10 && pointer()[1] < at[1] - 5, 2));
+        stick();
         int whole = g.whole;
         g.blind = true;
         Thread.sleep(200);
@@ -109,6 +117,154 @@ public final class Sun {
         Check.shell.leaves();
         Check.want("Back ends it", is("none", 2) && Check.until(() -> g.closed == 1, 5));
         Check.want("what it came to: " + Check.sums(), Check.sums().size() == 2 && Check.sums().get(0).matches(".*PC seen here.*Got: \\w+ 1280x720\\. [1-9]\\d+ came, \\d{1,2} lost, [1-9]\\d+ shown.*Ended: another quality\\."));
+    }
+
+    /** The mouse's buttons that are held over there: 1 left, 2 right. */
+    private static int held() {
+        try {
+            return Integer.parseInt(run("python3", "-I", "-c", "import ctypes as c; x = c.CDLL('libX11.so.6'); x.XOpenDisplay.restype = c.c_void_p; d = c.c_void_p(x.XOpenDisplay(None)); x.XDefaultRootWindow.argtypes = [c.c_void_p]; x.XDefaultRootWindow.restype = c.c_ulong; "
+                    + "a, b = c.c_ulong(), c.c_ulong(); i = [c.c_int() for _ in range(4)]; m = c.c_uint(); x.XQueryPointer(d, c.c_ulong(x.XDefaultRootWindow(d)), c.byref(a), c.byref(b), *map(c.byref, i), c.byref(m)); print((m.value >> 8 & 1) | (m.value >> 10 & 1) << 1)"));
+        } catch (Exception e) {
+            return -1;
+        }
+    }
+
+    /** Whether the key W is held over there: 1. */
+    private static int w() {
+        try {
+            return Integer.parseInt(run("python3", "-I", "-c", "import ctypes as c; x = c.CDLL('libX11.so.6'); x.XOpenDisplay.restype = c.c_void_p; d = c.c_void_p(x.XOpenDisplay(None)); k = (c.c_ubyte * 32)(); x.XQueryKeymap(d, k); print(k[25 >> 3] >> (25 & 7) & 1)"));
+        } catch (Exception e) {
+            return -1;
+        }
+    }
+
+    /** The right stick as a mouse on the PC. This PC doesn't say whether a game fills its screen, so it's a controller until the owner wants something else. */
+    private static void stick() throws Exception {
+        Check.want("nobody knows whether it's a game: a controller", now().optString("hand"), "pad");
+        run("xdotool", "mousemove", "200", "300");
+        Check.shell.sight.pad(0, 0, 0, 32767, 0, 0, 0);
+        Check.until(() -> false, .3);
+        Check.want("whose stick doesn't move the pointer", pointer()[0], 200);
+        Check.shell.sight.pad(0, 0, 0, 0, 0, 0, 0);
+        Check.top.ask("sight", "hand", "mouse");
+        Check.want("the owner wants a mouse", now().optString("hand"), "mouse");
+        Check.shell.sight.pad(0, 0, 0, 32767, 0, 0, 0);
+        Check.until(() -> false, .5);
+        Check.shell.sight.pad(0, 0, 0, 0, 0, 0, 0);
+        Thread.sleep(200);
+        int[] at = pointer();
+        Check.want("half a second with the stick at its edge: " + (at[0] - 200) + " points, straight", at[0] > 200 + 450 && at[0] < 200 + 850 && Math.abs(at[1] - 300) < 3);
+        Thread.sleep(300);
+        Check.want("let go of, it stands", pointer()[0], at[0]);
+        Check.shell.sight.pad(1 << 1, 0, 0, 0, 0, 0, 0);
+        Check.want("B holds the left button over there", Check.until(() -> held() == 1, 2));
+        Check.shell.sight.pad(1 << 1, 0, 0, -32767, 0, 0, 0);
+        Thread.sleep(300);
+        Check.want("and pulls something along", held() == 1 && pointer()[0] < at[0] - 200);
+        Check.top.ask("sight", "hand", "pad");
+        Check.want("a controller again in the middle of it: nothing stays pressed", Check.until(() -> held() == 0, 2));
+        Check.shell.sight.pad(0, 0, 0, 0, 0, 0, 0);
+        Check.top.ask("sight", "hand", "mouse");
+        Check.shell.sight.pad(0, 0, 0, 0, 0, 255, 0);
+        Check.want("LT is the right one", Check.until(() -> held() == 2, 2));
+        Check.shell.sight.loose();
+        Check.want("the app goes away: let go of", Check.until(() -> held() == 0, 2));
+        Check.shell.sight.pad(1 << 1, 0, 0, 0, 0, 0, 0);
+        Check.want("nobody has heard that a finger has gone: the next press counts", Check.until(() -> held() == 1, 2));
+        Check.shell.sight.pad(0, 0, 0, 0, 0, 0, 0);
+        Check.shell.sight.point(11, 0, 30000, 30000);           // the right one: twice the left one in a row makes the running picture take the whole screen, and the keys
+        Check.shell.sight.key(17, true);
+        Check.until(() -> held() == 2 && w() == 1, 2);
+        Check.want("a real mouse and a real keyboard on this device hold a button and a W", held() + " " + w(), "2 1");
+        Check.shell.sight.loose();
+        Check.want("the app goes away: both are let go of on the PC", Check.until(() -> held() == 0 && w() == 0, 2));
+        Check.top.ask("sight", "hand", "pad");
+    }
+
+    /** What the PC has heard of the controller, from Sunshine's own log. */
+    private static String pads() {
+        StringBuilder all = new StringBuilder();
+        try {
+            int was = 0, stick = 0;
+            for (String l : java.nio.file.Files.readAllLines(java.nio.file.Path.of("/tmp/sunshine.log"))) {
+                Matcher m = Pattern.compile("(buttonFlags|rightStickX) \\[(-?\\w+)\\]").matcher(l);
+                if (!m.find()) continue;
+                if (m.group(1).equals("rightStickX")) {
+                    int x = Integer.parseInt(m.group(2));
+                    if (x != stick) all.append("stick ").append(stick = x).append('\n');
+                    continue;
+                }
+                int f = Integer.parseUnsignedInt(m.group(2), 16), b = 0;
+                int[] moonlight = {0x1000, 0x2000, 0x4000, 0x8000, 0x100, 0x200, 0x20, 0x10, 0x400, 0x40, 0x80, 1, 2, 4, 8};
+                for (int i = 0; i < moonlight.length; i++) if ((f & moonlight[i]) != 0) b |= 1 << i;
+                if (b != was) all.append("buttons ").append(was = b).append('\n');
+            }
+        } catch (java.io.IOException e) {
+            // not yet
+        }
+        return all.toString();
+    }
+
+    /** The list that holds for the PC as it does for the Go (Go.java). */
+    private static void both() throws Exception {
+        java.io.File at = new java.io.File("/tmp/there");
+        at.mkdirs();
+        Process window = new ProcessBuilder("python3", "-I", "/tests/go/there.py", "window", at.getPath()).inheritIO().start();
+        try {
+            Both b = new Both(at.getPath(), Sun::pads);
+            Check.want("a window over there", Check.until(() -> b.now().has("x"), 10));
+            Check.top.ask("see", "head", "box");
+            Check.want("the PC's screen", is("on", 10));
+            b.list("the PC, which doesn't say whether a game runs", "pad", false);
+            Check.top.tell("unsee");
+            is("none", 3);
+        } finally {
+            window.destroy();
+        }
+    }
+
+    /** What each quality asks a PC for when this device can show 120 pictures a second: in the PC's own Wi-Fi, elsewhere, and when nobody knows which. seconds: and for so long what that costs, both ends counted: the line, Sunshine's work, and the app's. */
+    private static void price(int seconds) throws Exception {
+        int[] was = Fake.Glass.size;
+        Fake.Glass.size = new int[] {1280, 720, 120};
+        String sharp = "120 a second, 44.4 Mbit/s", even = "120 a second, 22.2 Mbit/s", less = "60 a second, 13.3 Mbit/s", quick = "120 a second, 10.4 Mbit/s";
+        for (String[] q : new String[][] {{"at home", "127.0.0.77", "sharp", sharp}, {"at home", "127.0.0.77", "even", even}, {"at home", "127.0.0.77", "quick", quick},
+                {"away", "127.0.9.77", "sharp", sharp}, {"away", "127.0.9.77", "even", less}, {"away", "127.0.9.77", "quick", quick}, {"the PC never said where it is", "", "even", even}}) {
+            Check.fake.keep("lan", q[1]);
+            Check.top.ask("sight", "quality", q[2]);
+            Check.top.ask("see", "head", "box");
+            Check.want(q[0] + ", \"" + q[2] + "\": the PC's screen", is("on", 10));
+            if (seconds > 0) {
+                Thread.sleep(3000);
+                double[] a = spent();
+                Thread.sleep(seconds * 1000L);
+                double[] b = spent();
+                System.out.printf(java.util.Locale.ROOT, "      %5.1f pictures a second, %5.1f Mbit/s, the PC's work %.2f of a core, the app's %.2f%n", (b[0] - a[0]) / seconds, (b[1] - a[1]) * 8 / 1e6 / seconds, (b[2] - a[2]) / seconds, (b[3] - a[3]) / seconds);
+            }
+            if (q[0].equals("at home") && q[2].equals("even")) {          // another network in the middle of it
+                int opened = Check.fake.glass.opened;
+                Check.fake.keep("lan", "127.0.9.77");
+                Check.want("the way changes while it's on, and the line holds: the picture stays as it is, without blinking", !Check.until(() -> Check.fake.glass.opened != opened || !now().optString("state").equals("on"), 2));
+            }
+            Check.top.tell("unsee");
+            is("none", 3);
+            Check.want(q[0] + ", \"" + q[2] + "\" on a device that shows 120 a second: " + q[3], Check.until(() -> Check.sums().get(Check.sums().size() - 1).contains("Asked: 1280x720, " + q[3]), 3));
+        }
+        Check.top.ask("sight", "quality", "even");
+        Check.fake.keep("lan", "");
+        Fake.Glass.size = was;
+    }
+
+    /** Pictures and bytes that have come, and seconds of work of Sunshine and of this program. */
+    private static double[] spent() throws Exception {
+        double[] got = {Check.fake.glass.whole + Check.fake.glass.some, Check.fake.glass.bytes, 0, 0};
+        String[] who = {run("pgrep", "-x", "sunshine").split("\\s+")[0], "self"};
+        for (int i = 0; i < 2; i++) {
+            String s = java.nio.file.Files.readString(java.nio.file.Path.of("/proc/" + who[i] + "/stat"));
+            String[] f = s.substring(s.lastIndexOf(')') + 2).split(" ");
+            got[2 + i] = (Long.parseLong(f[11]) + Long.parseLong(f[12])) / 100.0;
+        }
+        return got;
     }
 
     /** So many bytes of film come in 2 s, once it has settled. */

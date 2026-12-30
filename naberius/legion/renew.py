@@ -46,7 +46,7 @@ class Renew:
         os.makedirs(self.at, mode=0o700, exist_ok=True)
         self.own = keep.read(os.path.join(HERE, "version.json"))
         self.number, self.kept, self.said, self.wanted, self.looked = keep.number(HERE), bool(os.environ.get("NABERIUS_KEEPER")), "", 0, None
-        self.apk = self.app_there()
+        self.apk, self.first = self.app_there(), True          # first: not a single look has come to an end yet
 
     def start(self):
         threading.Thread(target=self.run, daemon=True).start()
@@ -79,7 +79,7 @@ class Renew:
         return os.path.join(self.at, *parts)
 
     def swap(self):
-        return {"step": "", "never": [], "later": 0, **keep.read(self.path("now.json"))}
+        return keep.Swap.now(self)
 
     def ready(self):
         """The number that can go in now, or 0."""
@@ -124,14 +124,16 @@ class Renew:
     def look(self):
         """Is there something new? Fetches it. Gives the signed list, or nothing if that didn't work."""
         with self.lock:
-            self.looked = None
+            what = None
             try:
-                self.looked = self.fetch()
+                what = self.fetch()
             except Not as no:
                 self.say(f"no new version: {no}. Nothing was touched")
             except OSError as problem:
                 self.say(f"no new version: {type(problem).__name__}. Nothing was touched")
-            return self.looked
+            finally:
+                self.looked, self.first = what, False          # not before: somebody may just be told what the last look found
+            return what
 
     def fetch(self):
         data = self.get("latest", 1 << 20)
@@ -175,14 +177,15 @@ class Renew:
     # ---------------------------------------------------------------- for the owner and the app
     def words(self):
         """What there is to say about this PC's own version."""
-        if self.looked is None:
-            return "I can't get to the new versions right now. " + self.mine()
-        n = self.looked["number"]
+        what = self.looked
+        if what is None:
+            return ("I'm just looking for the first time since I started. " if self.first else "I can't get to the new versions right now. ") + self.mine()
+        n = what["number"]
         if n <= self.number:
             return "Nothing newer. " + self.mine()
         if n in self.swap()["never"]:
             return f"Version {keep.called(n)} didn't run on this PC, so the old one stays. The next one comes by itself."
-        if not self.fits(self.looked) or not self.kept:
+        if not self.fits(what) or not self.kept:
             return f"Version {keep.called(n)} is there. This time it needs you: on the PC, open Legion in the Start menu and pick Update."
         return f"Version {keep.called(n)} is here. It goes in as soon as nothing is being copied or worked on."
 
@@ -195,7 +198,7 @@ class Renew:
         if who == "box":
             self.wanted = self.ready()
         self.nudge.set()
-        return {"words": self.words(), **self.about()}
+        return {"words": self.words(), "looked": self.looked is not None, **self.about()}
 
     def wish(self, on):
         """The switch was turned."""

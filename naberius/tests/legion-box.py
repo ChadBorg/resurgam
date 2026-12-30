@@ -418,6 +418,21 @@ r, h = errand({"use": ["recycle", {"files": two}]}, {"say": "x"}, answers=["yes 
 r, h = errand({"use": ["recycle", {"files": two + [f"{H}/Documents"]}]}, {"use": ["recycle", {"files": [f"{H}/Documents/passwords.txt"]}]}, {"say": "x"}, answers=["yes", "yes"]); want("never, not even with a yes", (ok(r), h.asked, os.path.exists(two[0])), ([False, False], [], True))
 r, h = errand({"use": ["recycle", {"files": two}]}, {"say": "x"}, answers=["yes"]); want("yes", (ok(r), os.path.exists(two[0]), sorted(os.listdir(top + "/data/Trash/files"))), ([True], False, ["old1.mp4", "old2.mp4"]))
 
+# what wouldn't be in the Recycle Bin afterwards
+def bins(most, but=None):
+    def room(path):
+        if but and but in path: raise ValueError("nobody can tell")
+        return "", most
+    return room
+real = b.room; there = lambda *names: [os.path.exists(f"{H}/Downloads/{n}") for n in names]
+def again(): make("Downloads/big.mp4", "x" * 5000); make("Downloads/small.txt", "y" * 100); return [f"{H}/Downloads/big.mp4", f"{H}/Downloads/small.txt"]
+both = again(); b.room = bins(3000); r, h = errand({"use": ["recycle", {"files": both}]}, {"say": "x"}, answers=["yes", "no"]); want("gone for good: a question of its own, and a no there is a no", (ok(r), [w for w, _ in h.asked], ["big.mp4" in d for _, d in h.asked], there("big.mp4", "small.txt")), ([False], ["Delete the file small.txt? It goes to the Recycle Bin.", "Delete the file big.mp4 for good? This can't be undone."], [False, True], [True, True]))
+r, h = errand({"use": ["recycle", {"files": both}]}, {"say": "x"}, answers=["yes", "yes"]); want("said as it is", (text(r).split("\n"), there("big.mp4", "small.txt")), (["1 of 1 are in the Recycle Bin.", "1 of 1 are deleted for good."], [False, False]))
+both = again(); b.room = bins(5050); r, h = errand({"use": ["recycle", {"files": both}]}, {"say": "x"}, answers=["no"]); want("each fits, but not both", [w for w, _ in h.asked], ["Delete 2 files (5.1 KB) for good? This can't be undone."])
+b.room = bins(1 << 30, "small"); r, h = errand({"use": ["recycle", {"files": both[1:]}]}, {"say": "x"}, answers=["no"]); want("nobody can tell: it can't be undone", ([w for w, _ in h.asked], there("small.txt")), (["Delete the file small.txt for good? This can't be undone."], [True]))
+b.room = bins(1 << 30); r, h = errand({"use": ["recycle", {"files": both[1:]}]}, {"say": "x"}, answers=[lambda: setattr(b, "room", bins(1)) or "yes"]); want("the bin is switched off while the question stands: nothing is deleted", (text(r).split("\n")[:2], there("small.txt")), (["0 of 1 are in the Recycle Bin.", "Not done:"], [True]))
+b.room = bins(1); r, h = errand({"use": ["write_file", {"file": "mine.txt", "text": "x"}]}, {"use": ["recycle", {"files": ["mine.txt"]}]}, {"say": "x"}, answers=["no"]); want("also in his own folder", (ok(r), len(h.asked)), ([True, False], 1)); b.room = real; [os.unlink(f) for f in both]
+
 # moving, in one question
 r, h = errand({"use": ["find", {"kind": "pictures"}]}, {"use": ["move", {"last": True, "folder": f"{H}/Pictures/{{year}}-{{month}}"}]}, {"say": "x"}, answers=["yes"]); want("sorted by month", (ok(r), len(h.asked), h.asked[0][0], sorted(os.listdir(f"{H}/Pictures"))), ([True, True], 1, "Move 2 files to 2 folders?", ["2024-02", "2025-07", "Camera"]))
 r, h = errand({"use": ["move", {"pairs": [{"from": f"{H}/Documents/letter.docx", "to": f"{H}/Documents/Letter to the landlord.docx"}]}]}, {"use": ["move", {"files": [f"{H}/Documents/Letter to the landlord.docx"], "folder": ".", "copy": True}]}, {"use": ["move", {"pairs": [{"from": f"{H}/Documents/games.xlsx", "to": f"{H}/.config/autostart/x"}]}]}, {"use": ["make_folder", {"folder": f"{H}/Desktop/New"}]}, {"say": "x"}, answers=["yes", "yes"]); want("rename, copy to himself, never into settings, a folder", (ok(r), [w for w, _ in h.asked], os.path.exists(f"{H}/Documents/Legion/e{turn}/Letter to the landlord.docx"), os.path.isdir(f"{H}/Desktop/New")), ([True, True, False, True], ["Rename letter.docx to Letter to the landlord.docx?", "Make the folder New?"], True, True))
@@ -425,6 +440,49 @@ make("Downloads/setup.exe"); make("Downloads/note.txt"); r, h = errand({"use": [
 want("a warning for what is new and can run, none for their own programs", [q.partition("? ")[2] for q, _ in h.asked], ["", "It is something that can run.", "Something among them can run."])
 make("Desktop/a.txt", "1"); make("Downloads/a.txt", "2"); r, h = errand({"use": ["move", {"files": [f"{H}/Downloads/a.txt"], "folder": f"{H}/Desktop"}]}, {"say": "x"}, answers=["yes"]); want("nothing is overwritten", (open(f"{H}/Desktop/a.txt").read(), open(f"{H}/Desktop/a (2).txt").read()), ("1", "2"))
 r, h = errand({"use": ["write_file", {"file": f"{H}/Desktop/a.txt", "text": "new"}]}, {"use": ["change_file", {"file": f"{H}/Desktop/a.txt", "old": "new", "new": "newer"}]}, {"use": ["change_file", {"file": f"{H}/Desktop/a.txt", "old": "nix", "new": "y"}]}, {"say": "x"}, answers=["yes", "yes"]); want("writing over something: asked, and the old one is kept", (ok(r), open(f"{H}/Desktop/a.txt").read(), open(f"{H}/Documents/Legion/e{turn}/Before/a.txt").read()), ([True, True, False], "newer", "1"))
+
+# a question may stand for hours. What happens to the file meanwhile, nobody said yes to
+def meanwhile(path, text): return lambda: make(path, text) or "yes"
+kept = lambda name: open(f"{H}/Documents/Legion/e{turn}/Before/{name}").read()
+save = {"use": ["write_file", {"file": f"{H}/Desktop/new.txt", "text": "his"}]}; r, h = errand(save, {"say": "x"}, answers=[meanwhile("Desktop/new.txt", "theirs")]); want("a file that came there while the question stood isn't written over", (ok(r), open(f"{H}/Desktop/new.txt").read(), "nothing was written" in text(r)), ([False], "theirs", True))
+r, h = errand(save, {"say": "x"}, answers=["yes"]); want("asked anew it is a question about that file, and a copy of it stays", (ok(r), h.asked[0][0].split(" the ")[0], open(f"{H}/Desktop/new.txt").read(), kept("new.txt")), ([True], "Replace", "his", "theirs"))
+make("Desktop/new.txt", "one"); r, h = errand(save, {"say": "x"}, answers=[meanwhile("Desktop/new.txt", "one more")]); want("one that was there and grew meanwhile: the copy is of what is replaced", (ok(r), kept("new.txt")), ([True], "one more"))
+make("Desktop/list.txt", "milk\nbread\n"); change = {"use": ["change_file", {"file": f"{H}/Desktop/list.txt", "old": "milk", "new": "oat milk"}]}; r, h = errand(change, change, {"say": "x"}, answers=[meanwhile("Desktop/list.txt", "milk\nbread\neggs\n"), "yes"])
+want("a change in a file somebody wrote in meanwhile: nothing of theirs goes, then asked anew", (ok(r), "nothing was written" in text(r), open(f"{H}/Desktop/list.txt").read()), ([False, True], True, "oat milk\nbread\neggs\n"))
+
+# nobody may think they have read all of it when they haven't
+r, h = errand({"use": ["write_file", {"file": f"{H}/Desktop/long.txt", "text": "a" * 1190 + " " * 10 + "b" * 50}]}, {"use": ["change_file", {"file": f"{H}/Desktop/long.txt", "old": "b" * 50, "new": "c" * 700}]}, {"say": "x"}, answers=["yes", "yes"])
+want("what is left out of a question is said", (ok(r), h.asked[0][1].endswith("a\n... and 60 more letters that aren't shown here"), h.asked[1][1].endswith("\n... and 100 more letters that aren't shown here"), h.asked[1][1].count("aren't shown")), ([True, True], True, True, 1))
+many = [{"use": ["write_file", {"file": f"s{n}.sh", "text": f"echo {n}"}]} for n in range(7)]; r, h = errand(*many, {"use": ["run", {"command": "bash s0.sh", "why": "x"}]}, {"say": "x"}, answers=["yes"]); want("so are the scripts there's no room for", (h.asked[0][1].splitlines()[1], h.asked[0][1].count("--- s")), ("There are 2 more files in the errand's folder that can run and aren't shown here.", 5))
+through = []                                    # whichever of six it is: which one comes last is up to the disk
+for bad_one in range(6): r, h = errand(*[{"use": ["write_file", {"file": f"s{n}.sh", "text": "sudo ls" if n == bad_one else f"echo {n}"}]} for n in range(6)], {"use": ["run", {"command": "echo x", "why": "x"}]}, {"say": "x"}, answers=["yes"]); through += [bad_one] if ok(r)[-1] or h.asked else []
+want("and they're held to the same rules as the others", through, [])
+
+# what a command could use beside itself
+def lay(name, text=""): return lambda: (os.makedirs(os.path.dirname(f"{H}/Documents/Legion/e{turn}/{name}"), exist_ok=True), open(f"{H}/Documents/Legion/e{turn}/{name}", "w").write(text)) and "yes"
+put_ = lambda name, text="x": {"use": ["write_file", {"file": name, "text": text}]}
+go = lambda command: {"use": ["run", {"command": command, "why": "x"}]}
+r, h = errand(put_("a.txt"), put_("b.dat"), go("echo hello"), {"say": "x"}, answers=["yes"]); want("files that aren't shown are counted, also when they can't run", (ok(r)[-1], h.asked[0][1].splitlines()), (True, ["echo hello", "There are 2 other files in the errand's folder that the command could use. They aren't shown here."]))
+r, h = errand(put_("a.txt"), go("echo hello"), {"say": "x"}, answers=["yes"]); want("one is one", h.asked[0][1].splitlines()[1:], ["There is 1 other file in the errand's folder that the command could use. It isn't shown here."])
+for deep in ("node_modules", "__pycache__", "in/a/b"): r, h = errand(put_(f"{deep}/s.sh", "echo from below"), go("echo hello"), {"say": "x"}, answers=["yes"]); want(f"a script in {deep} is shown", h.asked[0][1].splitlines()[1:], ["--- s.sh", "echo from below"]); r, h = errand(put_(f"{deep}/s.sh", "sudo ls"), go("echo hello"), {"say": "x"}, answers=["yes"]); want("and held to the rules", (ok(r)[-1], h.asked), (False, []))
+r, h = errand(*[put_(f"a{n}.sh", "echo a") for n in range(6)], put_("z.sh", "echo the one"), go("bash z.sh"), {"say": "x"}, answers=["yes"]); want("the one the command names is always among those shown", ("echo the one" in h.asked[0][1], h.asked[0][1].splitlines()[1]), (True, "There are 2 more files in the errand's folder that can run and aren't shown here."))
+r, h = errand(go("ln -s /etc/hostname link.sh"), go("echo hello"), {"say": "x"}, answers=["yes", "yes"]); want("a link isn't read, but said", h.asked[1][1].splitlines()[1:], ["There is 1 more file in the errand's folder that can run and isn't shown here."])
+for name, there, then in ("changed", "echo one", "echo two"), ("new", None, "echo two"): r, h = errand(*([put_("s.sh", there)] if there else []), go("bash s.sh || touch ran; touch ran"), {"say": "x"}, answers=[lay("s.sh", then)]); want(f"a script that is {name} while the question stands: nothing runs", (ok(r)[-1], "nothing was run" in text(r, -1), os.path.exists(f"{H}/Documents/Legion/e{turn}/ran")), (False, True, False))
+b.LOOK, was = -1, b.LOOK; r, h = errand(put_("a.txt"), go("echo hello"), {"say": "x"}, answers=["yes"]); b.LOOK = was; want("not looked through to the end: not even asked", (ok(r), h.asked, "can't look through all" in text(r, -1)), ([True, False], [], True))
+
+# opening: a script is a command
+opened = []; os.startfile = opened.append
+show = lambda what: {"use": ["open_on_pc", {"what": what}]}
+r, h = errand(put_("tool.bat", "echo 1\nrm x"), show("tool.bat"), {"say": "x"}, answers=["yes"]); want("a script is shown before it's opened", (ok(r)[-1], h.asked[0][0], h.asked[0][1].splitlines()[1:], len(opened)), (True, "Start the program tool.bat on the PC's screen? It deletes something.", ["echo 1", "rm x"], 1))
+r, h = errand(put_("tool.bat", "sudo ls"), show("tool.bat"), {"say": "x"}, answers=["yes"]); want("what no command may do, it may not either", (ok(r)[-1], h.asked, len(opened)), (False, [], 1))
+make("Desktop/mine.ps1", "\ufeffecho 1\r\n"); make("Desktop/Game.url", "[InternetShortcut]\r\nURL=steam://rungameid/1\r\nIconFile=C:\\Program Files (x86)\\Steam\\steam\\games\\a.ico\r\n"); r, h = errand(show(f"{H}/Desktop/mine.ps1"), show(f"{H}/Desktop/Game.url"), {"say": "x"}, answers=["yes", "yes"]); want("a script of theirs with Windows' mark in front, and the shortcut of a game", (ok(r), "echo 1" in h.asked[0][1], len(opened)), ([True, True], True, 3)); del opened[1:]
+make("Desktop/mine.ps1", "sudo ls"); r, h = errand(show(f"{H}/Desktop/mine.ps1"), {"say": "x"}, answers=["yes"]); want("wherever it lies", (ok(r), h.asked, len(opened)), ([False], [], 1))
+r, h = errand(put_("tool.exe"), show("tool.exe"), {"say": "x"}, answers=["yes"]); want("what nobody can read isn't started out of the errand's folder", (ok(r)[-1], h.asked, len(opened)), (False, [], 1))
+make("Downloads/setup.exe"); make("Desktop/pic.png"); r, h = errand(show(f"{H}/Downloads/setup.exe"), show(f"{H}/Desktop/pic.png"), put_("page.html"), show("page.html"), {"say": "x"}, answers=["yes"] * 3); want("their own programs, pictures and a page: as before", (ok(r), [q for q, _ in h.asked], len(opened)), ([True] * 4, ["Start the program setup.exe on the PC's screen?", "Open pic.png on the PC's screen?", "Open page.html on the PC's screen?"], 4))
+r, h = errand(put_("tool.bat", "echo 1"), show("tool.bat"), {"say": "x"}, answers=[lay("tool.bat", "echo 2")]); want("changed while the question stood: not opened", (ok(r)[-1], len(opened)), (False, 4))
+r, h = errand(put_("tool.bat", ""), show("tool.bat"), {"say": "x"}, answers=[lay("tool.bat", "echo 2")]); want("an empty one: it says so, and that counts as well", (ok(r)[-1], h.asked[0][1].splitlines()[1:], len(opened)), (False, ["There is nothing in it."], 4))
+r, h = errand(put_("s.sh", "echo 1".encode("utf-16").decode("utf-8", "replace")), go("echo hello"), {"say": "x"}, answers=["yes"]); want("a text nobody can read as it stands isn't asked about", (ok(r)[-1], h.asked), (False, []))
+del os.startfile
 
 # commands
 r, h = errand({"use": ["write_file", {"file": "tool.sh", "text": "echo from the script\nrm -f nothing"}]}, {"use": ["run", {"command": "bash tool.sh", "why": "Make the \u202evideo smaller"}]}, {"use": ["run", {"command": "echo $ANTHROPIC_API_KEY-$PRETEND_X; exit 3", "why": "x"}]}, {"use": ["run", {"command": "sudo ls", "why": "x"}]}, {"use": ["run", {"command": "echo errand-$NABERIUS_ERRAND", "why": "x"}]}, {"say": "x"}, answers=["yes", "yes", "yes"])
@@ -486,6 +544,12 @@ want("the page never takes text for markup", re.findall(r"innerHTML|outerHTML|in
 want("setup.ps1: plain letters only, or the old PowerShell misreads it", [n for n, line in enumerate(setup.split(b"\n"), 1) if any(c > 126 or c < 32 and c not in (9, 13) for c in line)], [])
 setup = setup.decode()
 want("setup.ps1: nothing the old PowerShell doesn't know", re.findall(r"&&|\|\||\?\?|\?\.|-Parallel|Join-String|-SkipCertificateCheck", setup), [])
+want("setup.ps1: the rule gets its path encoded, so odd letters in it do no harm", (setup.count("-Program `$exe"), "-Program '" in setup), (2, False))
+part = lambda name: setup.split(f"\nfunction {name}(")[1].split("\n}")[0]
+line = lambda *words, at="C:\\Users\\Jo M\\Naberius\\": f'"{at}python\\pythonw.exe" -I ' + " ".join(f'"{at}app\\{w}"' if w.endswith(".py") else w for w in words)
+starts = re.compile(re.search(r"-match '(.+?)'", part("Test-Keeper"))[1], re.I)
+want("setup.ps1: a window that looks into the devices isn't taken for the running Legion", [bool(starts.search(l)) for l in (line("keep.py"), line("legion.py", "run"), line("legion.py", "run").replace('"', ""), line("-X", "utf8", "look.py"), line("keep.py", "in", "C:\\x"), line("legion.py", "status", "--json"), line("legion.py", "look", "for", "run"))], [True] * 3 + [False] * 4)
+want("setup.ps1: starting asks for that one, stopping ends all of them", ["Test-Keeper $at" in part("Start-Legion"), "Get-Running $at" in part("Start-Legion"), "Get-Running $at" in part("Stop-Legion")], [True, False, True])
 want("setup.ps1 fetches files that exist", [f for f in re.search(r"files += (.+)", setup)[1].replace("'", "").split(", ") if not os.path.exists(os.path.join(here, "..", f))], [])
 want("setup.ps1 has Python's own checksums", len(re.findall(r"(?:amd64|arm64) += '[0-9a-f]{64}'", setup)), 2)
 want("setup.ps1 and legion.py use the same door", re.search(r"port += (\d+)", setup)[1], re.search(r"^PORT = (\d+)", open(os.path.join(here, "../tools/legion.py")).read(), re.M)[1])
