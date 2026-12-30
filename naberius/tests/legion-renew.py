@@ -399,6 +399,11 @@ app, state = fetched({**one, "legion.py": b"import os, sys; at = __file__ + '.on
 want("a full disk, and Legion breaks off: it is started again", (kept(M, swap=s), os.path.exists(f"{app}/legion.py.once")), (None, True)); s.held.close()
 app, state = fetched(); M, s = fresh(app, state); s.put(); s.held.close(); [put(f"{app}/{k}", v) for k, v in files(7).items()]; M, s = fresh(app, state); M.safe = lambda *_: Full(os.devnull, "w").write(b"")
 want("a full disk, and the setup put another one there while one was on trial: that one stays", (kept(types.SimpleNamespace(keep=lambda *a, **k: s.mend())), K.number(app), s.now()["step"]), (None, 7, "")); s.held.close()
+app, state = fetched({**one, "legion.py": b"import os, sys; at = __file__ + '.once'; there = os.path.exists(at); open(at, 'w').close(); sys.exit(0 if there else 3)\n"}, {**two, "legion.py": ends(3)}); M, s = fresh(app, state); s.put(); s.note(step="in"); real_now, shut = s.now, [2]
+def unread(): shut[0] -= 1; return {**real_now(), "step": ""} if shut[0] >= 0 else real_now()
+s.now = unread; want("cut off half-way in, and the note about it can't be read at first: mended before the next try", (kept(M, swap=s), K.number(app)), (None, 1)); s.held.close()
+for odd in (b'{"step": "back", "number": 2, "added": null}', b'{"step": "in", "number": "2", "added": 5, "never": {}}', b'{"step": ["in"], "later": "soon"}', b'[1]', bytes(50), b'{"step": "tri'):
+    app, state = fetched({**one, "legion.py": ends(0)}); M, s = fresh(app, state); put(f"{state}/updates/now.json", odd); want(f"a note that makes no sense: {odd!r}", (kept(M, swap=s), K.number(app), M.Swap.now(s)["step"]), (None, 1, "")); s.held.close()
 
 
 # ------------------------------------------------ another program holds the settings, or they are damaged

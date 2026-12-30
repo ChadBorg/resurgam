@@ -79,7 +79,7 @@ class Renew:
         return os.path.join(self.at, *parts)
 
     def swap(self):
-        return {"step": "", "never": [], "later": 0, **keep.read(self.path("now.json"))}
+        return keep.Swap.now(self)
 
     def ready(self):
         """The number that can go in now, or 0."""

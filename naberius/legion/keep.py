@@ -10,6 +10,7 @@ import base64
 import contextlib
 import hashlib
 import hmac
+import http.client
 import json
 import os
 import re
@@ -78,12 +79,17 @@ def number(app):
 
 
 def read(path):
-    try:
-        with open(path, encoding="utf-8") as f:
-            what = json.load(f)
-        return what if isinstance(what, dict) else {}
-    except (OSError, ValueError):
-        return {}
+    for left in range(40, -1, -1):
+        try:
+            with open(path, encoding="utf-8") as f:
+                what = json.load(f)
+            return what if isinstance(what, dict) else {}
+        except PermissionError:         # another program holds it for a moment
+            if not left or os.name != "nt":
+                return {}
+            time.sleep(.25)
+        except (OSError, ValueError):
+            return {}
 
 
 def safe(path, data):
@@ -157,7 +163,9 @@ class Swap:
         return os.path.join(self.at, *parts)
 
     def now(self):
-        return {"step": "", "number": 0, "added": [], "never": [], "later": 0, **read(self.path("now.json"))}
+        """How far it is. What makes no sense in there counts as not said."""
+        kinds = {"step": str, "number": int, "added": list, "never": list, "later": (int, float)}
+        return {"step": "", "number": 0, "added": [], "never": [], "later": 0, **{k: v for k, v in read(self.path("now.json")).items() if isinstance(v, kinds.get(k, object))}}
 
     def note(self, name="now", **what):
         safe(self.path(name + ".json"), json.dumps({**self.now(), **what}).encode())
@@ -280,7 +288,7 @@ class Swap:
             with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(f"http://127.0.0.1:{self.port}/hello", timeout=self.pause) as r:
                 what = json.loads(r.read(10000))
             return what if isinstance(what, dict) else {}
-        except (OSError, ValueError):
+        except (OSError, ValueError, http.client.HTTPException):          # the last one: what answers there is no web page
             return {}
 
     def another(self):
@@ -338,6 +346,8 @@ def keep(command, folder, pauses=PAUSES, steady=STEADY, wait=time.sleep, swap=No
     if swap:
         swap.mend()
     while True:
+        if swap and swap.now()["step"] in ("in", "back"):       # the note about it couldn't be read before
+            swap.mend()
         begun, why = time.monotonic(), ""
         with said(folder) as out:
             try:
