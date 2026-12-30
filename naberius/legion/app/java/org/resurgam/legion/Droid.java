@@ -136,6 +136,7 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
             shell.fire.light();
         }
     };
+    boolean tops;                                       // Android has said which window is the top one. As long as it hasn't, the focus has to do
     private boolean waits;                              // for the screen to come on again
 
     @Override public File lamps() {
@@ -152,10 +153,16 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
         }
     }
 
-    /** They're ours only while one of our windows has the buttons: another app may be on one of the two screens. Only on the main thread. */
-    private void lights() {
-        boolean on = app.getSystemService(PowerManager.class).isInteractive();
-        boolean yes = on && (front != null && front.started && front.hasWindowFocus() || cave != null && cave.started && cave.hasWindowFocus());
+    /**
+     * They're ours only while one of our windows has the buttons: another app may be on one of the two screens. Only on the main thread.
+     * sure: it isn't only that they're on their way from one of ours to the other. For so long, some milliseconds with every touch of the other screen, nobody has them, and that is no reason to put it out.
+     */
+    private void lights(boolean sure) {
+        boolean on = app.getSystemService(PowerManager.class).isInteractive(), yes = on && (has(front) || has(cave));
+        if (lit && on && !yes && !sure && (front != null && front.started || cave != null && cave.started)) {
+            main.postDelayed(() -> lights(true), 200);
+            return;
+        }
         if (yes != lit) {
             ContentResolver all = app.getContentResolver();
             if (yes) for (String name : MADE) all.registerContentObserver(Settings.System.getUriFor(name), false, menu);
@@ -229,7 +236,7 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
     /** Opens or closes the second page, as it should be now. May be called at any time. */
     void settle() {
         sense();
-        lights();
+        lights(false);
         String how = kept("second");
         Display there = other();
         boolean off = how.equals("off"), up = front != null && front.started;
@@ -311,7 +318,7 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
 
     void went(Cave c) {
         sense();
-        lights();
+        lights(false);
         if (c.isFinishing()) return;
         main.postDelayed(() -> {                        // a game, or the owner, has that screen: it isn't taken back
             Display d = c.where();
@@ -365,7 +372,7 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
             Screen s = first ? front : cave;
             if (s == null || !s.started) return;
             if (s.hasWindowFocus()) s.sheet.keyboard();
-            else {
+            if (!has(s)) {                              // the focus isn't enough: Android turns the keyboard down for a window that isn't on the screen with the buttons. It comes when it is
                 typing = s.sheet;
                 bring(s);
             }
@@ -383,8 +390,19 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
         }
     }
 
+    /** One of our windows comes up or gets the focus. */
+    void looks() {
+        shell.fire.looks();
+    }
+
+    /** Whether this window gets the buttons. The focus alone doesn't say so: on the Thor both windows have one, each on its screen. */
+    private boolean has(Screen s) {
+        return s != null && s.started && s.hasWindowFocus() && (s.top || !tops);
+    }
+
     void focused(Sheet s) {
-        lights();
+        looks();
+        lights(false);
         if (typing == s) s.post(s::keyboard);
         typing = null;
     }
@@ -392,8 +410,10 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
     /** One of our windows lost the buttons. If the other one hasn't got them, somebody else has, and nobody here would hear that a stick or a button is let go of. */
     void unfocused() {
         main.postDelayed(() -> {
-            lights();
-            if (!(front != null && front.hasWindowFocus() || cave != null && cave.hasWindowFocus())) shell.sight.loose();
+            lights(true);
+            if (has(front) || has(cave)) return;
+            shell.on(() -> shell.buttons.none());
+            shell.sight.loose();
         }, 200);
     }
 
