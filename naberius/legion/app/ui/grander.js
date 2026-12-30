@@ -65,18 +65,18 @@ function neck(s, put, {red, hot}) {
 }
 const ring = (s, y, w, h, l, teeth = 0) => { const c = way(y); s.group(() => { s.poly([[c - w + 1.4, y - h], [c + w - 1.4, y - h], [c + w, y], [c + w - 1.4, y + h], [c - w + 1.4, y + h], [c - w, y]], M.steel, {flat: true, lift: l}); s.line([[c - w + 1.6, y - h + .5], [c + w - 2, y - h + .5]], 1, M.steel, {lift: l + 2.2}); s.line([[c - w + 1.6, y + h - .4], [c + w - 1.4, y + h - .4]], 1, M.steel, {lift: l - 2}); s.dot(c - w * .5, y - .4, M.steel, l + 3.4, 2, 1); for (let i = 0; i < teeth; i++) { const x = mix(c - w + 2, c + w - 2, i / (teeth - 1)); s.dot(x, y + .2, M.eye, i % 2 ? -.4 : 1.4) } }, M.dark, 0) }
 // Below the ring his bare backbone, as on today's: heavy vertebrae one under the other, each a block of its own with a gap under it that one sees through; only two red cords, darker the lower, hold them. Every one has a long hooked thorn on one side and a short one on the other: evenly in pairs they are a fish bone, strictly in turn a pattern. The last one runs out in one long point
-const SPINE = [[-53, 4, 5, .1, [1, 7, 7], [-1, 2, 2]], [-45, 4, 6, -.1, [-1, 8, 7], [1, 2, 2]], [-36, 4, 5, .1, [1, 8, 9], [-1, 2, 2]], [-27, 3, 5, .12, [1, 7, 8], [-1, 2, 2]], [-18, 3, 5, .14, [1, 4, 6]]]          // its upper edge, half as wide, how high, how it's tilted, its thorns: side, how far out, how far down
-const CORDS = [[-55, 2], [-8, 1.4]], POINT = [[-2, 1], [-3, 2], [-3, 2], [-3, 2], [-2, 2], [-2, 1], [-2, 1], [-2, 1], [-2, 1], [-1, 1], [-1, 1], [-1, 1], [-1, 0], [-1, 0], [-1, 0], [0, 0], [0, 0], [0, 0], [0, 0]]
+const SPINE = [[-53, 4, 5, .1, [1, 7, 7], [-1, 2, 2]], [-45, 4, 5, -.1, [-1, 8, 8], [1, 2, 2]], [-37, 4, 5, .1, [1, 8, 9], [-1, 2, 2]], [-29, 3, 5, .12, [1, 7, 8], [-1, 2, 2]], [-21, 3, 4, .14, [1, 5, 7]]]          // its upper edge, half as wide, how high, how it's tilted, its thorns: side, how far out, how far down
+const CORDS = [[-55, 2], [-12, 1.4]], POINT = [[-2, 2], [-3, 3], [-3, 2], [-3, 2], [-2, 2], [-2, 1], [-2, 1], [-2, 1], [-2, 1], [-1, 1], [-1, 1], [-1, 1], [-1, 1], [-1, 0], [-1, 0], [-1, 0], [-1, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0]]
 const bones = (s, put) => { const dot = (x, y, l) => put(x + .5, y + .5, M.claw, l)
   // a thorn: column by column, its upper edge an even curve, thick at its root and a needle at its end
   const spike = (X, Y, d, out, drop) => { const big = out > 3, top = i => Math.round(drop * (Math.max(0, i) / out) ** 2.3); let low = 0; for (let i = -2; i <= out; i++) { const k = Math.max(0, i) / out, a = top(i); low = Math.max(low, a + Math.max(1, Math.round((big && i > 0 ? 3.4 : 3) * (1 - .8 * k ** 1.4))), i < out ? top(i + 1) : 0); for (let y = a; y < low; y++) dot(X + d * i, Y + y, (d > 0 ? -1.2 : -4) + (big && y === a && i > 0 && k < .8 ? 1.6 : 0)) } }
   const one = ([Y, w, h, tilt, ...thorns]) => s.group(() => { const c = Math.round(way(Y + h / 2) - .5), at = x => Y + Math.round(x * tilt)
     for (const [d, out, drop] of thorns) spike(c + d * w, at(d * w) + h - 4, d, out, drop)
     for (let j = 0; j < h; j++) { const half = w - (j && j < h - 1 ? 0 : 1); for (let x = -half; x <= half; x++) { const dark = x < (j > 1 && j < h - 1 ? -1 : 0); dot(c + x, at(x) + j, j === h - 1 ? -5 : j ? (dark ? -4 : -1.2) : dark ? -2.4 : 1) } } }, M.dark, 0)          // light on its upper edge, shadow under it
-  const point = () => s.group(() => { const c = Math.round(way(-2) - .5); POINT.forEach(([a, b], i) => { for (let x = a; x <= b; x++) dot(c + x, i - 10, x < (a + b) / 2 - .4 ? -4 : i ? -1.2 : 1) }) }, M.dark, 0)
+  const point = () => s.group(() => { const c = Math.round(way(-6) - .5); POINT.forEach(([a, b], i) => { for (let x = a; x <= b; x++) dot(c + x, i - 14, x < (a + b) / 2 - .4 ? -4 : i ? -1.2 : 1) }) }, M.dark, 0)
   return {one, point} }
 function backbone(s, put, {hot}) {
-  for (let y = -55; y < -8; y += .5) for (const d of [-1, 1]) for (let u = -.7; u < .7; u += .5) put(way(y) + d * along(CORDS, y) + u, y, M.eye, (d < 0 ? -1.2 : 0) - 1.6 * (y + 55) / 50 + hot)
+  for (let y = -55; y < -12; y += .5) for (const d of [-1, 1]) for (let u = -.7; u < .7; u += .5) put(way(y) + d * along(CORDS, y) + u, y, M.eye, (d < 0 ? -1.2 : 0) - 1.6 * (y + 55) / 50 + hot)
   const {one, point} = bones(s, put); point(); SPINE.slice().reverse().forEach(one)
 }
 // ---- the living one's wing: its skin in bays between the fingers, every finger ends in a claw beyond it
