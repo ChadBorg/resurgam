@@ -110,6 +110,11 @@ const NARROW = HIDES.find(h => h.key === "narrow"), HOME = [NARROW.x + NARROW.fa
 // chin: where it sits on the neck, back: how far it's thrown back
 const there = (s, [x, y], k, back, draw) => { const c = Math.cos(back * R), q = Math.sin(back * R); s.straight(); s.m = [k * c, k * q, -k * q, k * c, x + 43.5 * k * q, y - 43.5 * k * c]; s.s = k; draw(); s.straight() }
 let bones; const under = () => bones ||= (() => { const s = new Sheet(40, 46, 20, 149); skull(s, {red: RED}); skull(s, {red: RED, over: true}); return s })()
+// The head while it moves: skull.js draws it dot by dot where it sits on the staff, here it's carried to where it is, larger and thrown back, with the root of its horn, which comes later. chin: where it sits on the neck, k: how large, back: how far it's thrown back, o: what skull.js wants to know
+function carried(s, [x, y], k, back, o) {
+  const h = new Sheet(72, 96, 36, 156); skull(h, o); h.group(() => { h.poly([[7, -141], [12, -147], [18, -148.6], [21.6, -145], [21, -138], [17.6, -132], [12, -134]], M.pelt, {puff: 3, lift: 0}); h.line([[10, -145], [16, -143], [20.6, -139]], 1, M.dark, {lift: 0}) }, M.batRim, -.6); skull(h, {...o, over: true}); const c = Math.cos(back * R), q = Math.sin(back * R), mx = x + 43.5 * k * q, my = y - 43.5 * k * c
+  for (let Y = Math.floor(my - 14); Y < my + 76; Y++) for (let X = Math.floor(mx - 44); X < mx + 44; X++) { const dx = X + .5 - mx, dy = Y + .5 - my, i = (Math.floor((dy * c - dx * q) / k - 146 + h.oy) * h.w + Math.floor((dx * c + dy * q) / k + h.ox)) * 4; if (h.data[i + 3]) s.put(X + s.ox, Y + s.oy, h.data[i], 0, 0, (h.data[i + 3] - 128) / 16) }
+}
 // The skin of the palm. Before it tears: stretched over the grand head that wants out, and one knows it already: its slanting brows, its fangs, the roots of horn and wing. No holes, the skin is still whole; only behind its eyes something glows. k: how far it bulges, seam: how far it has begun to split, 0 to 1
 function veiled(s, x, y, k, seam = 0) {
   const at = (u, v) => [x + u * k, y + v * k], P = (p, m, l) => s.poly(p.map(([u, v]) => at(u, v)), m, {flat: true, lift: l}), L = (p, w, l, m = M.pelt) => s.line(p.map(([u, v]) => at(u, v)), w, m, {lift: l})
@@ -127,7 +132,7 @@ function veiled(s, x, y, k, seam = 0) {
   if (seam) { const l = [[1, -32], [3, -28.4], [-.8, -25], [1.8, -21], [-1.6, -17], [.8, -13], [-1, -9], [1.2, -4], [-.6, 1], [.6, 6]], n = Math.max(2, Math.ceil(l.length * seam)); L(l.slice(0, n), 1.8, -1, M.eye); L(l.slice(0, n), 1, 1.4, M.ember) }
 }
 // from this picture on the small face in the palm swells into the large one
-const SWELLS = 45
+const SWELLS = 45, NEW = true
 // Under the jaw the rest of it lies in folds round the neck, torn at its edge, and dries up
 function collar(s, n, x = 1, y = -96) {
   const k = mix(1, 0, ease((n - TEARS - 10) / 10)); if (k < .08) return; const p = [[-9, -9], [-12, -3], [-9.4, 1], [-11, 8], [-6, 5], [-4, 14], [-.6, 6], [3, 11], [4.6, 4], [9, 6], [7.6, 0], [9.4, -6], [4, -10]].map(([u, v]) => [x + u * (.5 + .5 * k), y + v * k])
@@ -181,7 +186,7 @@ export function bursting({n = 0, lit = 1, a = .5, b = .5} = {}) {
   remains(s, n)
   if (burst) {
     collar(s, n); if (n >= 72) lay(s, new_(["bone"], {horn: keys(HORN, n)}), (x, y) => x > 8 || y < -150); const wide = (keys(JAW, n) + (n > 67 && n < 83 ? .9 * Math.sin(n * 1.9) + .4 * Math.sin(n * .7) : 0)) / 11          // as long as it screams its jaw shakes
-    if (n < 80) skin(s, n, cheek); if (wide > .1) there(s, chin, big, back, () => { scream(s, {wide, weeps: clamp((n - 67) / 8)}) }); if (n > 84) lay(s, new_(["live", "dead", "bone"]), (x, y) => y < (n > 85 ? -124 : -132)); if (wide <= .1) s.lay(new_(["live", "dead"]), 0, 0); const [X, Y] = top(chin, n > 80 ? 49.5 : 48.5, 1); stone(s, 40 + Math.round(X + 1), 194 + Math.round(Y), {a, b, open: 2.2, red: RED, big: size, turn: back})
+    if (n < 80) skin(s, n, cheek); if (wide > .1) NEW ? carried(s, chin, big, back, {red: RED, open: wide, torn: n >= 66 ? 1 : 0, weeps: clamp((n - 67) / 8), squeeze: 1}) : there(s, chin, big, back, () => { scream(s, {wide, weeps: clamp((n - 67) / 8)}) }); if (n > 84) lay(s, new_(["live", "dead", "bone"]), (x, y) => y < (n > 85 ? -124 : -132)); if (wide <= .1) s.lay(new_(["live", "dead"]), 0, 0); const [X, Y] = top(chin, n > 80 ? 49.5 : 48.5, 1); stone(s, 40 + Math.round(X + 1), 194 + Math.round(Y), {a, b, open: 2.2, red: RED, big: size, turn: back})
   }
   old(() => { chips(s, n, 13, 3, -118, 5, 3, [M.ember, M.eye]); chips(s, n, 18, 6, -126, 6, 11, [M.ember, M.claw]); for (const [i, t] of [41, 44, 47, 50, 53].entries()) chips(s, n, t, 0, -50 + i * 9, 5, 20 + i); chips(s, n, TEARS, 2, -108, 12, 40, [M.pelt, M.lining, M.eye]) })
   return s
