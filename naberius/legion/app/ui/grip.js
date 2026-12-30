@@ -32,7 +32,7 @@ export function grip({aim = 0, pull = 0, first = 0, thumb = 0, round = 0, open =
   // the first finger comes from the far side, round behind the bow of the guard and up into the ring. The same thickness as in grasp.js
   const HOOK = [[37, 21], [28.6, 32], [20.6, 28.6], [14 + d, 21]], W = [6.4, 6.2, 5.6, 4.4], on = first < 1
   if (part === "palm") {
-    if (on) s.poly(HOLE, M.wood, {flat: true, lift: -1.2})
+    if (on) s.poly(HOLE, M.wood, {flat: true, lift: 0})
     solid(s, 1, () => { s.poly(smooth(mix([[46, -1], [52, 1], [57, 6], [59, 10], [59, 24.4], [58, 30], [55, 34], [48, 35], [40, 28], [36, 14]], [[48, 8], [53, 8], [57, 9.4], [59, 11.4], [59, 23], [57, 28], [53, 30], [47, 30], [41, 27], [39, 13]], round), 3), M.pelt, {flat: true, lift: -1}); if (on) limb(s, HOOK, W, -1) }, {gap: 1})
     if (on) pale([[33.6, 27.6], [29.4, 33], [27.6, 33.4], [20.4, 30.2], [18, 28], [21, 27], [28, 30.4], [31.6, 25.4]], 5); return s.straight()
   }
@@ -46,8 +46,8 @@ export function grip({aim = 0, pull = 0, first = 0, thumb = 0, round = 0, open =
   solid(s, 1, () => { for (const [i, q] of F.entries()) limb(s, q.slice(0, 3), V[i], -1) }, {gap: 1})
   for (const [i, q] of F.entries()) { const [a, b, c] = q, w = V[i]; if (i && (F.length < 4 || i > 1 || first > 2.4)) black([[a[0] - 2, a[1] - w[0] / 2 - .2], [b[0], b[1] - w[1] / 2 - .4], [c[0] + 1, c[1] - w[2] / 2 - .4]], 1.5); plane(q, w); claw(q) }
   if (first === 1) { const q = FIRST[0], w = [6.4, 5.8, 5]; solid(s, 1, () => limb(s, q.slice(0, 3), w, -1), {gap: 1}); plane(q, w, 5); claw(q); return s.straight() } if (!on) return s.straight()
-  // the last joints of the first finger: out of the ring towards us, its end over the trigger and the edge of the frame, the lightest thing in the ring, and its claw hooked round. The bow of the guard stays before it
-  const TIP = [[19.4 + d * .5, 23.4], [16 + d, 22.4], [14.2 + d, 18.6]], K = [4.6, 5.8, 6]; limb(s, TIP, K.map(v => v + 2), -9); limb(s, TIP.map(([x, y]) => [x - .7, y + .3]), K, 1, M.rim); limb(s, TIP, K.map(v => v - .4), -1); s.poly([[18 + d, 22.6], [16 + d, 19.6], [15 + d, 16.6], [12.6 + d, 17], [12.2 + d, 19.6], [14.4 + d, 23], [17 + d, 24.4]], M.snout, {flat: true, lift: 2})
+  // the last joints of the first finger: out of the ring towards us, its end over the trigger and the edge of the frame, with an edge of light, and its claw hooked round. The bow of the guard stays before it
+  const TIP = [[19.4 + d * .5, 23.4], [16 + d, 22.4], [14.2 + d, 18.6]], K = [4.6, 5.8, 6]; limb(s, TIP, K.map(v => v + 2), -9); limb(s, TIP.map(([x, y]) => [x - .7, y + .3]), K, 1, M.rim); limb(s, TIP, K.map(v => v - .4), -1); s.poly([[18 + d, 22.6], [16 + d, 19.6], [15 + d, 16.6], [12.6 + d, 17], [12.2 + d, 19.6], [14.4 + d, 23], [17 + d, 24.4]], M.pelt, {flat: true, lift: 5})
   s.line([[14.4 + d, 16.2], [18 + d, 15.4], [21.6 + d, 17.4]], [4.6, 4, 3], M.pelt, {lift: -9}); s.line([[14.6 + d, 16.2], [17.8 + d, 15.4], [21 + d, 17.2]], [3, 2.4, 1], M.claw, {lift: 2})
   return s.straight()
 }
