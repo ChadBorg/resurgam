@@ -12,7 +12,7 @@ export const kit = s => ({
   // Point by point inside a box, however it's turned: f tells what lies there
   over: ([x0, y0, x1, y1], f) => { const m = s.m, d = m[0] * m[3] - m[1] * m[2], c = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(p => s.map(p)), X = c.map(p => p[0]), Y = c.map(p => p[1]); for (let b = Math.floor(Math.min(...Y)); b <= Math.max(...Y); b++) for (let a = Math.floor(Math.min(...X)); a <= Math.max(...X); a++) { const u = a + .5 - s.ox - m[4], v = b + .5 - s.oy - m[5], x = (u * m[3] - v * m[2]) / d, y = (v * m[0] - u * m[1]) / d; if (x < x0 || x >= x1 || y < y0 || y >= y1) continue; const r = f(x, y, a, b); if (r) s.put(a, b, r[0], r[2] || 0, r[3] || 0, r[1]) } }
 })
-const HOLE = 254, clear = (s, mat) => { for (let i = 0; i < s.data.length; i += 4) if (s.data[i] === HOLE) { if (mat) { s.data[i] = mat; s.data[i + 1] = s.data[i + 2] = 128; s.data[i + 3] = 112 } else s.data.fill(0, i, i + 4) } }
+const GRIP = -2, HOLE = 254, clear = (s, mat) => { for (let i = 0; i < s.data.length; i += 4) if (s.data[i] === HOLE) { if (mat) { s.data[i] = mat; s.data[i + 1] = s.data[i + 2] = 128; s.data[i + 3] = 112 } else s.data.fill(0, i, i + 4) } }
 export const DESIGNS = ["slim", "grown"]
 export const glows = lit => lit > .1 ? [M.ember, -1.8 + 1.9 * lit] : [M.eye, -1]
 
@@ -46,7 +46,7 @@ export function head(s, {part, steel, line}, cock, ears, hot, glow, lit, eyes = 
 }
 // The grip stands steep, as on a real one, and thread crosses on it in small diamonds
 export const FRONT = arc([[-2, 14.4], [-5.6, 16.4], [-8.2, 20], [-10, 24.6], [-12.4, 29.8], [-12.4, 33.6]]), BACK = arc([[-11, 6.4], [-14.2, 8.8], [-17.2, 12.6], [-19.6, 18.4], [-21.6, 25.4], [-23.6, 32.4]])
-export const wound = (s, {over}, x0 = -26, y0 = 8, x1 = 0, y1 = 33, in_ = (x, y) => { const u = (y - 11) * .907 - (x + 7.4) * .42, v = (x + 7.4) * .907 + (y - 11) * .42; return u > .6 && Math.abs(v) < 5 }) => { const [X, Y] = s.map([-14, 20]).map(Math.round), on = (q, n) => (q % n + n) % n === 0; over([x0, y0, x1, y1], (x, y, a, c) => s.data[(c * s.w + a) * 4] === M.iron && in_(x, y) && (on(a + c - X - Y, 6) || on(a - c - X + Y, 6)) ? [M.iron, -4.6] : null) }          // the same steel as the frame, cut crosswise, so that it doesn't slip
+export const wound = (s, {over}, x0 = -26, y0 = 8, x1 = 0, y1 = 33, in_ = (x, y) => { const u = (y - 11) * .907 - (x + 7.4) * .42, v = (x + 7.4) * .907 + (y - 11) * .42; return u > .6 && Math.abs(v) < 5 }) => { const [X, Y] = s.map([-14, 20]).map(Math.round), on = (q, n) => (q % n + n) % n === 0; over([x0, y0, x1, y1], (x, y, a, c) => s.data[(c * s.w + a) * 4] === M.lining && in_(x, y) && (on(a + c - X - Y, 6) || on(a - c - X + Y, 6)) ? [M.lining, GRIP + 2.4] : null) }          // the same steel as the frame, cut crosswise, so that it doesn't slip
 // W: where its wrist sits below the barrel, T: the tips of its two fingers. Between them the skin hangs in arcs, no two alike
 export const wing = ({part, steel, line}, s, y0, W, T, end, big) => part(() => { const dip = (a, b, k) => Array.from({length: 9}, (_, i) => { const u = i / 8; return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u - k * 4 * u * (1 - u)] })
   const edge = [W, ...T, end]; s.poly([[14, y0], ...edge.slice(1).flatMap((e, i) => dip(edge[i], e, [3, 5, 3.4, 2][i]))], M.lining, {flat: true, tone: (x, y) => (y < y0 + 2.4 ? -.8 : y < y0 + 6 ? .6 : -.2)})
@@ -60,19 +60,20 @@ export function works(s, k, {spin = 0, hot, glow, lit = 0, fire = false, air = f
   const {part, steel, line} = k
   // the frame
   part(() => {
-    steel([[-5, -4], [11, -4], [14, -3], [16, -1], [16, 6], [14, 11], [12, 13], [1, 13], [-1.6, 15.4], [-5, 16.4], [-10, 9], [-11.6, 6], [-10.6, 1.4], [-8, -1.6]], -.3, M.iron); steel([[-9.6, 7.8], [-6, 6], [-3, 9], [-2, 13], [-5, 16.4]], -.6, M.iron)
+    steel([[-5, -4], [11, -4], [14, -3], [16, -1], [16, 6], [14, 11], [12, 13], [1, 13], [-1.6, 15.4], [-5, 16.4], [-10, 9], [-11.6, 6], [-10.6, 1.4], [-8, -1.6]], -2.4, M.iron); steel([[-9.6, 7.8], [-6, 6], [-3, 9], [-2, 13], [-5, 16.4]], -2.4, M.iron)
     line([[-4.5, -3.5], [11, -3.5], [15, -1]], 1.8); line([[13.5, 8.6], [11.6, 11.6], [2, 11.6]], -2.8); s.dot(-4.4, 11.6, M.iron, .8, 2, 2)
   })
   part(() => { steel(box(-1, -2, 13, -1), air ? 0 : -1, air ? HOLE : M.dark); if (air) { steel(box(-1, -2, 0, 12), 0, HOLE); steel(box(-1, 11, 13, 12), 0, HOLE) } steel(box(12, -2, 14, 12), air ? 0 : fire ? 3 : lit > .1 ? glow : -2, air ? HOLE : fire || lit > .1 ? hot : M.dark); if (!air && lit > .1 && !fire) line([[13.5, -1.5], [13.5, 11.5]], -2, M.dark); drum(s, k, air ? [0, -1, 12, 11] : [-.6, -1, 12, 12.2], {spin, hot, glow, lit, gem}) }, 0)
-  // trigger and guard
+  // trigger and guard: what's inside the ring is dark, or the room behind it muddles the finger
+  if (!air) steel(arc([[10.6, 12.4], [12, 16], [10.6, 19.8], [6.6, 21.6], [2.4, 20.6], [-.4, 17.6], [-.8, 14]]), 0, M.dark)
   part(() => steel(curve([[3.6, 12.6], [6.4, 12.6], [5, 15], [5, 17], [7, 19.8], [5, 19.2], [3.4, 17], [3, 15]]), .4, SILVER))
-  part(() => s.line(arc([[11.6, 12.4], [13, 16], [11.4, 20.4], [6.6, 22.6], [1.6, 21.4], [-1.4, 18], [-1.8, 15]]), 1.3, M.pelt, {lift: 1.4}))
+  part(() => s.line(arc([[11.6, 12.4], [13, 16], [11.4, 20.4], [6.6, 22.6], [1.6, 21.4], [-1.4, 18], [-1.8, 15]]), 1.4, M.iron, {lift: .6}))
 }
 // The grip, in one curve, and a claw at its heel
 export function grip(s, k) {
   const {part, steel, line} = k
-  part(() => { steel([[-11, 7], [-7, 9], [-4, 12.4], ...FRONT, [-17, 33.4], [-23.6, 33], ...BACK.slice().reverse()], -3.2, M.iron); line(BACK.slice(2, 17).map(([x, y]) => [x + 1.2, y + 1.2]), 1.2); line(FRONT.slice(2).map(([x, y]) => [x - .8, y]), -3); wound(s, k) })
-  part(() => { steel([[-24.6, 31.6], [-12.2, 32.6], [-11.6, 36], [-25.8, 36]], -2.6, M.iron); line([[-25, 35.5], [-12, 35.5]], .8) })
+  part(() => { steel([[-11, 7], [-7, 9], [-4, 12.4], ...FRONT, [-17, 33.4], [-23.6, 33], ...BACK.slice().reverse()], GRIP, M.lining); line(BACK.slice(2, 17).map(([x, y]) => [x + 1.2, y + 1.2]), -2.2); line(FRONT.slice(2).map(([x, y]) => [x - .8, y]), -3); wound(s, k) })
+  part(() => { steel([[-24, 31.6], [-12.2, 32.6], [-11, 34.4], [-12.4, 36.6], [-17, 37.6], [-22.6, 37], [-25.4, 35]], GRIP, M.lining); line([[-24.4, 35.4], [-22, 36.6], [-17, 37], [-12.6, 36]], .8) })
 }
 // The light on it, once it's drawn. mine: which dots are its own
 export function edged(s, mine, shine) {

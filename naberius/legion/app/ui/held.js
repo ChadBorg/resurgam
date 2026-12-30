@@ -6,42 +6,43 @@ import {arm} from "./naberius.js"
 import {revolver, kit} from "./revolver.js"
 import {long, laid, JOINT, BEND} from "./long.js"
 import {winds} from "./winds.js"
-const R = Math.PI / 180
+const R = Math.PI / 180, FUR = M.fur, T = 1.1, CLAW = -1
 export const WRIST = [-31, 17]          // where his wrist is
 export const turned = ([x, y], aim) => { const a = -aim * R, c = Math.cos(a), n = Math.sin(a); return [x * c - y * n, x * n + y * c] }
-const swung = ([x, y], deg) => { const c = Math.cos(deg * R), n = Math.sin(deg * R), a = x - JOINT[0], b = y - JOINT[1]; return [JOINT[0] + a * c - b * n, JOINT[1] + a * n + b * c] }
+const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k), swung = ([x, y], deg) => { const c = Math.cos(deg * R), n = Math.sin(deg * R), a = x - JOINT[0], b = y - JOINT[1]; return [JOINT[0] + a * c - b * n, JOINT[1] + a * n + b * c] }
 export const from = ([x, y], aim, neck = 0) => { const [a, b] = turned(swung(WRIST, BEND * neck), aim); return [Math.round(x - a), Math.round(y - b)] }          // the cylinder's corner, from his wrist. neck: how far the grip is bent up; his hand turns with it
 // Something round and long, a finger or a thumb, from joint to joint. It's black; only its back catches the light, and only as far as lit says, so that the claw stands alone; below 0: the more, the nearer to its tip. w: how thick at each joint
-function limb(s, {part, over}, way, w, claw, {lit = .5, rim = M.dark, lift = 0} = {}) {
+function limb(s, {part, over}, way, w, claw, {lit = 0, rim = M.dark, lift = 0} = {}) {
   const n = way.length - 1, X = way.map(p => p[0]), Y = way.map(p => p[1]), W = Math.max(...w) / 2 + 1, m = s.m, up = [m[1], m[3]]          // up: which way is up in the picture, seen from here
   part(() => {
     over([Math.min(...X) - W, Math.min(...Y) - W, Math.max(...X) + W, Math.max(...Y) + W], (x, y) => {
       let best = 1.001, q = 0, a = 0; for (let i = 0; i < n; i++) { const [x0, y0] = way[i], dx = way[i + 1][0] - x0, dy = way[i + 1][1] - y0, l = dx * dx + dy * dy, u = Math.max(0, Math.min(1, ((x - x0) * dx + (y - y0) * dy) / l)), ex = x - x0 - u * dx, ey = y - y0 - u * dy, r = Math.hypot(ex, ey) / ((w[i] + (w[i + 1] - w[i]) * u) / 2); if (r < best) { const L = Math.sqrt(l), nx = dy / L, ny = -dx / L, d = nx * up[0] + ny * up[1] > 0 ? -1 : 1; best = r; q = d * (ex * nx + ey * ny) / ((w[i] + (w[i + 1] - w[i]) * u) / 2); a = (i + u) / n } }
-      if (best > 1) return null; for (let i = 1; i < n; i++) if (Math.abs(a - i / n) < .06 && q < .3) return [M.pelt, -5]
-      return q > .56 ? [M.iron, lit < 0 ? 3.6 * a - .8 : a < lit ? 3 - 1.4 * a : -.4, 0, -.5] : q > .1 ? [M.pelt, 1] : q > -.5 ? [M.pelt, 0] : [M.iron, -2.4, 0, 1]          // its under edge looks down: only what burns below finds it
-    }); s.line(claw, [3.8, 2.8, 1], M.pelt, {flat: true, lift: -1}); s.line(claw.slice(-2), [1.4, 1], M.iron, {flat: true, lift: 1.4})
+      if (best > 1) return null; for (let i = 1; i < n; i++) if (Math.abs(a - i / n) < .06 && q < .3) return [M.fur, T - 3, 0, .5]
+      if (lit < 0 && q > .62 && a > .16) return [M.iron, 2.4 + 2 * a, 0, -.5]          // the thumb: its back catches the light, or nobody finds it before the palm
+      return q > -.5 ? [M.fur, T + (lit < 0 ? 1.8 : .6) * a, 0, .5] : [M.fur, T - 1.6, 0, .5]
+    }); s.line(claw, [2, 1.8, 1], M.claw, {flat: true, lift: lit ? CLAW + 2 : CLAW})
   }, rim, lift)
 }
 // pull: 0 the finger lies along the frame beyond, 1 it's on the trigger. big: the grown gun. thumb: 1 on the ears of the hammer. tail: how many turns of the ring's creature are on his arm. who: for measuring, which dot belongs to what (1 gun, 2 palm, 3 trigger finger, 4 to 6 the three others, 7 thumb)
-export function held({elbow, wrist, aim = 0, big = false, cock = 0, ears, spin = 0, lit = 0, fire = false, pull = 0, thumb = 0, tail = 3, shine = 0, who = false, grown = null, gape = 0} = {}) {
-  const s = arm({elbow, wrist, what: "gun"}), neck = grown ? grown.neck ?? 1 : 0, [X, Y] = from(wrist, aim, neck), k = kit(s), hand = draw => (neck ? laid(s, JOINT, BEND * neck, [0, 0], draw) : draw()), {steel, line} = k, d = s.data; if (tail) winds(s, elbow, wrist, tail)
+export function held({elbow, wrist, aim = 0, big = false, cock = 0, ears, spin = 0, lit = 0, fire = false, pull = 0, thumb = 0, tail = 0, shine = 0, who = false, grown = null, gape = 0} = {}) {
+  const s = arm({elbow, wrist, what: "gun"}), neck = grown ? grown.neck ?? 1 : 0, [X, Y] = from(wrist, aim, neck), k = kit(s), hand = draw => (neck ? laid(s, JOINT, BEND * neck, [0, 0], draw) : draw()), {steel, line} = k, d = s.data; if (tail) winds(s, elbow, wrist, tail, -1.8)
   if (who) s.who = new Uint8Array(s.w * s.h); const as = (n, draw) => { if (!who) return draw(); const outer = s.mask, m = s.mask = new Uint8Array(s.w * s.h), was = d.slice(); draw(); s.mask = outer; for (let i = 0; i < m.length; i++) if (m[i]) { s.who[i] = n; if (outer) outer[i] = 1 } else if (d[i * 4] !== was[i * 4]) s.who[i] = 0 }
   // Its edge only stays where it's the edge of everything; inside it becomes a quiet line
   const rimmed = (draw, inside) => { const was = d.slice(); s.group(draw, M.rim, -1.2); for (let i = 0; i < d.length; i += 4) if (d[i] === M.rim && was[i] && was[i] !== M.rim && d[i + 3] === 109) { const [m, l] = was[i] === M.pelt ? [M.pelt, 0] : inside; d[i] = m; d[i + 1] = d[i + 2] = 128; d[i + 3] = 128 + 16 * l } }
   s.turn(0, 0, -aim, 1, X, Y); try {
     // beyond the gun: his palm, pressed against the back of the grip
-    hand(() => as(2, () => rimmed(() => steel(smooth([[-11, 8], [-16, 6.6], [-22, 6.6], [-28, 9.6], [-33, 11.4], [-34, 17], [-33, 22.6], [-29.4, 25], [-27, 29.6], [-24.4, 32], [-22, 31], [-14, 22]], 3), 0), [M.pelt, -5])))
+    hand(() => as(2, () => rimmed(() => { steel(smooth([[-11, 8], [-16, 6.6], [-22, 6.6], [-28, 9.6], [-33, 11.4], [-34, 17], [-33, 22.6], [-29.4, 25], [-27, 29.6], [-24.4, 32], [-22, 31], [-14, 22]], 3), T - 1.6, FUR) }, [M.pelt, -5])))
     const of = {cock, ears, spin, lit, fire, shine, eyes: Math.max(cock, fire ? 1 : 0)}; as(1, () => (grown ? long(s, {...of, gape, grown}) : revolver(s, big ? "grown" : "slim", of)))
-    if (pull > 0) { const u = 1.6 * (1 - pull); as(3, () => limb(s, k, [[1.6 + u, 16.6], [6.6 + u, 16.6]], [5.4, 5.4], [[8 + u, 17], [10.2 + u, 19.4]], {lit: 1, rim: M.iron, lift: 1})) }
+    if (pull > 0) { const u = 1.6 * (1 - pull); as(3, () => limb(s, k, [[1.4 + u, 16.4], [5.4 + u, 16.4]], [4.8, 4.6], [[7 + u, 16.8], [8.4 + u, 18.2], [8.8 + u, 20]], {lit: 1})) }
     // before it, each as thick as on his other hand: little finger, ring finger, middle finger. One sees their last two joints; the front ones stand out before the grip like steps
-    const o = thumb ? [[-14, 1], [-16, -6], [-17, -9.4]] : [[-11, 9.4], [-5.4, 11.4], [-1.6, 14.8]]
+    const o = thumb ? [[-14, 1], [-16, -6], [-17, -9.4]] : [[-12, 8], [-5.8, 12.2], [-1.4, 17]]
     hand(() => rimmed(() => {
-      as(6, () => limb(s, k, [[-9.4, 33.8], [-12.4, 33.2]], [5.8, 5.2], [[-13.6, 33], [-15.4, 32.8], [-16.8, 31.8]]))
-      as(5, () => limb(s, k, [[-6.4, 27.8], [-11, 26.8]], [6.4, 6], [[-12.8, 26.4], [-15, 25.8], [-16.8, 24.4]]))
-      as(4, () => limb(s, k, [[-3.4, 21.8], [-9.6, 20.4]], [6.6, 6.2], [[-11.6, 19.9], [-14, 19.2], [-16, 17.6]]))
+      as(6, () => limb(s, k, [[-9.2, 33.8], [-13.8, 33.2]], [6, 5.8], [[-14.6, 33], [-16.4, 32.4], [-17.8, 31]]))
+      as(5, () => limb(s, k, [[-6.2, 27.8], [-12.6, 26.8]], [6.6, 6.4], [[-13.6, 26.4], [-15.6, 25.6], [-17.2, 24]]))
+      as(4, () => limb(s, k, [[-3.2, 21.8], [-10.4, 20.4]], [6.8, 6.6], [[-11.4, 19.9], [-13.6, 19], [-15.2, 17.2]]))
     }, [M.dark, 0]))
     // his thumb with its thick ball lies across the steel: one sees the frame above it and below it
-    hand(() => as(7, () => rimmed(() => { steel(smooth([[-32, 11.8], [-28, 9.4], [-22, 6.6], [-16, 6.4], [-11, 6.6], [-10, 11], [-14, 13.4], [-18.8, 14.6], [-21.6, 18.6], [-24.4, 24.6], [-29, 24.6], [-32, 21.6]], 3), 0); steel(smooth([[-29, 13], [-24, 10], [-18.6, 10], [-19, 13.4], [-22.4, 17.6], [-25.4, 22], [-28.6, 20]], 3), 1.7); limb(s, k, [[-18, 10.4], o[0], o[1]], [8, 6.8, 5.8], [[(o[1][0] + o[2][0]) / 2, (o[1][1] + o[2][1]) / 2], [(o[1][0] + 3 * o[2][0]) / 4 + .4, (o[1][1] + 3 * o[2][1]) / 4 - .2], [o[2][0], o[2][1]]], {lit: -1}) }, [M.dark, 0])))
+    hand(() => as(7, () => rimmed(() => { steel(smooth([[-32, 11.8], [-28, 9.4], [-22, 6.6], [-16, 6.4], [-11, 6.6], [-10, 11], [-14, 13.4], [-18.8, 14.6], [-21.6, 18.6], [-24.4, 24.6], [-29, 24.6], [-32, 21.6]], 3), T - 1.6, FUR); steel(smooth([[-29, 13], [-24, 10], [-18.6, 10], [-19, 13.4], [-22.4, 17.6], [-25.4, 22], [-28.6, 20]], 3), T - .2, FUR); limb(s, k, [[-19, 10], o[0], o[1]], [8, 7.4, 6.4], [mix(o[1], o[2], .3), mix(o[1], o[2], .7), o[2]], {lit: -1}) }, [M.dark, 0])))
   } finally { s.straight() }
   return s
 }
