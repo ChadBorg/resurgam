@@ -6,7 +6,8 @@ import {ink, seal} from "./small.js"
 import {power} from "./kinds.js"
 import {loud} from "./bottle.js"
 export const LIES = true          // false: there's no bat, only the number
-export const W = 248, H = 158, WAITS = 1500, REST = 32, TOUCHED = 500, QUICK = 1000 / 24, SLOW = 1000 / 6          // ms: how long the page has for itself when a look begins, how long nothing happens between two parts, how long after a finger; a picture of the change and one of the loop
+export const W = 248, H = 158, WAITS = 1500, REST = 32, BREATH = 16, TOUCHED = 500, QUICK = 1000 / 24, SLOW = 1000 / 6          // ms: how long the page has for itself when a look begins, how long nothing happens between two parts and between two bites of one, how long after a finger; a picture of the change and one of the loop
+export const BITE = 65536          // bytes, unpacked
 // [picture, sound, volume, side, pitch]
 export const CUES = [[3, "claws", .28, .35, 1.1], [7, "claws", .32, .1, 1], [10, "claws", .3, -.15, 1.05], [16, "crack2", .62, -.2, 1], [18, "rips", .5, -.2, 1], [18, "cloth", .4, 0, 1], [20, "thud", .6, -.1, 1.1], [22, "split1", .5, -.1, 1], [31, "crack1", .72, 0, .95], [31, "split2", .36, .05, 1.05], [38, "thud", .5, -.1, .95], [40, "crack3", .55, -.1, 1.05], [41, "split3", .4, 0, .95], [42, "rips", .62, -.3, .9], [46, "drop1", .3, -.3, 1], [54, "drop2", .26, .1, .95]]
 const sign = n => n < 53 ? 0 : n < 55 ? 1 / 3 : n < 58 ? 2 / 3 : 1          // how much of the number is there, at which picture
@@ -16,7 +17,14 @@ const sign = n => n < 53 ? 0 : n < 55 ? 1 / 3 : n < 58 ? 2 / 3 : 1          // h
 const near = (n, step) => { if (!n || n === 100) return n; const l = Math.max(step, Math.min(100 - step, Math.round(n / step) * step)); return n < 15 && l > 14 ? l - step : l }
 export class Book {
   constructor(file) { const long = new DataView(file).getUint32(0, true); Object.assign(this, JSON.parse(new TextDecoder().decode(new Uint8Array(file, 4, long)))); this.file = new Uint8Array(file, 4 + long); this.open = new Map() }
-  async opens(name) { const [at, long] = this.parts[name], b = await new Response(new Blob([this.file.subarray(at, at + long)]).stream().pipeThrough(new DecompressionStream("deflate"))).arrayBuffer(); this.open.set(name, name === "hues" ? new Uint32Array(b) : new Uint8Array(b)) }
+  // Unpacks one part, a bite at a time: whoever asks for the next bite says when. The page can't answer while it's at one, so none of them is large
+  async *bites(name) {
+    const [at, long, full] = this.parts[name], out = new Uint8Array(full), d = new DecompressionStream("deflate"), w = d.writable.getWriter(), r = d.readable.getReader(), size = Math.ceil(long / Math.ceil(full / BITE)); let n = 0
+    const reads = (async () => { for (;;) { const {done, value} = await r.read(); if (done) return; if (n + value.length > full) { const e = Error(`${name} is too long`); r.cancel(e).catch(() => {}); throw e } out.set(value, n); n += value.length } })(); reads.catch(() => {})
+    for (let i = 0; i < long; i += size) { if (i) yield; await w.write(this.file.subarray(at + i, at + Math.min(long, i + size))) }
+    await Promise.all([w.close(), reads]); if (n !== full) throw Error(`${name} is too short`); this.open.set(name, name === "hues" ? new Uint32Array(out.buffer) : out)
+  }
+  async opens(name) { for await (const _ of this.bites(name)); }
   // Lays one picture of a part onto what's there. A part that has none at that place changes nothing
   lays(name, i, onto) {
     const b = this.open.get(name), v = new DataView(b.buffer), hues = this.open.get("hues"); let at = i < v.getUint32(0, true) ? v.getUint32(4 + 4 * i, true) : 0; if (!at) return
@@ -44,7 +52,7 @@ export class Gauge {
   // A finger is on the pad: for a moment nothing is unpacked
   touch() { this.touched = performance.now() }
   // The look is over: nothing of it stays in memory, and the next one sees the change again
-  ends() { this.dots = null; this.pic.width = this.pic.height = 0; this.on = this.been = this.broke = this.pic.hidden = false; this.at = this.film = this.loop = this.book = this.busy = null; this.lay = ""; this.goes() }
+  ends() { this.dots = null; this.pic.width = this.pic.height = 0; this.on = this.been = this.broke = this.pic.hidden = false; this.at = this.film = this.loop = this.book = this.busy = this.part = null; this.lay = ""; this.goes() }
   goal() { return {n: this.n, on: this.word === "charging" && this.n < 100} }
   // Two clocks: one unpacks, one shows. Neither runs when there's nothing to do
   goes() {
@@ -58,15 +66,16 @@ export class Gauge {
     if (this.broke) return; this.unpacks(goal, has); this.el.hidden = !this.been && this.at === null; this.runs(this.at !== null ? QUICK : this.loop ? SLOW : 0)
   }
   runs(ms) { if (ms === this.pace) return; clearInterval(this.player); this.pace = ms; this.player = ms ? setInterval(() => this.turns(), ms) : 0 }
-  breaks(e) { this.broke = true; this.at = this.loop = this.book = this.busy = null; Shell.log?.(`carcass.bin: ${e?.message}`); this.goes() }
+  breaks(e) { this.broke = true; this.at = this.loop = this.book = this.busy = this.part = null; Shell.log?.(`carcass.bin: ${e?.message}`); this.goes() }
   tries(draw) { try { if (!this.dots) { this.dots = new Uint32Array(W * H); this.pic.width = W; this.pic.height = H } draw(); this.pic.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(this.dots.buffer), W, H), 0, 0); this.painted++ } catch (e) { this.breaks(e) } }
-  // The next part that's missing, one at a time
+  // The next part that's missing, one at a time, and of it one bite at a time
   unpacks(goal, has) {
-    const {book} = this; if (this.maker || this.busy || this.at !== null) return; const l = !book ? ["file"] : !this.been ? book.change(goal) : [...book.still(), ...goal.on ? ["l" + book.boil(goal.n)] : []], name = l.find(n => !has([n])); if (!name) return
+    const {book} = this; if (this.maker || this.busy || this.at !== null) return; const l = !book ? ["file"] : !this.been ? book.change(goal) : [...book.still(), ...goal.on ? ["l" + book.boil(goal.n)] : []], name = l.find(n => !has([n])); if (this.part?.name !== name) this.part = null; if (!name) return
     this.maker = setTimeout(() => {
-      this.maker = 0; if (performance.now() - this.touched < TOUCHED) return this.goes(); this.unpacked++; const mine = this.busy = {}, done = e => { if (this.busy !== mine) return; this.busy = null; if (e) this.breaks(e); else this.goes() }
-      ;(book ? book.opens(name) : opens().then(b => { if (this.busy === mine) this.book = b })).then(() => done(), e => done(e || Error("")))
-    }, Math.max(REST, book ? 0 : this.from - performance.now()))
+      this.maker = 0; if (performance.now() - this.touched < TOUCHED) return this.goes(); const mine = this.busy = {}, done = e => { if (this.busy !== mine) return; this.busy = null; if (e) this.breaks(e); else this.goes() }
+      if (!this.part) { this.unpacked++; this.part = {name, bites: book?.bites(name)} } const {part} = this
+      ;(book ? part.bites.next().then(b => { if (b.done && this.part === part) this.part = null }) : opens().then(b => { if (this.busy === mine) { this.book = b; this.part = null } })).then(() => done(), e => done(e || Error("")))
+    }, this.part ? BREATH : Math.max(REST, book ? 0 : this.from - performance.now()))
   }
   turns() {
     const {book, loop} = this; if (this.at === null) { if (loop) this.tries(() => book.boiling(loop.at = (loop.at + 1) % book.loop, loop.n, this.dots)); return }
