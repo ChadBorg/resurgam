@@ -1,5 +1,5 @@
 // The screen is cleft. He has brought the sword down through it from the upper edge to the lower one, and what one has seen of his cave was only a skin: its two halves give way with all their weight, one slips down, is caught by what still holds it and tears loose, it bleeds out of both cut faces, and fire eats the room from the middle to both sides. He goes last. Behind it stands the wall.
-// It's painted as plain dots, 248 by 216, out of a picture of the cave: one 32-bit colour for each dot (ABGR, as in ImageData), 0 is see-through. n: the moment, 24 a second, 0 is the one in which his blade is through; below 0 it's still on its way: -2 still over his heads, nothing is cut yet, -1 halfway (WAY says how far down).
+// It's painted as plain dots, 248 by 216, out of a picture of the cave: one 32-bit colour for each dot (ABGR, as in ImageData), 0 is see-through. n: the moment, 24 a second, 0 is the one in which his blade is through; below 0 it's still on its way: -2 over his heads, -1 before him, and nothing is cut yet (WAY says how far down).
 // Drawn as he is: three tones a thing, flat, with hard edges. The fire has the colours of his candles.
 // What real things do that are split, bleed and are eaten away: reference/sword/LEARNED.md, 13 to 16, "Something that bleeds and is eaten away" and "How paper burns away"
 import {cloud, grain} from "./paint.js"
@@ -10,7 +10,7 @@ const light = c => ((c & 255) * 3 + (c >> 8 & 255) * 6 + (c >> 16 & 255)) / 10, 
 // How they move, moment by moment: heavy things, nothing springs back. The left half falls as things fall, faster and faster, until what still holds it is taut, and hangs there; when that is through it sinks out of the picture
 const FALLS = [[1, 0], [BREAKS, 2], [3, 5], [4, 9], [5, 15], [6, 22], [CAUGHT, 28], [8, 30], [TORN, 32], [TORN + 1, 34], [TORN + 2, 39], [TORN + 3, 46], [TORN + 4, 53], [TORN + 6, 57], [GONE, 66]]
 const GIVES = [[1, 0], [BREAKS, 1], [4, 4], [CAUGHT, 7], [TORN, 9], [TORN + 4, 13], [GONE, 16]]          // the other half only sinks a little, and leans to its own side
-const WAY = {[-2]: -1, [-1]: 95}
+const WAY = {[-2]: -1, [-1]: -1}
 const JOLTS = [[1, 0], [BREAKS, 4], [3, 3], [4, 1], [5, 0], [GONE, 0]]          // what's left of the picture takes the blow, too, and the jerk
 const TOP = [[0, 3], [1, 3], [BREAKS, 17], [3, 27], [4, 34], [5, 39], [CAUGHT, 46], [TORN, 49], [TORN + 4, 62], [GONE, 66]], FOOT = [[0, 2], [1, 2], [BREAKS, 6], [4, 11], [CAUGHT, 16], [TORN, 20], [TORN + 4, 30], [GONE, 33]], LEANS = [[1, 0], [CAUGHT, 9], [TORN, 11], [TORN + 4, 18], [GONE, 21]]
 // Where it wells out: how far down, how wide, how soon, how fast. Broad sheets beside each other, no string of beads
