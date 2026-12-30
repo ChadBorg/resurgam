@@ -103,13 +103,23 @@ export function jug(s) {
   { const o = p.c.slice(), at = (x, y) => x < 0 || y < 0 || x >= W || y >= H ? null : o[y * W + x]; for (let y = 4; y < H - 2; y++) for (let x = 0; x < 34; x++) if (STONE.includes(at(x, y)) && (!at(x - 1, y) || !at(x, y - 1)) && soft(x * .22 + 5, y * .22) > .34) p.set(x, y, s.away ? "8a8580" : LILAC) }
   if (s.beat) warms(p, (x, y) => see(x, y) || open(x, y) < 0); return p.rim(s.edge || "050306")
 }
-// As small as it stands in the list, left of its sign: a slim flask, 7 dots wide, with a dot of air on both sides even when its edge lights up. Of the stone there's only the outline, crooked and chipped like the large one, and dim as the signs beside it: what one sees is the blood. Its neck is short, or the eye would count it and read too little: the window is 14 of the 19 dots. It counts evenly; but two rows of blood are left down to 1 %, or it would look as if there were none
-const ROCK = "07060a 100d14 1a161f 28222e 3a333f 504754 6b6070 8b7f8c".split(" "), PHIAL = ["..7665.", "...43..", ".76543.", "76ooo43", "6ooooo3", "6ooooo3", "6oooo43", "6oooo3.", "5oooo43", "5ooooo3", "65oooo3", ".5oooo3", "5ooooo3", "5ooooo3", "5ooooo3", "54ooo43", ".4ooo3.", "..543..", ".654433"], SMALL = [[2, 1], [4, 4], [3, 7], [5, 9]]
+// As small as it stands in the list, left of its sign: a slim flask, 7 dots wide, with a dot of air on both sides even when its edge lights up. Two old ones, each worn in its own way: the Go's has a chipped lip, an iron collar and a crack; the Thor's neck stands crooked, a corner of its foot is gone, iron is patched on its side and old blood has dried down it.
+// The window is 14 of the 19 dots, the same in both. It counts evenly; but two rows of blood are left down to 1 %, or it would look as if there were none
+// The blood stays red, or a full one would look like the warning of a nearly empty one: a red edge round something dark. The curse is in it as black threads, one dot wide, that branch and break off; where they cross it burns. At one side it creeps up the glass over its own level.
+const ROCK = "07060a 100d14 1a161f 28222e 3a333f 504754 6b6070 8b7f8c".split(" "), DRY = {r: "430811", R: "640d19"}
+const PHIALS = {
+  go: ["..76.5.", ".fedrb.", ".765r3.", "76ooo43", "6ooooo2", "6oooo4.", "6oooo3.", "5ooooo3", "5ooooo4", "4ooooo3", ".5oooo3", ".5oooo3", "5ooooo3", "5ooooo3", "6ooooo3", "54ooo43", ".4ooo3.", "..dcb..", ".65443."],
+  thor: [".766...", "..R43..", ".7r543.", "76ooo43", "6ooooo3", "5ooooo3", ".5oooo3", ".4ooo43", "6oooo43", "6oooo3.", "5oooo3.", "5ooooo3", "feoooo3", "edoooo4", "dcoooo3", "54ooo43", ".4ooo3.", "..543..", ".6544.."]}
+// The threads, "column,row", and where it burns. The tongue: at which side it climbs, and how far
+const VEIN = {go: "4,5 3,6 3,7 2,8 2,9 4,9 3,11 4,12 4,13 3,14 3,15".split(" "), thor: "4,4 4,5 3,6 3,7 2,8 1,10 3,10 3,11 4,12 4,13 3,14".split(" ")}, BURNS = {go: ["3,10"], thor: ["2,9"]}, CREEP = {go: [[1, -1], [1, -2], [2, -3]], thor: [[4, -1], [3, -2]]}, CRACK = [[4, 6], [4, 7], [3, 8], [2, 9]], SMALL = [[2, 1], [4, 4], [3, 7], [5, 9]]
 export function phial(s) {
-  const p = new Dots(9, 21), S = Math.min(15, Math.round(17 - s.level * 14)), empty = s.away || !s.level, hole = (x, y) => PHIAL[y]?.[x] === "o"
-  PHIAL.forEach((r, y) => [...r].forEach((k, x) => {
-    if (k === ".") return; const q = y - S; p.set(x + 1, y + 1, k !== "o" ? (s.away ? "191716 191716 191716 221f1d 2d2a27 3a3734 484541 5a5753".split(" ")[k] : ROCK[k]) : empty || q < 0 ? (s.away ? "0d0b0b" : x < 2 ? "0b090e" : "131019") : s.low ? (q ? "640d19" : "b52033") : q === 0 ? "f0606a" : q === 1 ? "c41a36" : !hole(x + 1, y) ? "640d19" : !hole(x - 1, y) ? "a01c30" : "8a1423")
+  const of = s.of === "thor" ? "thor" : "go", map = PHIALS[of], p = new Dots(9, 21), S = Math.min(15, Math.round(17 - s.level * 14)), empty = s.away || !s.level, hole = (x, y) => map[y]?.[x] === "o", iron = k => "abcdef".indexOf(k)
+  const blood = (x, y, q) => s.low ? (q ? x === 3 ? "8a1423" : "640d19" : "b52033") : q === 0 ? "f0606a" : q === 1 ? "c41a36" : VEIN[of].includes(`${x},${y}`) ? "16020a" : BURNS[of].includes(`${x},${y}`) ? "ee4450" : !hole(x + 1, y) ? "640d19" : !hole(x - 1, y) ? "a01c30" : "8a1423"
+  map.forEach((r, y) => [...r].forEach((k, x) => {
+    if (k === ".") return; const q = y - S, i = iron(k); p.set(x + 1, y + 1, k === "o" ? s.away ? "0d0b0b" : empty || q < 0 ? (x < 2 ? "0b090e" : "131019") : blood(x, y, q) : s.away ? "191716 191716 191716 221f1d 2d2a27 3a3734 484541 5a5753".split(" ")[i < 0 ? DRY[k] ? 3 : k : i + 1] : i < 0 ? DRY[k] || ROCK[k] : IRONS[i])
   }))
+  if (of === "go" && !s.away) for (const [x, y] of CRACK) if (hole(x, y) && (empty || y < S || y > S + 1)) p.set(x + 1, y + 1, empty || y < S ? (y < 7 ? "504754" : "3a333f") : "4a0717")
+  if (!empty && !s.low) CREEP[of].forEach(([x, d], i) => { const y = S + d; if (y > 3 && hole(x, y)) p.set(x + 1, y + 1, i === CREEP[of].length - 1 ? "8a1423" : "4a0717") })
   // charging, bubbles rise in it
   if (s.bubbles) SMALL.forEach(([x, d], i) => { const deep = 16 - S, y = S + (s.rise ? ((d - Math.floor((s.rise + i * 3) / 3)) % deep + deep) % deep : d); if (y < 17 && hole(x, y)) p.set(x + 1, y + 1, y === S ? "ffb0a0" : "ee7a78") })
   if (s.beat) warms(p, (x, y) => hole(x - 1, y - 1)); return p.rim(s.edge || "050306")
