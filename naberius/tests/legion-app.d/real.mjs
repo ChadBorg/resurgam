@@ -5,7 +5,7 @@ const ui = process.argv[2], box = tag => { const heard = {}, on = new Set(); ret
 let sent = []; Object.assign(globalThis, {ImageData: class { constructor(w, h) { this.data = new Uint8ClampedArray(w.length || w * h * 4) } }, devicePixelRatio: 1, requestAnimationFrame: () => 0, document: {createElement: box, createElementNS: box, createTextNode: t => t, addEventListener() {}},
   Shell: {feel() {}, seeing() {}, unsee() {}, steer: new Proxy({}, {get: (_, n) => (...a) => sent.push([n, ...a].join(" "))})}})
 const {Hands} = await import(`${ui}/hands.js`); let wrong = 0; const want = (what, is, should) => { if (is !== should) { wrong++; console.log(`WRONG: ${what}: ${is}, not ${should}`) } }, went = () => { const s = sent.join(", "); sent = []; return s }
-const all = {state: "on", see: "box", steer: ["pad", "touch", "mouse", "keys", "text"], hand: "mouse", note: ""}, h = new Hands(box()); h.show(all)
+const all = {state: "on", see: "box", steer: ["pad", "touch", "mouse", "keys", "text"], hand: "pad", note: ""}, h = new Hands(box()); h.show(all)
 const does = (b, n, id = 1) => { for (const f of b.heard[n] || []) f({pointerId: id, clientX: 5, clientY: 5}) }, f = n => h.fs.children[n - 1]
 want("closed at first", h.fs.hidden, true); does(h.more, "click"); want("one tap opens it", h.fs.hidden, false); want("and sends nothing", went(), "")
 want("twelve", h.fs.children.map(b => b.textContent).join(), "F1,F2,F3,F4,F5,F6,F7,F8,F9,F10,F11,F12"); const codes = [59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 87, 88]
