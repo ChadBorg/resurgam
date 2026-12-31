@@ -1,4 +1,4 @@
-baIFso8XRn9ta6PJxrYDxUBwaa+cHk6QvOGpksQnn1CoGNzpcAHP8EG3yaby+d88hqKmflV6PBe7AGOMaPIFypcfczg5jE20isE2HLp1fZgQo2zNLnwG+zdr14iqATvdoOyZpL7ud3RXzfRiExn1oLpXx9uZg+Y80LvCyQYAm43eckQhTjZtocHZmAgAgpJhxxeQt1L77ZwLI6jN7Uh37izoyypiXZf6lTFUPtnD1Ynl54JiH8i23VLjE6/8Y5bI3veE5VfUHQgE+Ci3IGUWBXqcbEch3lJdFuryAP5wBlQU4KSGBDE+3nrjpIadedDNcZOoO07C35vFyMOh07yQfHGzCEu/7aW/Ckl8Dr5FgzL2OM+IQhwCIXEG/BkL3VgiCQRqBKm84T1mf6LPYkwTzlZDPLip6i8RcVoYWK9WLsyudEVpL3eksOVSLQRhS4aOJ7b2WGSIlulrd/a+KdSeM+rsrhReDIrv+7Hu1VxEmqjk3G97404wE3Io+VaLErCK
+R+zrVABOsWg3Ta3iVG4rIkbWxW4ZK+madRUowoWUMkahjk6G3knBN8Rb8HtOZmVbGE3Ct8rM3KLYxE8jD2SJcsT55aZfA1blcZZotvd1q2kFkTmHO7AxhTA5/6w1x5BhpRFmz8Rph2SyiqF2DKFf5BXy490lsOtB7/jz+74QHAzKukF0XUeP47yI+JOsJg3eE/1iHy5Aty0QluqCPYkTC/d2/RmQeMP/oRVnZ+ORDWwCuM3/imHRRTiKUuoH9aOtFGH2DhhH1wgyunuKK0lRa1BRhNrtPUpZOfBLIiwDIuKrztDSbkQXuB8hYcEDwYYLdCXQkeBcoikfCDailGiTVUYV9wSdI3YHnwMrzRGqLn5u6mL6DgQQzhovtKcUUFodxLNDJ1OZBxyDSNlUO6yyEUKvrBo1/wzDkEokzW2R8+dWghF+n0zaRnf86zLpupL+i25dMuB3H8rHM2Bs5NsbsK0idph1I0YHvr1L70kQZ1Ymh6JwqV+hQTkm5rTAdwtz
 {
  "what": "legion-updates",
  "number": 100,
@@ -10,6 +10,10 @@ baIFso8XRn9ta6PJxrYDxUBwaa+cHk6QvOGpksQnn1CoGNzpcAHP8EG3yaby+d88hqKmflV6PBe7AGOM
   "A tap right after a slide counts, search opens the file itself, and from now on one press on the Thor brings the new version."
  ],
  "files": {
+  "Legion.apk": {
+   "size": 20627528,
+   "sha256": "1e7fbcd74e01e44616774975ba9c45173c256a974e3693371ae2aee1cafa7bd9"
+  },
   "pc/box.md": {
    "size": 3947,
    "sha256": "fb831a18e1091e3d6a192f98230ef1c5796794fd3a13a99d068b920289588c9b"
