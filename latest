@@ -1,18 +1,16 @@
-R+zrVABOsWg3Ta3iVG4rIkbWxW4ZK+madRUowoWUMkahjk6G3knBN8Rb8HtOZmVbGE3Ct8rM3KLYxE8jD2SJcsT55aZfA1blcZZotvd1q2kFkTmHO7AxhTA5/6w1x5BhpRFmz8Rph2SyiqF2DKFf5BXy490lsOtB7/jz+74QHAzKukF0XUeP47yI+JOsJg3eE/1iHy5Aty0QluqCPYkTC/d2/RmQeMP/oRVnZ+ORDWwCuM3/imHRRTiKUuoH9aOtFGH2DhhH1wgyunuKK0lRa1BRhNrtPUpZOfBLIiwDIuKrztDSbkQXuB8hYcEDwYYLdCXQkeBcoikfCDailGiTVUYV9wSdI3YHnwMrzRGqLn5u6mL6DgQQzhovtKcUUFodxLNDJ1OZBxyDSNlUO6yyEUKvrBo1/wzDkEokzW2R8+dWghF+n0zaRnf86zLpupL+i25dMuB3H8rHM2Bs5NsbsK0idph1I0YHvr1L70kQZ1Ymh6JwqV+hQTkm5rTAdwtz
+QsbhI5CJrJ2a+ceWKOSiAJ8wBK8UYDVWsnPYcwQN4CNLuX/yr3i4RZtx9ZZ8v6Rx8HHG03RIT1uk6M7EogKeuir7Xvsu5IVxRAly2w8OUaUWkuFpIhh57elpV7OzNKGUyKFafYLx4mbS+Knbjs5q4CRUMJx2pOBhqQajLdfs1ZYonVtursYDU98jh9WU3V9IovTOwb7TXAlF97kyQnCytFymTMVDeZuVKah+uPm8XQZ96K66KlbNCMsY+dH/brkembvLTeFxNK4rjEa3eswDBWRjqAaNJyAcOum7rtMWrkLRipy0LLkHqj0/PF+oEbtIR0U7/8NZ08HcIuYiNBiMRQAcyB9w72xlOhMZ64ZUMe4/zIIxST2IB7LswQJXzABb7Ci8/6MYRmp+EXvXM8tkCVErPGEAO4PAv/Y9IS40TZfWZUJwGXAdEeGvP/rdG9WPC5lku/SaK6VE93eT3wgAfLkmmmxp4Dtsd9TdAj0TK5oQjIG7ylejhVTm9KIP3Wmw
 {
  "what": "legion-updates",
- "number": 100,
+ "number": 101,
  "date": "2026-12-30",
  "python": "3.14.11",
  "new": [
-  "His ring becomes a gun, the gun becomes a glove, and it stays. His staff can tear itself into the grand one. The sword grows out of his tail, and a wall holds back the legion.",
-  "The list is his spine now, batteries are bottles of blood, every sign answers when you press it, and Settings has patch notes now.",
-  "A tap right after a slide counts, search opens the file itself, and from now on one press on the Thor brings the new version."
+  "\"All the text\" no longer turns both screens black. If you had it on, everything is there again."
  ],
  "files": {
   "Legion.apk": {
-   "size": 20627528,
-   "sha256": "1e7fbcd74e01e44616774975ba9c45173c256a974e3693371ae2aee1cafa7bd9"
+   "size": 20627652,
+   "sha256": "a4f9ec2b969628a4c19ccdb0afe409bd4e73d04464b8979c3f5e53bdc79f9b55"
   },
   "pc/box.md": {
    "size": 3947,
@@ -67,8 +65,8 @@ R+zrVABOsWg3Ta3iVG4rIkbWxW4ZK+madRUowoWUMkahjk6G3knBN8Rb8HtOZmVbGE3Ct8rM3KLYxE8j
    "sha256": "ef15784cbc29bd4221993ffff6886f4bab8ac1381d966a38d5238b314ea31c1d"
   },
   "pc/version.json": {
-   "size": 488,
-   "sha256": "9a196de485f41ef431a76ba809f58f4139c8de3f39a76d6f7cc29167fad94f46"
+   "size": 147,
+   "sha256": "39f771540956f5c05263841ae163269bcaed055e2129a466758ec7cec047d42d"
   }
  }
 }
