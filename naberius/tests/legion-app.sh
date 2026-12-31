@@ -42,6 +42,7 @@ case "${1:-all}" in
         run sticks -v "${work}:/out" legion-app-desk bash /tests/inside.sh desk /tests/sticks.js || bad=1
         run bifrost -v "${work}:/out" legion-app-desk bash /tests/inside.sh desk /tests/bifrost.js || bad=1
         run hundreds -v "${work}:/out" legion-app-desk bash /tests/inside.sh desk /tests/hundreds.js || bad=1
+        run seen -v "${work}:/out" legion-app-desk bash /tests/inside.sh desk /tests/seen.js || bad=1
         [[ -z ${OUT:-} ]] || { mkdir -p "${OUT}"; cp "${work}"/{hands,asleep,way,way-asks,way-between,way-between-low}.png "${OUT}/" || bad=1; } ;;&
     version|all) run version -v "${work}:/out" legion-app-desk bash /tests/inside.sh desk /tests/version.js || bad=1
         run moment -v "${work}:/out" legion-app-desk bash /tests/inside.sh desk /tests/moment.js || bad=1

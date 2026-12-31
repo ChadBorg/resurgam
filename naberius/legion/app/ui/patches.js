@@ -76,9 +76,9 @@ Object.assign(Main.prototype, {
       L.i = h; laid = ""; lays(); put = laid; K.at = all[h]; const many = all.filter(r => r.v === v).length, top = Math.round(L.goal / L.tall), most = Math.max(0, all.length - L.see); L.goal = Math.max(0, Math.min(most, h < top ? h : many >= L.see ? h : Math.max(top, h + many - L.see))) * L.tall; M.refresh(); M.glide(); edge(L.goal); if (!is) greet(v)
     }
     // It goes on below: the last line sinks into the dark at the edge
-    const edge = at => { const L = M.list, deep = M.deep ||= el("div", {class: "deep"}); if (deep.parentNode !== M.mid) M.mid.append(deep); deep.classList.toggle("on", M.page === P && at + (L.see + .5) * L.tall < all.length * L.tall) }
+    const edge = at => { const L = M.list, sinks = M.sinks ||= el("div", {class: "sinks"}); if (sinks.parentNode !== M.mid) M.mid.append(sinks); sinks.classList.toggle("on", M.page === P && at + (L.see + .5) * L.tall < all.length * L.tall) }
     const P = {tool: "gear", under: true, wide: true, count: () => (lays(), all.length), item: () => null, now: i => !all[i]?.lines, title: () => ({name: "Patch notes", way, right: M.st?.version?.number ? `This is ${called(M.st.version.number)}` : ""}),
-      where: () => (lays(), put = laid, K.at ? find(K.at) : 0), moved(i) { if (all[i]) K.at = all[i]; edge(M.list.goal) }, placed: () => edge(M.list.scroll), leaves: () => M.deep?.remove(), awake: () => M.list.quiet ? null : heads((i, x) => within(x))[0],
+      where: () => (lays(), put = laid, K.at ? find(K.at) : 0), moved(i) { if (all[i]) K.at = all[i]; edge(M.list.goal) }, placed: () => edge(M.list.scroll), leaves: () => M.sinks?.remove(), awake: () => M.list.quiet ? null : heads((i, x) => within(x))[0],
       // Its lines are as wide as the letters say. Should somebody be here before the letters are, they're laid anew once those have come
       comes() { document.fonts?.load?.(FONT).then(anew, () => {}); setTimeout(() => { if (M.page === P && all[M.list.i]) greet(all[M.list.i].v) }, 60) },
       sized: anew,
