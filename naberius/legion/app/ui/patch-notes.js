@@ -2,6 +2,14 @@
 // A version is its number and its day, then up to three groups: New, Better, Fixed. A group with nothing in it is left out. Each "- " is one thought in plain words, short enough for one line.
 // publish.sh gives out no version that isn't in here. Secret ones are only counted, never told.
 export const NOTES = `
+2.0.2  2026-12-30
+Better
+- He begins with his own staff every time you open Legion.
+- After a few minutes a coin decides: the gun, the grand staff, or not yet.
+- What he gets stays until you close Legion. Then it begins anew.
+Fixed
+- He no longer sits there with the glove on and no staff.
+
 2.0.1  2026-12-30
 Fixed
 - “All the text” no longer turns both screens black.

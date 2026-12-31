@@ -37,8 +37,8 @@ const st = stage(), born = () => { const l = new Life(7, {born: true}), said = [
   has.pretend(); { const [l] = mine(); draw(st, l.state); want("without it the old one isn't there", !l.s.grand && old().length > 1 && !l.flock.some(b => b.mode === "given")) }
 }
 deaf(called, EAR, "both lines on"); want("he says next to nothing", called.size > 20, called.size)
-// 3. every way the two lines can stand, and the grand staff is what he was given last time. With STAFF it stands beside him, the gun has nothing to do with it; in every way he can hear all he says, at the start and on his whole round. The heart's recording is loaded with either of the two, and two are only the gun's
-const store = globalThis.localStorage; globalThis.localStorage = {getItem: k => (k === "has" ? JSON.stringify({n: 1, what: "grand", run: 1, bat: 4, at: 1, id: "0123456789abcdef"}) : null), setItem() {}}
+// 3. every way the two lines can stand, and the grand staff is what he has got since the app was opened. With STAFF it stands beside him, the gun has nothing to do with it; in every way he can hear all he says, at the start and on his whole round. The heart's recording is loaded with either of the two, and two are only the gun's
+const store = globalThis.localStorage; globalThis.localStorage = {getItem: k => (k === "has" ? JSON.stringify({what: "grand", bat: 63, at: Date.now()}) : null), setItem() {}}
 for (const gun of [true, false]) for (const staff of [true, false]) {
   const where = `the gun ${gun ? "on" : "off"}, the staff ${staff ? "on" : "off"}`, V = page({gun, staff, lends: true}), {Life: L} = await V("room-life.js"), F = await V("fused.js"), A = await V("about.js"), ear = await V("heard.js"), {ENDS} = await V("has.js"), his = staff, said = []; called.clear(); want(`${where}: what chance can bring him is something else:`, ENDS.includes("grand") === staff && ENDS.includes("gauntlet") === gun, ENDS)
   { const l = new L(7, {born: true}); hears(l); for (let i = 0; i < 30; i++) l.step(); want(`${where}: ${his ? "the grand staff isn't beside him" : "the grand staff is beside him"}`, !!l.s.grand === his) }

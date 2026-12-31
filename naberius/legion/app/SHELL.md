@@ -237,6 +237,8 @@ Opening the app calls him here, leaving it lets him go; the shell does that. `at
 ## What he has
 The old staff, the grand staff or the gauntlet, and which one of the flock is missing for it. `ui/has.js` is the one place in the page that says so (`has.what`, `has.bat`); nobody else keeps it. The shell writes its record down word for word, up to 400 letters, and it's on the disk before the answer comes, also if the app is killed right after. It stays when the app is unlinked.
 
+Since 2.0.2 the page asks and says none of this any more: he has his old staff whenever the app is opened, and what comes later belongs to that visit alone. The line is still here for a page from before.
+
     Shell.has(record)               // {ok}
     (await Shell.ready).has         // what was kept last, as text, or ""
 
