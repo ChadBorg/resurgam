@@ -1,16 +1,16 @@
-QsbhI5CJrJ2a+ceWKOSiAJ8wBK8UYDVWsnPYcwQN4CNLuX/yr3i4RZtx9ZZ8v6Rx8HHG03RIT1uk6M7EogKeuir7Xvsu5IVxRAly2w8OUaUWkuFpIhh57elpV7OzNKGUyKFafYLx4mbS+Knbjs5q4CRUMJx2pOBhqQajLdfs1ZYonVtursYDU98jh9WU3V9IovTOwb7TXAlF97kyQnCytFymTMVDeZuVKah+uPm8XQZ96K66KlbNCMsY+dH/brkembvLTeFxNK4rjEa3eswDBWRjqAaNJyAcOum7rtMWrkLRipy0LLkHqj0/PF+oEbtIR0U7/8NZ08HcIuYiNBiMRQAcyB9w72xlOhMZ64ZUMe4/zIIxST2IB7LswQJXzABb7Ci8/6MYRmp+EXvXM8tkCVErPGEAO4PAv/Y9IS40TZfWZUJwGXAdEeGvP/rdG9WPC5lku/SaK6VE93eT3wgAfLkmmmxp4Dtsd9TdAj0TK5oQjIG7ylejhVTm9KIP3Wmw
+JS/RPHDGiF/5UvVQFhMOxLJStalF0Mh3QNGLrQ+dJZGQMK3TgSw4kLrln5p/+ZqqwlYQ9dTILeEpW8QQyA2EsKJ1BVmWxYJZ1UnasKES/oi4tOkjGCyiFpI5fmZ+CDMgCuB7zsmhRNZSYSvvS6vBv50j8As7YXAQ4YvIrr1tsBxHYLO8EO1B2XyXOcAB/R8Kd6EWtZuMaJySpSh3bt6kmKkg3+PTI1+xCZEJxd6OcZnoMtohbamkQGad6uCCQxs4UdNvCEHHudIpANBU/yZsvNhrio/ahK8WXK+3R3vVz4KX20m7NuDTuvhmYPCi7OIbbjd6UyOi+KnHcYfJPnxvfVSiFQgAo0i3E+reEKWuItdGc+Z2hACFsF9hEQuz3MG8A9JAPQzqGJqfYrcB6fqFcWHVY4HlYxErl5CWAk48andC7n7KrUBnSSlLxPOA1lDYW/qOHq0eookGEvZTHpQD8hC3b2kvQCak8eLHYXXfxrefp10l8rL3gUrCT4E5wcxJ
 {
  "what": "legion-updates",
- "number": 101,
+ "number": 102,
  "date": "2026-12-30",
  "python": "3.14.11",
  "new": [
-  "\"All the text\" no longer turns both screens black. If you had it on, everything is there again."
+  "He begins with his own staff every time you open Legion. After a few minutes a coin decides if the gun or the grand staff comes, and that stays until you close it."
  ],
  "files": {
   "Legion.apk": {
-   "size": 20627652,
-   "sha256": "a4f9ec2b969628a4c19ccdb0afe409bd4e73d04464b8979c3f5e53bdc79f9b55"
+   "size": 20628244,
+   "sha256": "731faf4fad6ccbc96a80e65fec353bf23c483368ce3f616ecee479f5d55d5fdd"
   },
   "pc/box.md": {
    "size": 3947,
@@ -65,8 +65,8 @@ QsbhI5CJrJ2a+ceWKOSiAJ8wBK8UYDVWsnPYcwQN4CNLuX/yr3i4RZtx9ZZ8v6Rx8HHG03RIT1uk6M7E
    "sha256": "ef15784cbc29bd4221993ffff6886f4bab8ac1381d966a38d5238b314ea31c1d"
   },
   "pc/version.json": {
-   "size": 147,
-   "sha256": "39f771540956f5c05263841ae163269bcaed055e2129a466758ec7cec047d42d"
+   "size": 213,
+   "sha256": "0dd24b49cfe17fe277ff915b2a44015ba1ca7a74e19cb73376bc7060aa481103"
   }
  }
 }
