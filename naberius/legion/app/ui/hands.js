@@ -37,7 +37,8 @@ export class Hands {
     this.turn.hidden = !s.hand && this.other.hidden && this.way.hidden || !!s.asks; for (const b of this.which) b.hidden = !s.hand, b.classList.toggle("on", b.dataset.hand === s.hand)
     const news = s.state === "again" ? s.words || "The line broke. Trying once more ..." : s.note || ""; this.help = can("mouse") ? (s.hand === "pad" ? ["Hold Start for the mouse. Or here: tap clicks, two fingers right-click or scroll, hold drags."] : ["Slide to move the pointer, tap to click, two fingers to right-click or scroll, hold to drag.", "Slide to point, tap to click, two fingers to scroll."]) : [""]
     if (this.noted !== news) { this.noted = news; this.told.textContent = news; this.told.hidden = !news; this.helping(!!news || !this.used) }          // the first touch takes the words away, a new sentence brings them back for as long as it stands
-    if (s.hand && this.hand && s.hand !== this.hand) { this.asked_ = false; if (this.mouse) this.keyboard = true } this.hand = s.hand || this.hand; this.panel(); this.tellsStones(s, fresh); this.hangs(); this.fits()
+    if (s.hand && this.hand && s.hand !== this.hand) { this.asked_ = false; if (this.mouse && !this.moves) this.keyboard = true } this.hand = s.hand || this.hand; this.moves = !!s.changes;          // between Game Mode and the desktop the hand changes too, but that's nobody turning to the mouse
+    this.panel(); this.tellsStones(s, fresh); this.hangs(); this.fits()
   }
   // The door behind "Leave" is heard as it falls shut. When there's no time left to be exact, it's silent
   shuts(left) { if (left < .15) return; const t = Shell.clock() + left * 1000, all = [this.onSound?.("door", 1, undefined, t), this.onSound?.("latch", 1, undefined, t + 35)]; return fade => { for (const id of all) if (id != null) Shell.hush?.(id, fade) } }
