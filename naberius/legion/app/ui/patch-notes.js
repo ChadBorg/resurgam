@@ -13,6 +13,8 @@ Better
 - While you type, all other buttons and words are gone.
 - A tap above the keys puts the keyboard away.
 - The help with the buttons hangs above the bat, no longer across him.
+Fixed
+- Back from Game Mode, a keyboard you had put away stays away.
 - A search or a new folder: you type below and read above.
 
 2.0.2  2026-12-30
