@@ -16,9 +16,10 @@ const DARK = [[0, 1], [9, .45], [16, .4], [18, .16], [49, .16], [63, 1]], light 
 const spread = (a, w, h, r, most) => { const o = new Float32Array(w * h); for (let y = 0; y < h; y++) { let s = 0; const at = x => a[y * w + Math.max(0, Math.min(w - 1, x))]; if (most) { for (let x = 0; x < w; x++) { let m = 0; for (let i = -r; i <= r; i++) m = Math.max(m, at(x + i)); o[y * w + x] = m } continue } for (let i = -r; i <= r; i++) s += at(i); for (let x = 0; x < w; x++) { o[y * w + x] = s / (2 * r + 1); s += at(x + r + 1) - at(x - r) } } return o }
 const turned = (a, w, h) => { const o = new Float32Array(w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) o[x * h + y] = a[y * w + x]; return o }, both = (a, w, h, r, most) => turned(spread(turned(spread(a, w, h, r, most), w, h), h, w, r, most), h, w), int = c => { const v = parseInt(c, 16); return (255 << 24 | (v & 255) << 16 | v & 0xff00 | v >> 16) >>> 0 }
 // The bat as it's laid on the page: its dots, round them a soft dark, or it would lie among the stones of his cave like one of them, and while it comes the whole cave goes dark. Every dot as the page wants it: how thick, blue, green, red
-export function laid(p, day = 1) {
+// close: how far down it is pressed. There the dark keeps close to it, or nothing would be left of the wall
+export function laid(p, day = 1, close = 0) {
   const n = W * H, o = new Uint32Array(n); let m = new Float32Array(n); for (let y = 0; y < p.h && y + UP < H; y++) for (let x = 0; x < W; x++) if (p.c[y * W + x]) m[(y + UP) * W + x] = 1
-  m = both(m, W, H, 2, true); for (const r of [5, 5, 4]) m = both(m, W, H, r)
+  m = both(m, W, H, close < .5 ? 2 : 1, true); for (const r of [5, 5, 4]) m = both(m, W, H, Math.round(r + (1.4 - r) * close))
   for (let i = 0; i < EDGE * W; i++) { const a = Math.round(255 * Math.max(.72 * m[i], 1 - day)); o[i] = a ? (a << 24 | INK) >>> 0 : 0 }
   for (let y = 0; y < p.h && y + UP < H; y++) for (let x = 0; x < W; x++) { const c = p.c[y * W + x]; if (c) o[(y + UP) * W + x] = int(c) } return o
 }
