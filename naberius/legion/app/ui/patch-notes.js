@@ -12,6 +12,7 @@ Better
 - “Type here” opens it with the mouse and with the Xbox controller.
 - While you type, all other buttons and words are gone.
 - A tap above the keys puts the keyboard away.
+- The help with the buttons hangs above the bat, no longer across him.
 - A search or a new folder: you type below and read above.
 
 2.0.2  2026-12-30

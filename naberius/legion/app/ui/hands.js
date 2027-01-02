@@ -35,7 +35,7 @@ export class Hands {
     }
     this.what.textContent = s.see === "box" ? "Your PC" : "Your Go"; this.pic.w.textContent = NAMES[s.quality] || ""; this.snd.b.textContent = s.sound === false ? ": off" : ": on"; this.other.hidden = s.see !== "box"; this.way.hidden = !s.to; this.wayword.w.textContent = s.to === "game" ? "To Game Mode" : "To the desktop"; fill(this.why, ...(s.where === "game" || s.plays ? ["Your game", el("br"), "stays open"] : [this.what.textContent, el("br"), "keeps running"])); this.way.disabled = !!s.changes || s.state === "again"; for (const k of this.letters) k.hidden = !can("keys") && !can("text"); for (const k of [this.keys, this.fs]) k.classList.toggle("dead", s.state === "again"); this.other.disabled = s.state === "again"; this.keys.hidden = !!s.asks || this.letters[0].hidden; this.ask.hidden = !s.asks; this.pad.hidden = !!s.asks; this.asked.textContent = s.asks || ""; this.pad.dataset.on = can("mouse") && s.state === "on" ? "1" : ""
     this.turn.hidden = !s.hand && this.other.hidden && this.way.hidden || !!s.asks; for (const b of this.which) b.hidden = !s.hand, b.classList.toggle("on", b.dataset.hand === s.hand)
-    const news = s.state === "again" ? s.words || "The line broke. Trying once more ..." : s.note || ""; this.says.textContent = news || (can("mouse") ? (s.hand === "pad" ? "Hold Start for the mouse. Or here: tap clicks, two fingers right-click or scroll, hold drags." : "Slide to move the pointer, tap to click, two fingers to right-click or scroll, hold to drag.") : "")
+    const news = s.state === "again" ? s.words || "The line broke. Trying once more ..." : s.note || ""; this.help = can("mouse") ? (s.hand === "pad" ? ["Hold Start for the mouse. Or here: tap clicks, two fingers right-click or scroll, hold drags."] : ["Slide to move the pointer, tap to click, two fingers to right-click or scroll, hold to drag.", "Slide to point, tap to click, two fingers to scroll."]) : [""]
     if (this.noted !== news) { this.noted = news; this.told.textContent = news; this.told.hidden = !news; this.helping(!!news || !this.used) }          // the first touch takes the words away, a new sentence brings them back for as long as it stands
     if (s.hand && this.hand && s.hand !== this.hand) { this.asked_ = false; if (this.mouse) this.keyboard = true } this.hand = s.hand || this.hand; this.panel(); this.tellsStones(s, fresh); this.hangs(); this.fits()
   }
@@ -66,7 +66,7 @@ export class Hands {
   // What is there and what isn't, by how far the board is up
   places() {
     const {s, up} = this, on = this.full, high = on || up > 0; this.box.classList.toggle("full", high); this.box.classList.toggle("rises", high && up < 1 || !on && up > 0); if (this.board) this.board.box.hidden = !high; this.pad.hidden = high || !!s.asks; this.keys.hidden = up === 1 || !this.bats; this.fs.hidden = !this.row || this.keys.hidden; this.pad.classList.toggle("rowed", !this.fs.hidden); if (this.fs.hidden) this.ups()
-    this.gauge.shown(this.bats); this.box.classList.toggle("fed", !!this.felt && !this.pad.hidden && !this.keys.hidden); this.fits(); this.foot.hidden = this.keys.hidden && (this.turn.hidden || this.other.hidden && this.way.hidden); this.stones.goes(); this.hung()
+    this.gauge.shown(this.bats); this.box.classList.toggle("fed", !!this.felt && !this.pad.hidden && !this.keys.hidden); this.panel(); this.foot.hidden = this.keys.hidden && (this.turn.hidden || this.other.hidden && this.way.hidden); this.stones.goes(); this.hung()
   }
   // The sentence over the keyboard stands on one stone over whole rows, that of Q and if it's long that of A as well, so that no letter is cut in half. on: whether there is one
   lays(on = !this.told.hidden) {
@@ -89,9 +89,12 @@ export class Hands {
   // Whether the sentence is to be seen
   helping(on) { if (this.says.hidden === !on) return; this.says.hidden = !on; this.panel(); this.hung() }
   // What the buttons do and the sentence below it are one panel. It's there as long as one of them is. With the row of F keys open there's only room for the sentence
-  panel() { this.map.hidden = this.s.hand !== "mouse" || !!this.row; this.tells.hidden = this.map.hidden && this.says.hidden; this.tells.classList.toggle("wide", !this.map.hidden); this.fits() }
-  // helps(on, wide): whoever hangs that panel on something hears of it (the wall behind). wide: the table is on it, so it needs the large paper. While the Go asks something, or our keyboard lies over it, nothing hangs there
-  hung() { const wide = !this.map.hidden, on = !this.pad.hidden && !this.tells.hidden, now = `${on}${wide}`; if (now === this.paper) return; this.paper = now; this.helps?.(on, wide) }
+  // Where the bat lies nothing is written: the panel hangs above it, and there's less room. So the sentence is the short one, and when there's something to report, that stands there alone
+  panel() {
+    const fed = this.box.classList.contains("fed"); this.map.hidden = this.s.hand !== "mouse" || !!this.row || fed && !!this.noted; const says = this.noted || this.help?.[fed && !this.map.hidden && this.help.length > 1 ? 1 : 0] || ""; if (this.says.textContent !== says) this.says.textContent = says; this.tells.hidden = this.map.hidden && this.says.hidden; this.tells.classList.toggle("wide", !this.map.hidden); this.fits()
+  }
+  // helps(on, wide, high): whoever hangs that panel on something hears of it (the wall behind). wide: the table is on it, so it needs the large paper. high: 1 above the bat, 2 above it while the F keys have lifted it. While the Go asks something, or our keyboard lies over it, nothing hangs there
+  hung() { const wide = !this.map.hidden, on = !this.pad.hidden && !this.tells.hidden, high = !this.box.classList.contains("fed") ? 0 : this.row ? 2 : 1, now = `${on}${wide}${high}`; if (now === this.paper) return; this.paper = now; this.helps?.(on, wide, high) }
   // The longest sentence under the list is a little taller than its place: then both stand closer together, or its upper and lower edge would be cut off
   fits() { const t = this.tells, p = this.pad; t.classList.remove("tight"); if (!t.offsetHeight) return; const c = getComputedStyle(p); if (t.offsetHeight > p.clientHeight - (parseFloat(c.paddingTop) || 0) - (parseFloat(c.paddingBottom) || 0)) t.classList.add("tight") }
   // What the Thor feels of itself

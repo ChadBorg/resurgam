@@ -1,6 +1,6 @@
 // The brick wall (behind.js) on the lower page. It's there as long as another device's screen is looked at, stands before the cave and under the buttons, and goes with the look. While it stands there nobody sees him, so his clock rests.
 import {Behind} from "./behind.js"
-import {NOTE, LIST} from "./charms.js"
+import {NOTE, NOTES, LISTS} from "./charms.js"
 import {slip, tries} from "./dom.js"
 // Whether the lower page has this wall at all. false: his cave stays behind the buttons, nothing of the wall is fetched, drawn or heard
 export const PLAYS = true
@@ -9,7 +9,7 @@ export class Walled {
   static on = PLAYS          // for a test that looks at both
   constructor(cave) {
     this.cave = cave; const h = this.hands = cave.hands; this.help = [true, NOTE]; h.covers = on => { this.keys = on; this.wall?.sleeps(on); this.covers() }          // the keyboard lies over the wall as well
-    h.helps = (on, wide) => { this.help = [on, wide ? LIST : NOTE]; this.wall?.helps(...this.help) }; h.touches = () => this.wall?.touched()
+    h.helps = (on, wide, high = 0) => { this.help = [on, (wide ? LISTS : NOTES)[high]]; this.wall?.helps(...this.help) }; h.touches = () => this.wall?.touched()
   }
   // The cave is covered by the wall or by the keyboard. It's told only when that changes
   covers() { const on = !!(this.keys || this.whole); if (on === !!this.did) return; this.did = on; this.cave.covers(on) }
