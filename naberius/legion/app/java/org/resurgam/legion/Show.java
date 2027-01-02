@@ -46,7 +46,7 @@ final class Show extends Presentation {
     }
 
     @Override public boolean dispatchKeyEvent(KeyEvent e) {
-        return droid.pad.key(e, sheet) || super.dispatchKeyEvent(e);
+        return droid.pad.key(e) || super.dispatchKeyEvent(e);
     }
 
     @Override public boolean dispatchGenericMotionEvent(MotionEvent e) {

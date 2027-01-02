@@ -17,12 +17,13 @@ const WRITES = new Set([...Array(12).keys()].map(i => i + 2).concat([15, 28, 57]
 const ARROWS = new Set([103, 105, 106, 108])
 
 export class Typing {
-  // steer: Shell.steer. feels(): a tick under the finger. own(id): a key of ours was tapped, "android" or "away"
+  // steer: Shell.steer. feels(): a tick under the finger. own(id): a key of ours was tapped, "away"
   constructor(board, steer, {feels = () => {}, own = () => {}} = {}) {
     Object.assign(this, {board, steer, feels, own, on: true, game: false, page: "abc", home: false, fingers: new Map(), last: null, mods: {}, keys: new Map()}); for (const m in CODES) this.mods[m] = {state: "", down: false, finger: null, at: -1e9, timer: 0}
     const box = board.box, at = p => [p.clientX, p.clientY]
     box.addEventListener("pointerdown", p => { p.preventDefault?.(); if (!this.on) return; try { box.setPointerCapture?.(p.pointerId) } catch { /* it has gone already */ } this.down(p.pointerId, ...at(p)) })
     box.addEventListener("pointermove", p => this.move(p.pointerId, ...at(p))); box.addEventListener("pointerup", p => this.up(p.pointerId, ...at(p)))
+    box.addEventListener("touchend", e => e.preventDefault())          // no click comes after it: with the board put away it would fall on the button that lay under the finger, and that is the one that opens it
     for (const n of ["pointercancel", "lostpointercapture"]) box.addEventListener(n, p => { if (this.fingers.has(p.pointerId)) this.lets() })          // the system has taken it: then none of them meant anything, as with Android's
   }
   // ---- fingers. key: what this one is on. sent: that key is down over there. from: it began on Shift and the like, or on the key for the signs

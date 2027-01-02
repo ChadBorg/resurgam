@@ -79,7 +79,6 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
     private Show show;
     private boolean opening, taken, asked, plain;       // taken: something else has the other screen now. asked: the owner wants both. plain: an activity doesn't come up there
     private int turn;
-    private Sheet typing;
     private final Map<Integer, Later> waiting = new HashMap<>();
     private volatile boolean tilts, senses;
     private final Room room;
@@ -364,32 +363,6 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
         if (h != null && h != cave) bring(h);
     }
 
-    @Override public void focus(boolean first) {
-        main.post(() -> {
-            if (!first && show != null) {               // that window can't have a keyboard as it is
-                return;
-            }
-            Screen s = first ? front : cave;
-            if (s == null || !s.started) return;
-            if (s.hasWindowFocus()) s.sheet.keyboard();
-            if (!has(s)) {                              // the focus isn't enough: Android turns the keyboard down for a window that isn't on the screen with the buttons. It comes when it is
-                typing = s.sheet;
-                bring(s);
-            }
-        });
-    }
-
-    /** Not for the main thread: it's the one that knows. */
-    @Override public boolean unfocus() {
-        java.util.concurrent.FutureTask<Boolean> f = new java.util.concurrent.FutureTask<>(() -> cave != null && cave.started && cave.sheet.unkeyboard());
-        main.post(f);
-        try {
-            return f.get(1, java.util.concurrent.TimeUnit.SECONDS);
-        } catch (InterruptedException | java.util.concurrent.ExecutionException | java.util.concurrent.TimeoutException e) {
-            return false;
-        }
-    }
-
     /** One of our windows comes up or gets the focus. */
     void looks() {
         shell.fire.looks();
@@ -400,11 +373,9 @@ final class Droid implements Phone, Files.Shelf, SensorEventListener, DisplayMan
         return s != null && s.started && s.hasWindowFocus() && (s.top || !tops);
     }
 
-    void focused(Sheet s) {
+    void focused() {
         looks();
         lights(false);
-        if (typing == s) s.post(s::keyboard);
-        typing = null;
     }
 
     /** One of our windows lost the buttons. If the other one hasn't got them, somebody else has, and nobody here would hear that a stick or a button is let go of. */

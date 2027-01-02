@@ -11,7 +11,6 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
-import android.view.inputmethod.InputMethodManager;
 import android.webkit.ConsoleMessage;
 import android.webkit.GeolocationPermissions;
 import android.webkit.JsPromptResult;
@@ -225,21 +224,6 @@ final class Sheet extends FrameLayout implements Stage.Page {
         }
         if (e.getActionMasked() == MotionEvent.ACTION_DOWN) across = false;
         return super.dispatchTouchEvent(e);
-    }
-
-    /** Back closes the keyboard first. */
-    boolean unkeyboard() {
-        InputMethodManager m = getContext().getSystemService(InputMethodManager.class);
-        WindowInsets in = getRootWindowInsets();
-        boolean there = in != null && (android.os.Build.VERSION.SDK_INT >= 30 ? in.isVisible(WindowInsets.Type.ime()) : in.getSystemWindowInsetBottom() > getHeight() / 5);
-        if (there) m.hideSoftInputFromWindow(getWindowToken(), 0);
-        return there;
-    }
-
-    void keyboard() {
-        if (web == null) return;
-        web.requestFocus();
-        getContext().getSystemService(InputMethodManager.class).showSoftInput(web, 0);
     }
 
     /** The whole screen is ours; a swipe from the edge shows Android's bars for a moment. */

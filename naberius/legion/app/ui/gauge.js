@@ -49,6 +49,7 @@ export class Gauge {
   }
   // Whether it's to be seen: the pad is there, and nothing lies over it
   shown(on) { if (on && !this.on && !this.been) this.from = performance.now() + WAITS; this.on = !!on; this.goes() }
+  low(on, moves) { this.el.hidden = on; moves(on ? 1 : 0) }          // STUB until BLOOD's comes
   // A finger is on the pad: for a moment nothing is unpacked
   touch() { this.touched = performance.now() }
   // The look is over: nothing of it stays in memory, and the next one sees the change again

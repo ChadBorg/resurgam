@@ -2448,11 +2448,10 @@ public final class Check {
         low.clear();
         shell.sight.pad(1 << 3, 0, 0, 0, 0, 0, 0);
         shell.sight.pad(0, 0, 0, 0, 0, 0, 0);
-        want("Y: the page is asked for the keyboard", until(() -> low.all("keyboard").size() == 1, 2) && !last(low, "keyboard").optBoolean("away"));
-        fake.keyboard = true;
+        want("Y: the page is asked for the keyboard", until(() -> low.all("keyboard").size() == 1, 2));
         shell.sight.pad(1 << 3, 0, 0, 0, 0, 0, 0);
         shell.sight.pad(0, 0, 0, 0, 0, 0, 0);
-        want("once more: it's gone", until(() -> low.all("keyboard").size() == 2, 2) && last(low, "keyboard").optBoolean("away") && !fake.keyboard);
+        want("once more: again, whether it comes or goes is the page's own thing", until(() -> low.all("keyboard").size() == 2, 2));
 
         shell.sight.pad(b, 0, 0, full, 0, 0, 0);
         until(() -> false, .1);

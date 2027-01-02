@@ -28,6 +28,7 @@ abstract class Screen extends Activity {
         super.onCreate(saved);
         droid = ((App) getApplication()).droid();
         sheet = new Sheet(this, droid, side());
+        getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM);        // Android's keyboard has no way into this window, whatever is touched in it: Legion has its own (ui/pen.js, ui/hands.js)
         setContentView(sheet);
         setVolumeControlStream(AudioManager.STREAM_MUSIC);
     }
@@ -57,7 +58,7 @@ abstract class Screen extends Activity {
         super.onWindowFocusChanged(has);
         if (has) {
             sheet.whole();
-            droid.focused(sheet);
+            droid.focused();
         } else {
             droid.shell.on(() -> droid.shell.buttons.none());
             droid.unfocused();
@@ -71,7 +72,7 @@ abstract class Screen extends Activity {
         if (!is) droid.unfocused();
         else {
             droid.tops = true;
-            if (hasWindowFocus()) droid.focused(sheet);     // otherwise that comes by itself in a moment
+            if (hasWindowFocus()) droid.focused();     // otherwise that comes by itself in a moment
         }
     }
 
@@ -82,7 +83,7 @@ abstract class Screen extends Activity {
     }
 
     @Override public boolean dispatchKeyEvent(KeyEvent e) {
-        return droid.pad.key(e, sheet) || super.dispatchKeyEvent(e);
+        return droid.pad.key(e) || super.dispatchKeyEvent(e);
     }
 
     @Override public boolean dispatchGenericMotionEvent(MotionEvent e) {
