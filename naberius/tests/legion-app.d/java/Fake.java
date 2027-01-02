@@ -347,18 +347,6 @@ final class Fake implements Phone, org.resurgam.legion.Files.Shelf, Pictures {
         asked.add("sense " + on);
     }
 
-    boolean keyboard;
-
-    @Override public boolean unfocus() {
-        boolean was = keyboard;
-        keyboard = false;
-        return was;
-    }
-
-    @Override public void focus(boolean first) {
-        asked.add("focus " + first);
-    }
-
     @Override public void arrange() {
         asked.add("arrange");
         arranges.run();

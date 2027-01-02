@@ -10,6 +10,7 @@ import {about, makes} from "./about.js"
 import * as A from "./away.js"
 import {Ear} from "./heard.js"
 import {Hands} from "./hands.js"
+import {Desk} from "./pen.js"
 import {Walled} from "./walled.js"
 import {Whims} from "./quirks.js"
 import {APART, FIRST, LATER, SLEEP, TONIGHT} from "./pace.js"
@@ -55,13 +56,15 @@ export class Cave {
     Shell.onCopy = j => this.copy(j); Shell.onForgot = ids => { for (const id of ids || []) this.jobs.delete(id) }; Shell.onTell = (w, when) => this.told(w, when); Shell.onNews = n => { this.heard?.(n); this.wakes() }; Shell.onHe = h => this.he(h); Shell.onState = () => {}
     Shell.onSense = s => { this.felt = s; this.hands?.feels(s); const was = this.heat; this.heat = s.heat || 0; if (was > 1 && this.heat < 2) this.rested = Shell.clock() + 1000 * APART; if (this.life) this.life.hot = this.heat; this.low = !!s.saver || !s.plugged && s.battery != null && s.battery < 16 }; Shell.sense?.(true)
     Shell.onTight = () => { this.evening?.forgets(); this.lets(600e3) }
-    const on = s => /^(on|again)$/.test(s?.state), looks = s => { if (on(this.look) && !on(s)) calendar.streamed(); this.look = s; if (this.opening.sees(s)) this.walled.waits(s); else this.sights() }; Shell.onSight = looks; Shell.onNumbers = n => this.hands.numbers(n); Shell.onKeyboard = k => { if (!this.opening.touched()) this.hands.types(k) }; if (Shell.sight) looks(Shell.sight())
+    const on = s => /^(on|again)$/.test(s?.state), looks = s => { if (on(this.look) && !on(s)) calendar.streamed(); this.look = s; if (this.opening.sees(s)) this.walled.waits(s); else this.sights() }; Shell.onSight = looks; Shell.onNumbers = n => this.hands.numbers(n); Shell.onKeyboard = () => { if (!this.opening.touched()) this.hands.types() }; if (Shell.sight) looks(Shell.sight())
   }
   // The hands for the other screen, as it is just now, and the wall behind them. While he opens it they wait (opening.js)
   sights() { const s = this.look || {state: "none"}; this.ear.quiet = /^(on|again)$/.test(s.state); this.walled.sight(s, !!this.opening.over); this.hands.show(s); this.walled.words(this.hands.box && this.hands.tells) }
-  screens() { this.fits() }
+  screens() { this.fits(); if (!Shell.screens().both) this.pens(false) }
+  // Somebody writes in a field on the page above: our keyboard lies here for it, over the cave, and what is pressed goes up there (pen.js)
+  pens(on) { if (!on) { this.pen?.ends(); this.pen = null } else this.pen ||= new Desk(this.root, {key: (code, down) => Shell.tell({typed: [code, down]}), text: words => Shell.tell({typed: words})}, () => { this.pens(false); Shell.tell({typed: null}) }) }
   // ends: whoever hangs something in here says how it's taken away again
-  stop() { for (const f of this.ends.splice(0)) tries(f); this.opening?.ends(); this.evening?.ends(); this.hands?.ends(); this.walled?.ends(); this.rests(); this.ear?.stop(); this.rings?.stop(); removeEventListener("resize", this.fits); document.removeEventListener("visibilitychange", this.seen); Shell.sense?.(false); this.c.getContext("webgl2")?.getExtension("WEBGL_lose_context")?.loseContext(); this.stage = this.ahead = null }          // a game may be next: nothing of what was drawn stays in memory
+  stop() { this.pens(false); for (const f of this.ends.splice(0)) tries(f); this.opening?.ends(); this.evening?.ends(); this.hands?.ends(); this.walled?.ends(); this.rests(); this.ear?.stop(); this.rings?.stop(); removeEventListener("resize", this.fits); document.removeEventListener("visibilitychange", this.seen); Shell.sense?.(false); this.c.getContext("webgl2")?.getExtension("WEBGL_lose_context")?.loseContext(); this.stage = this.ahead = null }          // a game may be next: nothing of what was drawn stays in memory
   // ---- the clock of the cave. If a picture took too long, the moments it has cost are made up for, up to three at once, and only the last of them is painted: so a dear scene shows fewer pictures, but he's never slower than his sounds
   goes() { if (this.covered) return; clearTimeout(this.lies); clearTimeout(this.sweeps); if (this.timer) return; if (this.until) this.until = Math.max(this.until, Shell.clock() + 9000); this.due = performance.now(); const beat = () => { const now = performance.now(); let n = 0; while (this.due <= now && n < 3) { this.due += 1000 / RATE; this.counted(this.due > now || n === 2); n++ } if (this.due < now) this.due = now; this.timer = setTimeout(beat, Math.max(1, this.due - performance.now())) }; this.timer = setTimeout(beat, 1) }
   // Nobody looks. If that lasts longer than a minute, the memory is somebody else's
@@ -137,7 +140,7 @@ export class Cave {
   // ---- what the shell tells
   copy(j) { const was = this.jobs.get(j.id); this.jobs.set(j.id, {...was, ...j, told: !!was?.told && !(over(was) && !over(j))}); this.active = Shell.clock(); if (!was || was.told && !over(j)) this.wants(); if (this.gone && this.lying?.includes(j.id) && this.sum(this.lying) === null && !this.busy) this.act(() => this.broken()) }
   // A knock counts only now: one that comes late (this page wasn't there yet, or slept) isn't played any more
-  told(w, when) { if (!w) return; this.active = Shell.clock(); if (w.moves) this.still = Shell.clock() + 700; if (w.wall != null) this.ear?.walls(!!w.wall); if (w.bone > 0 && !(Shell.clock() - when > LATE)) this.hands?.onSound?.("bone", Math.min(1.2, w.bone)); if (w.fell) this.fell = {x: (w.fell.at * 1920 - 340) / 5 - CX, n: w.fell.n || 0, when: Shell.clock()}; if (w.see && !this.busy) this.life.glance?.(w.at) }
+  told(w, when) { if (!w) return; if (w.pen !== undefined) return this.pens(w.pen); this.active = Shell.clock(); if (w.moves) this.still = Shell.clock() + 700; if (w.wall != null) this.ear?.walls(!!w.wall); if (w.bone > 0 && !(Shell.clock() - when > LATE)) this.hands?.onSound?.("bone", Math.min(1.2, w.bone)); if (w.fell) this.fell = {x: (w.fell.at * 1920 - 340) / 5 - CX, n: w.fell.n || 0, when: Shell.clock()}; if (w.see && !this.busy) this.life.glance?.(w.at) }
   wants(midway) { if (this.asked) return; this.asked = true; this.hurry = true; const me = this; this.act(function* () { me.hurry = false; try { yield* me.errand(midway) } catch (e) { me.asked = false; throw e } }) }
   // What one letter stands for: everything that's under way from the same device
   next() { const all = [...this.jobs.values()].filter(j => !j.told), from = PLACE[String(all[0]?.from).split(":")[0]] || "box", set = all.filter(j => (PLACE[String(j.from).split(":")[0]] || "box") === from); for (const j of set) j.told = true; return {from, ids: set.map(j => j.id)} }

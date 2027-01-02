@@ -173,7 +173,7 @@ final class Shell implements Carrier.Home {
             }
 
             @Override public void types() {
-                hands.execute(() -> all("keyboard", Text.object("away", phone.unfocus()), 0));
+                hands.execute(() -> all("keyboard", new JSONObject(), 0));
             }
         });
         shown = new Shown(line, hands, new Shown.Home() {
@@ -873,7 +873,6 @@ final class Shell implements Carrier.Home {
                 if (said.matches("round [a-z0-9 .,]{1,200}")) round = said;
                 break;
             case "leave": phone.leave(); break;
-            case "focus": phone.focus(from == stage.first); break;
             case "link": hands.execute(() -> then.got(link(w.optString("code"), w.optString("at")))); break;
             case "unlink": hands.execute(() -> then.got(unlink())); break;
             case "wake": hands.execute(() -> then.got(wake())); break;

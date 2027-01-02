@@ -202,9 +202,9 @@ The picture of the PC or the Go lies **behind the page that has the work** (`rol
     Shell.steer.wheel(dx, dy)       // 120 is one notch. Up is positive
     Shell.steer.click(0, true)      // 0 left, 1 right, 2 middle. true down, false up; without it: a click
     Shell.steer.key(28)             // a key by its number: Escape 1, Backspace 14, Tab 15, Enter 28, Ctrl 29, Shift 42, Alt 56, F1 59 to F10 68, F11 87, F12 88, Home 102, Up 103, Page up 104, Left 105, Right 106, End 107, Down 108, Page down 109, Delete 111, Windows 125. (code, true) down, (code, false) up
-    Shell.steer.text("Grüße")       // letters as they are. For a text field: send what was added in "beforeinput", then empty it
+    Shell.steer.text("Grüße")       // letters as they are
 
-    Shell.onKeyboard = k => {...}   // Y as a mouse: {away: false}: our own keyboard comes or goes; where it can't be (no hand told), the cursor goes into the field for letters, which brings Android's. {away: true}: Android's was there and has gone, so the cursor comes out and ours is there again
+    Shell.onKeyboard = () => {...}  // Y as a mouse: our own keyboard comes or goes
 
 **The controller over there** is itself or a mouse (`Mouse.java`), both on the PC and on the Go. As a mouse: right stick pointer, B or R2 left button (held: pulls), X or L2 right button, left stick wheel, D-pad arrows, A Enter, SELECT Escape, Y keyboard, L1 or R1 held: slow and exact. START held for 0.6 s changes from one to the other, tapped it's a START (held back until it's let go of, together with another button it goes at once). It begins as a mouse on a desktop and as a controller in a game or while nobody knows, and changes by itself when a game begins or ends there: the PC says whether something fills its screen, the Go whether it's in Game Mode or a game of Steam's runs. What the owner chose counts more, until the look ends or that is what it would be anyway. At each change everything is let go of, the controller stays plugged in, and what is held in that moment counts only when it's pressed anew. When somebody else gets the buttons, a question comes up over the picture or A and B change places, everything that is down over there is let go of too, also the keys of a real keyboard and the buttons of a real mouse; whatever comes after that counts, because nobody here may have heard that a finger has gone. The shell lets it be felt, the pages only show it.
 
@@ -319,7 +319,7 @@ Only the letters `ABCDEFGHJKMNPRSTVWXYZ` occur (no I L O Q U), so a pad needs 21
 
 `name`: `up down left right a b x y l1 r1 l2 r2 l3 r3 start select`. `down: false` when it's let go. `again: true` while held (after 400 ms, then every 60 ms, only the four directions, l1 and r1). The left stick and the D-pad are the same four directions, the shell makes one out of two. Android's own Back key and gesture is `b` as well.
 Buttons go to **one** page, the one with the work (`role` "main" or "only"), **whichever screen was touched last**. The right stick: `Shell.onStick = s => {...}`, `{x, y}` from -1 to 1, only while it's moved, and once 0,0 at the end.
-While a text field has the keyboard, letters go there as usual; `b` closes the keyboard first and only then comes to the page.
+**Android's keyboard never comes.** Our windows don't take it (`FLAG_ALT_FOCUSABLE_IM`, Screen.java), whatever is touched: the owner wants ours and no other. So a text field needs `Pen` (pen.js), which brings our board: on the lower screen if that page is there, else at the foot of its own. `b` puts it away first, and only then the card. Letters of a real keyboard go into the field as usual.
 In a browser (tests) the pretend shell should make them from the keys: arrows, Enter a, Escape b, x, y, q w l1 r1.
 
 ## Two screens

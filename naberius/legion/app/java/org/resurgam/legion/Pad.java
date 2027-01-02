@@ -39,9 +39,9 @@ final class Pad {
     }
 
     /** true: it was one of ours, nobody else gets it. */
-    boolean key(KeyEvent e, Sheet sheet) {
+    boolean key(KeyEvent e) {
         if (e.getKeyCode() == KeyEvent.KEYCODE_BACK && shell.sight.busy()) {
-            if (e.getAction() == KeyEvent.ACTION_UP && !e.isCanceled() && (sheet == null || !sheet.unkeyboard())) shell.leaves();
+            if (e.getAction() == KeyEvent.ACTION_UP && !e.isCanceled()) shell.leaves();
             return true;
         }
         if (!shell.veiled && hand.key(e)) return true;
@@ -50,7 +50,6 @@ final class Pad {
         if (e.getRepeatCount() > 0 || e.getAction() == KeyEvent.ACTION_MULTIPLE) return true;
         final boolean down = e.getAction() == KeyEvent.ACTION_DOWN;
         final String from = e.getKeyCode() == KeyEvent.KEYCODE_BACK ? "back" : "key";
-        if (down && name.equals(shell.buttons.swapab && !from.equals("back") ? "a" : "b") && sheet != null && sheet.unkeyboard()) return true;
         shell.on(() -> shell.key(name, from, down));
         return true;
     }

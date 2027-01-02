@@ -14,14 +14,14 @@ const CODE = {esc: 1, back: 14, tab: 15, enter: 28, ctrl: 29, shift: 42, alt: 56
 // A special character goes over as text. With Ctrl, Alt or Windows on it's a key, the one it has on a US keyboard: [code, with Shift]
 const SIGN = Object.fromEntries("!2 @3 #4 $5 %6 ^7 &8 *9 (10 )11 _12 +13 {26 }27 :39 \"40 ~41 |43 <51 >52 ?53".split(" ").map(q => [q[0], [+q.slice(1), true]]).concat("-12 =13 [26 ]27 ;39 '40 `41 \\43 /53".split(" ").map(q => [q[0], [+q.slice(1), false]])))
 const HOLD = ["shift", "ctrl", "alt", "win"], PLAIN = {esc: "ESC", tab: "TAB", ctrl: "CTRL", alt: "ALT", signs: "@#?", abc: "ABC"}
-const kind = id => (HOLD.includes(id) ? "hold" : id === "signs" || id === "abc" ? "page" : id === "android" || id === "away" ? "own" : CODE[id] ? "key" : "sign")
+const kind = id => (HOLD.includes(id) ? "hold" : id === "signs" || id === "abc" ? "page" : id === "away" ? "own" : CODE[id] ? "key" : "sign")
 // Rows from the top: how high, then its keys with their widths. A number alone is left free, and the key beside it takes it over for the finger
 const even = (s, w) => s.split("").map(k => [k, w]), F = (a, b, w) => Array.from({length: b - a + 1}, (_, i) => ["f" + (a + i), w])
 const P = 24.8, Q = 248 / 11, TOPS = [[22, [["esc", 23], ...F(1, 4, 18.6), 1, ...F(5, 8, 18.6), 1, ...F(9, 12, 18.6)]], [25, even("1234567890", P)]]
-const TOP11 = [[22, [...F(1, 4, 20.3), 2.2, ...F(5, 8, 20.3), 2.2, ...F(9, 12, 20.3)]], [25, [["esc", Q], ...even("1234567890", Q)]]], LAST = page => [[page, 27], ["ctrl", 29], ["win", 22], ["alt", 25], ["space", 77], ["tab", 25], ["android", 21], ["away", 22]]
+const TOP11 = [[22, [...F(1, 4, 20.3), 2.2, ...F(5, 8, 20.3), 2.2, ...F(9, 12, 20.3)]], [25, [["esc", Q], ...even("1234567890", Q)]]], LAST = page => [[page, 27], ["ctrl", 29], ["win", 22], ["alt", 25], ["space", 98], ["tab", 25], ["away", 22]]
 export const PLANS = {
   // ten across: Android's own, with the digits and the F keys on top of it
-  ten: {signs: [...TOPS, [29, even("@#$%&-+()/", P)], [29, even("*\"':;!?=_\\", P)], [29, [...even("[]{}<>^~`|", 21.1), ["back", 37]]], [30, [["abc", 26], ["ctrl", 25], ["win", 21], ["alt", 22], [",", 18], ["space", 36], ["android", 22], [".", 18], ["tab", 23], ["enter", 37]]]],
+  ten: {signs: [...TOPS, [29, even("@#$%&-+()/", P)], [29, even("*\"':;!?=_\\", P)], [29, [...even("[]{}<>^~`|", 21.1), ["back", 37]]], [30, [["abc", 26], ["ctrl", 25], ["win", 21], ["alt", 22], [",", 18], ["space", 58], [".", 18], ["tab", 23], ["enter", 37]]]],
     abc: [...TOPS, [29, even("qwertyuiop", P)], [29, [P / 2, ...even("asdfghjkl", P), P / 2]], [29, [["shift", 37.2], ...even("zxcvbnm", P), ["back", 37.2]]], [30, [["signs", 26], ["ctrl", 25], ["win", 21], ["alt", 22], [",", 18], ["space", 58], [".", 18], ["tab", 23], ["enter", 37]]]]},
   // eleven across: Enter at the end of its row and Backspace above it, as on the PC's own, comma and point beside the M, a longer space
   eleven: {abc: [...TOP11, [29, [...even("qwertyuiop", Q), ["back", Q]]], [29, [Q / 2, ...even("asdfghjkl", Q), ["enter", Q * 1.5]]], [29, [["shift", Q * 1.5], ...even("zxcvbnm", Q), [",", Q * 1.25], [".", Q * 1.25]]], [30, LAST("signs")]], signs: [...TOP11, [29, [...even("@#$%&-+()/", Q), ["back", Q]]], [29, [...even("*\"':;!?=_\\", 21.4), ["enter", 34]]], [29, even("[]{}<>^~`|,.", 248 / 12)], [30, LAST("abc")]]},

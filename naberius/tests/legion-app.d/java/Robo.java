@@ -339,8 +339,8 @@ public class Robo {
             idle(0);
             want("X, pressed on " + c.get().getClass().getSimpleName(), heard(up).toString() + heard(down), "[{\"on\":\"button\",\"with\":{\"name\":\"x\",\"down\":true,\"again\":false}}, {\"on\":\"button\",\"with\":{\"name\":\"x\",\"down\":false,\"again\":false}}][]");
         }
-        want("volume stays Android's", !droid.pad.key(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_VOLUME_UP), top));
-        want("home, too", !droid.pad.key(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_HOME), top));
+        want("volume stays Android's", !droid.pad.key(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_VOLUME_UP)));
+        want("home, too", !droid.pad.key(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_HOME)));
 
         // a game takes the lower one
         cave.pause().stop();
@@ -2468,24 +2468,8 @@ public class Robo {
             idle(300);
             want("the lower one had the buttons, and another app takes them: the arrow is let go of", until(() -> heard(p).stream().anyMatch(m -> m.optString("on").equals("button") && !m.optJSONObject("with").optBoolean("down", true)), 3));
 
-            // A text field on the upper page, while the lower screen was touched last. Android turns the keyboard down for a window that isn't on the top screen, even if it has a focus
-            cave.topActivityResumed(true);
-            idle(300);
-            android.view.inputmethod.InputMethodManager keys = main.get().getSystemService(android.view.inputmethod.InputMethodManager.class);
-            for (ShadowActivity a : new ShadowActivity[] {shadowOf(main.get()), shadowOf(cave.get())}) a.clearNextStartedActivities();
-            p.postMessage(new WebMessage("{\"do\":\"focus\"}"));
-            until(() -> shadowOf(main.get()).peekNextStartedActivity() != null, 2);
-            Intent to = shadowOf(main.get()).getNextStartedActivity();
-            want("a field on the page that isn't the top one: its window is brought there", to == null ? "" : to.getAction() + " " + to.getComponent().getShortClassName(), Droid.FOCUS + " .Main");
-            keys.hideSoftInputFromWindow(main.get().sheet.getWindowToken(), 0);
-            cave.topActivityResumed(false);
-            main.newIntent(to).topActivityResumed(true);
-            idle(0);
-            want("and once it is, the keyboard comes", shadowOf(keys).isSoftInputVisible());
-            keys.hideSoftInputFromWindow(main.get().sheet.getWindowToken(), 0);
-            p.postMessage(new WebMessage("{\"do\":\"focus\"}"));
-            until(() -> shadowOf(keys).isSoftInputVisible(), 2);
-            want("a field on the top one: at once, and nothing is brought anywhere", shadowOf(keys).isSoftInputVisible() && shadowOf(main.get()).getNextStartedActivity() == null);
+            // Android's own keyboard has no way into Legion, on neither screen, whatever field is touched: the owner wants ours and no other (ui/pen.js, ui/hands.js)
+            for (Screen w : new Screen[] {main.get(), cave.get()}) want("Android's keyboard can't come into this window: " + w.getClass().getSimpleName(), (w.getWindow().getAttributes().flags & (android.view.WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM | android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)) == android.view.WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM);
             cave.pause().stop().destroy();
             main.pause().stop().destroy();
             idle(300);

@@ -115,8 +115,7 @@ public final class Desk {
             else if (what.equals("pad")) {              // the controller while another screen is seen, as Sight gets it
                 JSONArray p = o.optJSONArray("pad");
                 shell.sight.pad(p.optInt(0), p.optInt(1), p.optInt(2), p.optInt(3), p.optInt(4), p.optInt(5), p.optInt(6));
-            } else if (what.equals("typing")) fake.keyboard = true;       // Android has brought it up
-            else if (what.equals("stick")) shell.on(() -> shell.stick(o.optDouble("x"), o.optDouble("y")));
+            } else if (what.equals("stick")) shell.on(() -> shell.stick(o.optDouble("x"), o.optDouble("y")));
             else if (what.equals("tilt")) shell.on(() -> shell.tilt(o.optDouble("x"), o.optDouble("y")));
             else if (what.equals("screen")) {
                 Stage.Side s = o.optString("side").equals("second") ? shell.stage.second : shell.stage.first;

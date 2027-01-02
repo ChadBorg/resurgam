@@ -227,11 +227,5 @@
     });
     Object.defineProperty(window, "Shell", {value: Object.freeze(Shell)});
 
-    // A text field needs the keyboard, and that belongs to the screen that was touched last. The shell brings it here.
-    addEventListener("focusin", e => {
-        const t = e.target;
-        if (t && (t.tagName === "TEXTAREA" || t.isContentEditable || t.tagName === "INPUT" && !/^(button|checkbox|radio|range|color|file|image|reset|submit)$/.test(t.type))) tell("focus");
-    });
-
     fetch("/hello");                        // here I am
 })();
