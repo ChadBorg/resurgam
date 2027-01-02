@@ -58,9 +58,9 @@ export class Hands {
     if (on && !this.board) { this.board = new Board(this.box, {head: s.see}); this.board.box.append(this.told); this.typing = new Typing(this.board, Shell.steer, {feels: () => { Shell.feel?.("tap"); this.gauge.touch(); if (this.s.state === "on") this.lays(false) }, own: () => this.puts(false)}) }
     if (this.board) { this.typing.inGame(s.where === "game" || !!s.plays); this.typing.awake(on && s.state === "on"); this.board.burns(s.see) } this.more.classList.toggle("on", !!this.row); this.gauge.el.classList.toggle("rowed", !!this.row); this.rises(on); this.places(); if (on) this.lays()
   }
-  // It comes up from below, and everything else makes room for it: the stones of the upper row go out at the top, those of the lower one at the bottom, the words are gone at once. The bat lies on its edge and is folded flat, or stands up again (gauge.js); it says how far the board is. Over all of the cave: covers(true) when it's there, covers(false) before it goes
+  // It comes up from below, and everything else makes room for it: the stones of the upper row go out at the top, those of the lower one at the bottom, the words are gone at once. The bat lies on its edge and is folded flat, or stands up again (gauge.js); it says how far the board is, and the board's edge lies on whole dots, as he does (--edge: so many below its place). Over all of the cave: covers(true) when it's there, covers(false) before it goes
   rises(on) {
-    if (this.full === on) return; this.full = on; if (!on) this.covers?.(false); this.gauge.shown(this.bats); this.gauge.low(on, k => { if (this.full !== on || !this.box) return; this.up = k; this.box.style.setProperty("--up", String(k)); if (k === (on ? 1 : 0)) { if (on) this.covers?.(true); this.places() } })
+    if (this.full === on) return; this.full = on; if (!on) this.covers?.(false); this.gauge.shown(this.bats); this.gauge.low(on, k => { if (this.full !== on || !this.box) return; this.up = k; this.box.style.setProperty("--up", String(k)); this.box.style.setProperty("--edge", String(Math.round(216 - 166 * k) - 50)); if (k === (on ? 1 : 0)) { if (on) this.covers?.(true); this.places() } })
   }
   get bats() { return !this.s.asks && !this.letters[0].hidden }
   // What is there and what isn't, by how far the board is up
