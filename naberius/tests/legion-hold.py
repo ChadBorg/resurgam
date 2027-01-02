@@ -785,7 +785,7 @@ def what_failed():
     with instead(L, "keep", no): fake(time.time()); want("on a full disk it is kept in mind", len(lines()), 1)
     p.box.failed.look(); clear(); p.off(); shutil.rmtree(os.path.join(p.at, "failed"))
     with instead(L.os, "makedirs", lambda at, *a, real=os.makedirs, **k: no() if at.endswith("failed") else real(at, *a, **k)): p.on()
-    fake(time.time()); want("there was no room even for its folder: Legion runs all the same", (len(lines()), p.ask("app", "POST", "/failed/letter", {"day": time.strftime("%Y-%m-%d")})[0]), (1, 200)); p.box.failed.look(); want("and once there is, it is written down", [n[:-5] for n in os.listdir(os.path.join(p.at, "failed")) if n[:2] == "20"], have())
+    fake(time.time()); want("there was no room even for its folder: Legion runs all the same", (len(lines()), p.ask("app", "POST", "/failed/letter", {"day": time.strftime("%Y-%m-%d")})[0]), (1, 200)); p.box.failed.look(); want("and once there is, it is written down", sorted(n[:-5] for n in os.listdir(os.path.join(p.at, "failed")) if n[:2] == "20"), sorted(have()))
     signs = re.compile("closed|froze|couldn't|didn't|stopped|broke|lost|came to nothing"); f = p.box.failed
     parts = {"x": 200, "👨\u200d👩\u200d👧\u200d👦": 9, "👍🏽": 30, "🇩🇪": 30, "e\u0301": 40, "🎮": 40, "日": 40, "e" + "\u0301" * 40: 3}; names = ["", "a.mp4", "sixteen lett.mp4", "seventeen let.mp4", "Holiday with the whole family, part two.mp4", *(sign * n for sign, n in parts.items())]          # one sign each, of one part or of many
     all_ = [f.fit({**f.LINE, "id": "a", "head": head, "kind": kind, "why": why, "first": "2026-12-30T00:12", "last": "2026-12-30T00:12", "times": times, "see": see, "from": "go", "to": "thor", "number": 131, "name": name}) for kind, whys in L.FAULTS.items() for why in whys for head in ("box", "go", "thor") for see in ("", *L.THE) for times in (1, 9, (1 << 30) - 1) for name in names]; units = lambda t: len(t.encode("utf-16-le")) // 2          # as the app counts
@@ -888,7 +888,7 @@ def handed_in():
     me.letters(r); want("given twice, it isn't written over", open(name).read(), "{}"); me.letters({"post": [{"id": "../../x", "words": "x"}, {"id": day + "-2"}, 5]}); want("an odd one isn't written", os.listdir(box), [day + "-1.json"]); a = name[:-5] + ".answer.json"
     for text in ('{"when": 5, "wor', "[]", "7"):
         with open(a, "w") as f: f.write(text)
-        me.letters({}); want(f"an answer that isn't one, {text}", (p.box.failed.letters[day + "-1"]["state"], os.listdir(box)), ("there", [day + "-1.answer.json", day + "-1.json"]))
+        me.letters({}); want(f"an answer that isn't one, {text}", (p.box.failed.letters[day + "-1"]["state"], sorted(os.listdir(box))), ("there", [day + "-1.answer.json", day + "-1.json"]))
     L.keep(a, {"when": 5, "words": "Mended in 1.3.1."}); me.letters({}); want("the answer comes back", p.box.failed.letters[day + "-1"]["answer"], {"when": 5, "words": "Mended in 1.3.1."}); asked.clear(); me.ask = lambda *b, **k: asked.append(b[1]) or real(*b, **k); me.letters({}); L.Head(at); want("once", asked, []); time.sleep(.02)
     L.keep(a, {"when": 6, "words": "And tested."}); me.letters({}); want("a new one takes its place", p.box.failed.letters[day + "-1"]["answer"]["words"], "And tested.")
     L.keep(a, {"when": 7, "words": "Out now."}); me.ask, posted = real, p.box.failed.posted; new = {"post": [{"id": day + "-3", "words": "x"}]}

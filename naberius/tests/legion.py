@@ -392,7 +392,7 @@ def away():
     L.keep(f"{w.at}/go/settings.json", set_)
     # Nothing is lost when Naberius isn't there
     there = []; go = w.another("go"); go.tell = lambda item: bool(there) and (w.told["go"].append(item) or True)
-    w.told["go"].clear(); threading.Thread(target=go.run, daemon=True).start(); until(lambda: go.known["online"] and not go.going()); [go.tick(i["id"]) for i in go.untold()]
+    w.told["go"].clear(); threading.Thread(target=go.run, daemon=True).start(); until(lambda: go.untold() and go.known["online"] and not go.going()); [go.tick(i["id"]) for i in go.untold()]          # the deaf one's answer comes first. Handed over and not yet heard of it's nowhere for a moment, so only the answer itself says that it's over
     w.say("go", "do", "later without him"); until(lambda: json.loads(w.say("go", "news", "--json")[1])["news"])
     listed = json.loads(w.say("go", "news", "--json")[1])["news"]
     want("he wasn't there: it's on the list", [n["words"] for n in listed], ["Later is now."])
