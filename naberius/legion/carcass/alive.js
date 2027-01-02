@@ -1,6 +1,6 @@
 // THE SAME BAT, ALIVE: how it breathes, how its blood goes with every breath, and how it gives way when the keyboard comes up under it and lies pressed flat below the upper edge of the screen.
 // It's drawn by the same hand as at rest (carcass.js: lies, hollow), only the places of things are others. Drawn beforehand like everything of it, bake.mjs paints them all.
-import {Big, face2, hand, lies, bump, soft, clamp, lerp, shapeOf, pick, CE, ZL, along, CREST, OVER, REST, HEAD, sheared, rnd, lights, boiling, ROUND} from "./carcass.js"
+import {Big, face2, hand, lies, bump, soft, clamp, lerp, shapeOf, pick, CE, ZL, along, CREST, OVER, REST, HEAD, sheared, rnd, lights, boiling, ROUND, change, boils, LAST} from "./carcass.js"
 const mix = (a, b, k) => (k === 0 ? a : typeof a === "number" ? a + (b - a) * k : Array.isArray(a) ? a.map((v, i) => mix(v, b[i], k)) : a && typeof a === "object" ? Object.fromEntries(Object.keys(a).map(n => [n, mix(a[n], b[n], k)])) : a)
 // ---- PRESSED FLAT. The screen ends 49 rows above the edge it lies on, and all of that is his. What touches the top runs along it: both ears are bent over, the arm of the other wing, its fingers lie along the back like a shut umbrella, the hip, the knee. The head has ducked down and forward, the chin lies on his own arm. The ribs stand out sideways, for upwards there's no room
 export const TOP = CE - 49
@@ -25,7 +25,7 @@ const face = (s, k) => { const m = moodOf(s), [deg, jaw] = mix(MOOD[m], FLAT[m],
 // ---- IT BREATHES. Not by drawing it anew: fur drawn anew at another place shimmers. What lies still stays one layer (own in carcass.js), and its columns rise and fall by whole dots. Only bones, blood and the face are drawn for each picture
 // b: {chest: how far it's filled (0: as it lies there), wing, rump, head: the same, but each comes a little later; deg, jaw: how much further its head is thrown back and its mouth open}
 const picked = p => { const o = new Big(p.w, p.h); for (let i = 0; i < p.c.length; i++) if (p.his[i]) o.c[i] = p.c[i]; return o }
-const still = new Map(), layers = (s, k) => { const id = `${JSON.stringify(k)}${moodOf(s)}${s.scared ? 1 : 0}${s.low ? 1 : 0}`; if (!still.has(id)) { const o = {}; lies({...s, level: .5, bubbles: null, g: {...pose(k), face: face(s, k.head || 0)}, own: (n, draw, p) => { if (n === "head") return; if (n === "breast") { draw(); o[n] = new Big(p.w, p.h); o[n].c = p.c.slice(); return } p.his.fill(0); p.hand = 1; draw(); o[n] = picked(p); p.hand = 0 }}); still.set(id, o) } return still.get(id) }
+const still = new Map(), layers = (s, k) => { const id = `${JSON.stringify(k)}${moodOf(s)}${s.low ? 1 : 0}`; if (!still.has(id)) { const o = {}; lies({...s, level: .5, bubbles: null, g: {...pose(k), face: face(s, k.head || 0)}, own: (n, draw, p) => { if (n === "head") return; if (n === "breast") { draw(); o[n] = new Big(p.w, p.h); o[n].c = p.c.slice(); return } p.his.fill(0); p.hand = 1; draw(); o[n] = picked(p); p.hand = 0 }}); still.set(id, o) } return still.get(id) }
 // moved: every dot asks where it came from. f gives whole dots, to the right and down
 const moved = (q, f) => { const o = new Big(q.w, q.h); for (let y = 0; y < q.h; y++) for (let x = 0; x < q.w; x++) { const [a, b] = f(x, y), c = q.at(x - a, y - b); if (c) o.c[y * q.w + x] = c } return o }
 const laid = (p, q) => { for (let i = 0; i < q.c.length; i++) if (q.c[i]) p.c[i] = q.c[i] }
@@ -51,8 +51,8 @@ export const WAYS = {
   half: {long: 22, breaths: 3, deep: 1.2, as: DEEP, big: [2], more: .2, mid: .45, wave: 1.25, runs: [4, 5], push: 3.4, tilt: 2.6, drift: 6},
   thin: {long: 12, breaths: 5, deep: .85, as: PANT, big: [3], more: .35, mid: .22, wave: 1, runs: [9, 11], push: 2, tilt: 1.4, drift: 3},
   // on the cord it breathes the same under the boiling (embers: with the last of its blood), and when nobody knows how full it is there's only a little air left going through it
-  burns: {long: 21, breaths: 3, deep: 1.25, as: DEEP, big: [2], more: .2, push: 2.4, tilt: 1.8, drift: 4, mid: .5}, embers: {long: 21, breaths: 3, deep: 1.05, as: DEEP, big: [2], more: .3, push: 1, tilt: .6, drift: 1.5, mid: .05}, none: {long: 34, breaths: 1, deep: .7, as: DEEP, big: [], more: 0, wave: 1, runs: [0, 0], push: 0, tilt: 0, drift: 0, mid: .5},
-  last: {long: 6, breaths: 10, deep: .8, as: PANT, big: [4, 9], more: .6, mid: .07, wave: .7, runs: [10, 13], push: 1.2, tilt: .6, drift: 1.5}}
+  burns: {long: 21, breaths: 3, deep: 1.25, as: DEEP, big: [0], more: .2, push: 2.4, tilt: 1.8, drift: 4, mid: .5}, embers: {long: 21, breaths: 3, deep: 1.05, as: DEEP, big: [0], more: .3, push: 1, tilt: .6, drift: 1.5, mid: .05}, none: {long: 34, breaths: 1, deep: .7, as: DEEP, big: [], more: 0, wave: 1, runs: [0, 0], push: 0, tilt: 0, drift: 0, mid: .5},
+  last: {long: 6, breaths: 10, deep: .8, as: PANT, big: [3, 7], more: .6, mid: .07, wave: .7, runs: [10, 13], push: 1.2, tilt: .6, drift: 1.5}}
 export const wayOf = (level, on) => (level === null ? "none" : on ? (level < .15 ? "embers" : "burns") : level < .15 ? "last" : level < .3 ? "thin" : level < .6 ? "half" : "full"), loopOf = w => WAYS[w].long * WAYS[w].breaths, LOOPS = loopOf
 // Picture i of a loop: what the body does, and what the blood does
 function moment(w, i) {
@@ -65,7 +65,7 @@ export const air = (w, i) => moment(w, i).b.chest
 function blood(w, i, s, g) {
   if (w === "none") return {}; if (w === "burns" || w === "embers") { const W = WAYS[w], {c, back} = moment(w, i), t = 1 + ROUND * ((i % LOOPS(w)) || (i ? 0 : LOOPS(w))) / LOOPS(w), lag = back - c, slosh = W.tilt * lag / W.deep * (g.top > 114 ? .6 : 1), at = g.z0 + 120 * W.mid; return {t, loops: true, wave: 1 + .5 * Math.sin((t - 1) / 4) ** 2, bubbles: boiling(s.level, t, true), drift: W.drift * lag / W.deep, heave: {y: x => .8 * c - slosh * (x - at) / 30, x: y => (W.push * lag / W.deep) * (.55 + .45 * clamp((y - 116) / 18))}} }
   const W = WAYS[w], {u, v, c, back} = moment(w, i), Z = g.z0, a = 2 * Math.PI * u, [m, n] = W.runs, lag = back - c, wob = Math.sin(a * 2), slosh = W.tilt * lag / W.deep * (g.top > 114 ? .6 : 1), at = Z + 120 * W.mid, k = lerp(1, W.wave, Math.sin(a / 2) ** 2)
-  return {beats: w === "last" && v > .1 && v < .6, drift: W.drift * lag / W.deep, flows: v => v * (1 + 2 * Math.sin(a) + wob), surface: (x, f) => g.top + .8 * c - slosh * (x - at) / 30 + k * (1.4 * Math.sin((x - Z) * .055 - 1 - a * m) + .9 * Math.sin((x - Z + 62) * .13 + .7 + a * n)) + 2 * (soft(x * .16, .2 * (1 + 2 * Math.sin(a) + wob)) - .5) + 3.4 * clamp((x - f + 7) / 7) ** 2 - .9 * Math.max(0, slosh) * bump(x - f + 14, 12) + 1.6 * Math.max(0, slosh) * clamp((x - f + 6) / 6),
+  return {beats: w !== "last" ? 0 : v > .1 && v < .25 || v > .6 && v < .75 ? .5 : v > .1 && v < .75 ? 1 : 0, drift: W.drift * lag / W.deep, flows: v => v * (1 + 2 * Math.sin(a) + wob), surface: (x, f) => g.top + .8 * c - slosh * (x - at) / 30 + k * (1.4 * Math.sin((x - Z) * .055 - 1 - a * m) + .9 * Math.sin((x - Z + 62) * .13 + .7 + a * n)) + 2 * (soft(x * .16, .2 * (1 + 2 * Math.sin(a) + wob)) - .5) + 3.4 * clamp((x - f + 7) / 7) ** 2 - .9 * Math.max(0, slosh) * bump(x - f + 14, 12) + 1.6 * Math.max(0, slosh) * clamp((x - f + 6) / 6),
     shore: (y, f) => f + (W.push * lag / W.deep) * (.55 + .45 * clamp((y - 116) / 18)) + (k - 1) * Math.sin(a * n + y * .2) * .8 + 3.4 * (soft(y * .22 + f * .1, 3) - .5) + 1.6 * Math.sin((y - 116) * .3) * (y > 116 ? 1 : 0) + 2.6 * clamp((y - 128) / 7) - 1.4 * clamp((120 - y) / 6)}
 }
 // What comes out of its mouth when it huffs: warm breath in a cold cave. It leaves the throat in one thick push, opens, slows down and tears apart. k: how far that has got, 0 to 1. Not part of its body, so it throws no dark round itself (bake.mjs)
@@ -79,6 +79,8 @@ const mouth = (neck, deg) => { const N = hand(null, null, [0, 0], HEAD, deg, tru
 const state = (w, level, {bare, all, foam} = {}) => ({level: bare || level === null ? 0 : all ? 1 : level, t: 1, low: w === "last" || w === "embers", away: w === "none", foam: !!foam})
 // i: which picture. level: how full. k: how far down it is pressed, {head: 0} or {head: 1}
 export function alive(i, level, k = {head: 0}, {on = false, ...o} = {}) {
+  // every loop begins with the very picture of it that was approved
+  if (i === 0 && !k.head && !o.bare && !o.all) return on ? boils(0, level) : change(LAST, {level: level || 0, away: level === null, foam: !!o.foam})
   const w = wayOf(level, on), W = WAYS[w], s = state(w, level, o), g = pose(k), f = k.head || 0, m = moment(w, i), p = living({...s, ...blood(w, i, s, g)}, k, m.b)
   // the cloud of a big breath: it goes on hanging there while the next ones come
   const out = W.as === DEEP ? .5 : .48, all = loopOf(w); for (const n of W.big) { const e = ((i - (n + out) * W.long) % all + all) % all; if (e >= 11) continue; const F = face(on ? {...s, bubbles: true} : s, f), [at, to] = mouth(s.low ? g.sunk : g.neck, F.deg); p.mist = huff(at, to, (e + .5) / 11.5, lerp(1, .7, f) * (s.low ? .8 : 1)) }
@@ -93,9 +95,9 @@ export const DOWN = {head: [0, 0, -.02, .04, .15, .32, .53, .75, .92, .99, 1], w
 // its weight (chest), how far the head goes back or down ahead of that, the mouth, how the blood leans and how far it has been left behind
 const WEIGHT = [0, .1, .25, -.45, -.8, -.6, -.2, .2, .5, .3, 0], NOD = [0, 3, 7, 1, -4, -4, -2, 0, 0, 0, 0], GAPE = [0, 4, 10, 8, 2, -2, 0, 4, 8, 6, 0], LEAN = [0, 0, -.3, -1, -1.5, -1.2, -.2, 1, 1.5, 1, 0], SINKS = [0, 0, 0, 1.6, 2.6, 2, .6, -1.2, -2.2, -1.2, 0]
 // where in its loop it goes on, pressed flat: just when the air is pressed out
-export const ENDS = {full: 46, half: 55, thin: 42, last: 28, burns: 14, embers: 14, none: 21}
+export const ENDS = {full: 46, half: 55, thin: 42, last: 22, burns: 14, embers: 14, none: 21}
 export function folds(i, level, {on = false, ...o} = {}) {
-  const w = wayOf(level, on), e = clamp((i - 6) / 4), end = moment(w, ENDS[w]).b, k = Object.fromEntries(Object.entries(DOWN).map(([n, l]) => [n, l[i]])), g = pose(k), s = {...state(w, level, o), dripped: i > 2, scared: i > 0}, b = Object.fromEntries(Object.keys(end).map(n => [n, end[n] * e])), V = WEIGHT[i], L = LEAN[i], at = g.z0 + 120 * WAYS[w].mid
+  const w = wayOf(level, on), e = clamp((i - 6) / 4), end = moment(w, ENDS[w]).b, k = Object.fromEntries(Object.entries(DOWN).map(([n, l]) => [n, l[i]])), g = pose(k), s = {...state(w, level, o), dripped: i > 2}, b = Object.fromEntries(Object.keys(end).map(n => [n, end[n] * e])), V = WEIGHT[i], L = LEAN[i], at = g.z0 + 120 * WAYS[w].mid
   b.chest += V; b.belly += V; b.spread += V; b.wing += V; b.head += V * .8; b.rump += V; b.deg += NOD[i]; b.jaw += GAPE[i]; const B = blood(w, 0, s, g), E = blood(w, ENDS[w], s, g), heaves = {y: x => SINKS[i] - L * (x - at) / 24, x: () => 2 * L}
   const now = B.surface ? {drift: lerp(0, E.drift, e) + 3 * L, surface: (x, f) => lerp(B.surface(x, f), E.surface(x, f), e), shore: (y, f) => lerp(B.shore(y, f), E.shore(y, f), e), heave: heaves} : B.heave ? (q => ({...q, drift: q.drift + 3 * L, heave: {y: x => q.heave.y(x) * e + heaves.y(x), x: y => q.heave.x(y) * e + heaves.x(y)}}))(blood(w, Math.round(ENDS[w] * i / FOLD), s, g)) : {}
   const p = living({...s, ...now}, k, b); return i === FOLD ? flat(p) : p
