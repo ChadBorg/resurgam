@@ -2,6 +2,18 @@
 // A version is its number and its day, then up to three groups: New, Better, Fixed. A group with nothing in it is left out. Each "- " is one thought in plain words, short enough for one line.
 // publish.sh gives out no version that isn't in here. Secret ones are only counted, never told.
 export const NOTES = `
+2.1.0  2027-01-02
+New
+- The blood bat is alive: he breathes and pants, and his blood moves.
+- How he breathes goes with the battery. Nearly empty, he fights for air.
+- The keyboard comes up and crushes him flat against the top edge.
+Better
+- Our keyboard is the only one now. Android's never opens in Legion.
+- “Type here” opens it with the mouse and with the Xbox controller.
+- While you type, all other buttons and words are gone.
+- A tap above the keys puts the keyboard away.
+- A search or a new folder: you type below and read above.
+
 2.0.2  2026-12-30
 Better
 - He begins with his own staff every time you open Legion.

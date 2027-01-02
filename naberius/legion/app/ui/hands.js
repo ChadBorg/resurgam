@@ -34,7 +34,7 @@ export class Hands {
       this.above = el("div", {class: "above", onclick: () => { Shell.feel?.("tap"); this.puts(false) }}); this.box = el("div", {class: "hands"}, el("div", {class: "bar"}, this.what, this.how, this.quality, this.loud, this.leave, el("p", {class: "under pic"}, "Picture"), this.why), this.above, this.turn, this.pad, this.ask, this.fs, this.foot, this.keys, this.gauge.el); if (this.board) this.box.append(this.board.box); this.laid(); this.root.append(this.box)
     }
     this.what.textContent = s.see === "box" ? "Your PC" : "Your Go"; this.pic.w.textContent = NAMES[s.quality] || ""; this.snd.b.textContent = s.sound === false ? ": off" : ": on"; this.other.hidden = s.see !== "box"; this.way.hidden = !s.to; this.wayword.w.textContent = s.to === "game" ? "To Game Mode" : "To the desktop"; fill(this.why, ...(s.where === "game" || s.plays ? ["Your game", el("br"), "stays open"] : [this.what.textContent, el("br"), "keeps running"])); this.way.disabled = !!s.changes || s.state === "again"; for (const k of this.letters) k.hidden = !can("keys") && !can("text"); for (const k of [this.keys, this.fs]) k.classList.toggle("dead", s.state === "again"); this.other.disabled = s.state === "again"; this.keys.hidden = !!s.asks || this.letters[0].hidden; this.ask.hidden = !s.asks; this.pad.hidden = !!s.asks; this.asked.textContent = s.asks || ""; this.pad.dataset.on = can("mouse") && s.state === "on" ? "1" : ""
-    this.turn.hidden = !s.hand && this.other.hidden && this.way.hidden || !!s.asks; this.map.hidden = s.hand !== "mouse"; for (const b of this.which) b.hidden = !s.hand, b.classList.toggle("on", b.dataset.hand === s.hand)
+    this.turn.hidden = !s.hand && this.other.hidden && this.way.hidden || !!s.asks; for (const b of this.which) b.hidden = !s.hand, b.classList.toggle("on", b.dataset.hand === s.hand)
     const news = s.state === "again" ? s.words || "The line broke. Trying once more ..." : s.note || ""; this.says.textContent = news || (can("mouse") ? (s.hand === "pad" ? "Hold Start for the mouse. Or here: tap clicks, two fingers right-click or scroll, hold drags." : "Slide to move the pointer, tap to click, two fingers to right-click or scroll, hold to drag.") : "")
     if (this.noted !== news) { this.noted = news; this.told.textContent = news; this.told.hidden = !news; this.helping(!!news || !this.used) }          // the first touch takes the words away, a new sentence brings them back for as long as it stands
     if (s.hand && this.hand && s.hand !== this.hand) { this.asked_ = false; if (this.mouse) this.keyboard = true } this.hand = s.hand || this.hand; this.panel(); this.tellsStones(s, fresh); this.hangs(); this.fits()
@@ -81,15 +81,15 @@ export class Hands {
     for (const n of ["pointerup", "pointercancel", "lostpointercapture"]) b.addEventListener(n, p => { if (p.pointerId === who) up() }); return b
   }
   // The row F1 to F12 above the others. Our keyboard has them too, but not with the pad beside them. Once open it stays open, in the next look as well
-  rowed(on) { this.row = on; this.hangs() }
+  rowed(on) { this.row = on; this.panel(); this.hangs() }
   ups() { for (const up of [...this.held]) up() }
   lets() { this.ups(); this.typing?.lets() }
   // A tap on its button is none on the pad behind it, or it would click over there
   maps(n) { this.nth = n; this.first.textContent = n ? "The first five" : "All buttons"; fill(this.map, MOUSE[n].map(([k, w]) => el("div", {}, key(k), w)), this.others) }
   // Whether the sentence is to be seen
   helping(on) { if (this.says.hidden === !on) return; this.says.hidden = !on; this.panel(); this.hung() }
-  // What the buttons do and the sentence below it are one panel. It's there as long as one of them is
-  panel() { this.tells.hidden = this.map.hidden && this.says.hidden; this.tells.classList.toggle("wide", !this.map.hidden); this.fits() }
+  // What the buttons do and the sentence below it are one panel. It's there as long as one of them is. With the row of F keys open there's only room for the sentence
+  panel() { this.map.hidden = this.s.hand !== "mouse" || !!this.row; this.tells.hidden = this.map.hidden && this.says.hidden; this.tells.classList.toggle("wide", !this.map.hidden); this.fits() }
   // helps(on, wide): whoever hangs that panel on something hears of it (the wall behind). wide: the table is on it, so it needs the large paper. While the Go asks something, or our keyboard lies over it, nothing hangs there
   hung() { const wide = !this.map.hidden, on = !this.pad.hidden && !this.tells.hidden, now = `${on}${wide}`; if (now === this.paper) return; this.paper = now; this.helps?.(on, wide) }
   // The longest sentence under the list is a little taller than its place: then both stand closer together, or its upper and lower edge would be cut off
